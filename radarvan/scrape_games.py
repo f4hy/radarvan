@@ -11,7 +11,6 @@ import structlog
 from . import player_ids
 from functools import cache
 from cachetools import TTLCache
-from cachetools_async import cached
 from . import replay_files
 from .logging_config import configure_logging
 
@@ -35,8 +34,22 @@ def _request_semaphore() -> asyncio.Semaphore:
     return asyncio.Semaphore(4)
 
 
-@cached(cache=TTLCache(maxsize=1024, ttl=600))
-async def get_url(url: str) -> httpx2.Response:
+# In-flight fetches are shared too, so concurrent callers make one request; a
+# failed fetch is retried by the next caller rather than cached.
+_listing_cache: TTLCache[str, asyncio.Task[str]] = TTLCache(maxsize=1024, ttl=600)
+
+
+async def get_listing(url: str) -> str:
+    task = _listing_cache.get(url)
+    if task is None or (
+        task.done() and (task.cancelled() or task.exception() is not None)
+    ):
+        task = asyncio.create_task(_fetch_text(url))
+        _listing_cache[url] = task
+    return await asyncio.shield(task)
+
+
+async def _fetch_text(url: str) -> str:
     client = async_client()
     logger.debug("getting url", url=url)
     async with _request_semaphore():
@@ -48,7 +61,7 @@ async def get_url(url: str) -> httpx2.Response:
     if response.elapsed.total_seconds() > 2:
         logger.debug("waiting", seconds=response.elapsed.total_seconds() * 4)
         await asyncio.sleep(response.elapsed.total_seconds() * 4)
-    return response
+    return response.text
 
 
 def generate_directories(n_days: int, base_path: str = ".") -> Any:
@@ -75,7 +88,7 @@ async def matching_links(base_url: str, patterns: list[str]) -> list[str]:
     logger.debug("finding links", patterns=patterns, base_url=base_url)
 
     try:
-        response = await get_url(base_url)
+        listing = await get_listing(base_url)
     except httpx2.ReadTimeout:
         logger.warning("timed out reading", base_url=base_url)
         return []
@@ -83,7 +96,7 @@ async def matching_links(base_url: str, patterns: list[str]) -> list[str]:
         logger.warning("error reading", base_url=base_url, error=repr(e))
         return []
 
-    soup = BeautifulSoup(response.text, "html.parser")
+    soup = BeautifulSoup(listing, "html.parser")
 
     links = []
     for link in soup.find_all("a", href=True):

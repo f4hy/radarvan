@@ -39,7 +39,7 @@ import * as React from "react"
  * drift; `Page` takes the same string.
  *
  * Every page is code-split. The initial bundle would otherwise carry all of
- * them (recharts, the bracket, html2canvas, …) just to render Game Night.
+ * them (recharts, the bracket, the map screenshot library, …) just to render Game Night.
  */
 
 /** Who sees the *nav item*. The backend gate is the real boundary — a route is

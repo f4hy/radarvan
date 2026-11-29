@@ -12,7 +12,6 @@ import TextField from "@mui/material/TextField"
 import Tooltip from "@mui/material/Tooltip"
 import Typography from "@mui/material/Typography"
 import { useQuery } from "@tanstack/react-query"
-import groupBy from "lodash/groupBy"
 import * as React from "react"
 import { Link as RouterLink, useSearchParams } from "react-router"
 import {
@@ -84,13 +83,13 @@ function MatchDateSummary(props: {
   const categoryChips =
     props.matches.length > 0
       ? Object.entries(
-          groupBy(props.matches, (m) =>
+          Object.groupBy(props.matches, (m) =>
             m.composition?.isFfa ? "FFA" : (m.composition?.category ?? "?"),
           ),
         ).map(([cat, ms]) => (
           <Chip
             key={cat}
-            label={`${ms.length}× ${cat}`}
+            label={`${ms?.length ?? 0}× ${cat}`}
             size="small"
             variant="outlined"
           />

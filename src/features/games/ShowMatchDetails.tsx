@@ -31,7 +31,6 @@ import TableSortLabel from "@mui/material/TableSortLabel"
 import Tabs from "@mui/material/Tabs"
 import Typography from "@mui/material/Typography"
 import { useQuery } from "@tanstack/react-query"
-import orderBy from "lodash/orderBy"
 import * as React from "react"
 import {
   Area,
@@ -758,6 +757,29 @@ const columnGroups: { group: string; span: number }[] = columns.reduce(
   [] as { group: string; span: number }[],
 )
 
+type RowValue = StyledTableRow[keyof StyledTableRow]
+
+// Missing stats ("?") sort last in either direction.
+function compareRows(
+  key: keyof StyledTableRow,
+  dir: "asc" | "desc",
+): (a: StyledTableRow, b: StyledTableRow) => number {
+  const cmp = (x: RowValue, y: RowValue) =>
+    typeof x === "string" && typeof y === "string"
+      ? x < y
+        ? -1
+        : x > y
+          ? 1
+          : 0
+      : Number(x) - Number(y)
+  return (a, b) => {
+    const x = a[key]
+    const y = b[key]
+    if (x == null || y == null) return (x == null ? 1 : 0) - (y == null ? 1 : 0)
+    return dir === "asc" ? cmp(x, y) : cmp(y, x)
+  }
+}
+
 function GameDetailsTable(props: { matchDetails: MatchDetails }) {
   const [sortBy, setSortBy] =
     React.useState<keyof StyledTableRow>("moneyCollected")
@@ -837,7 +859,7 @@ function GameDetailsTable(props: { matchDetails: MatchDetails }) {
   }, [props.matchDetails])
 
   const sortedData = React.useMemo(
-    () => orderBy(data, [sortBy], [sortDir]),
+    () => data.toSorted(compareRows(sortBy, sortDir)),
     [data, sortBy, sortDir],
   )
 

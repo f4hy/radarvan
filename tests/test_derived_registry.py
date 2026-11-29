@@ -401,8 +401,8 @@ CACHE_ALLOWLIST: dict[str, str] = {
         "it is for."
     ),
     "scrape_games.py": (
-        "an async HTTP response cache over gentool. Derives from an external site, "
-        "not from the corpus, and cachetools_async is a different decorator."
+        "an async HTTP listing cache over gentool. Derives from an external site, "
+        "not from the corpus, and @derived does not wrap coroutines."
     ),
     "routes/players.py": (
         "the six-hour hold on /api/balance_teams/. The numbers underneath are a "
