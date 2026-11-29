@@ -72,7 +72,7 @@ export default function ReplayPlayback(props: {
     const id = window.setInterval(() => {
       setCurrent((c) => {
         const next = c + speed * REALTIME_MIN_PER_SEC * (TICK_MS / 1000)
-        return next >= maxMinute ? maxMinute : next
+        return Math.min(next, maxMinute)
       })
     }, TICK_MS)
     return () => window.clearInterval(id)

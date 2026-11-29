@@ -14,11 +14,11 @@ dependencies = [
     "boto3>=1.43.123",
     "cachetools>=8.0.0",
     "cachetools-async>=0.0.5",
-    "fastapi[standard]>=0.162.0",
+    "fastapi[standard]>=0.164.0",
     "google-genai>=3.6.1,<4",
-    # Pydantic's maintained fork of httpx (upstream is frozen at 0.28.1).
-    # Plain httpx is NOT a direct dependency: nothing of ours imports it,
-    # but it stays in the tree via google-genai and fastapi[standard].
+    # Pydantic's maintained fork of httpx. Plain httpx is NOT a direct
+    # dependency: nothing of ours imports it, but fastapi[standard] still
+    # pulls it in.
     "httpx2>=2.13.1",
     "itsdangerous>=2.2.0",
     "numpy>=2.5.4",
