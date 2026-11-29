@@ -164,16 +164,15 @@ export default function GameMap(props: {
   const [dataRequested, setDataRequested] = React.useState(false)
   const containerRef = React.useRef<HTMLDivElement>(null)
 
-  // html2canvas is ~194 kB and only the Draft page's download button (the one
-  // showDownload call site) ever reaches it, so it is imported on click rather
-  // than at module scope — GameMap itself renders on the landing page.
+  // Only the Draft page's download button (the one showDownload call site)
+  // reaches the screenshot library, so it is imported on click rather than at
+  // module scope — GameMap itself renders on the landing page.
   async function downloadScreenshot() {
     if (!containerRef.current) return
-    const { default: html2canvas } = await import("html2canvas")
-    const canvas = await html2canvas(containerRef.current, { useCORS: true })
+    const { domToPng } = await import("modern-screenshot")
     const link = document.createElement("a")
     link.download = `${props.mapname}.png`
-    link.href = canvas.toDataURL("image/png")
+    link.href = await domToPng(containerRef.current)
     link.click()
   }
 

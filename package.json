@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Frontend for Radarvan — a stats tracker for Command & Conquer: Generals Zero Hour.",
+  "description": "Frontend for Radarvan \u2014 a stats tracker for Command & Conquer: Generals Zero Hour.",
   "author": "Brendan Fahy",
   "license": "UNLICENSED",
   "repository": {
@@ -18,12 +18,8 @@
     "@mui/material": "^9.6.0",
     "@mui/x-date-pickers": "^9.18.0",
     "@tanstack/react-query": "^5.108.4",
-    "@types/lodash": "^4.17.28",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
     "dayjs": "^1.11.23",
-    "html2canvas": "^1.4.1",
-    "lodash": "^4.18.1",
+    "modern-screenshot": "^4.7.0",
     "react": "^19.3.1",
     "react-activity-calendar": "^3.2.1",
     "react-dom": "^19.3.1",
@@ -43,26 +39,15 @@
     "lint:fix": "biome lint --write src/ e2e/ playwright.config.ts",
     "test:e2e": "playwright test"
   },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.0.5",
     "@vitest/ui": "^5.0.4",
-    "baseline-browser-mapping": "^2.11.40",
     "jsdom": "^31.0.1",
     "oxc-transform-react": "^0.156.0",
     "typescript": "^7.0.2",

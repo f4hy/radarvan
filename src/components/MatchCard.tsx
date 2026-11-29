@@ -24,7 +24,6 @@ import Link from "@mui/material/Link"
 import Paper from "@mui/material/Paper"
 import Stack from "@mui/material/Stack"
 import Typography from "@mui/material/Typography"
-import groupBy from "lodash/groupBy"
 import * as React from "react"
 import { Link as RouterLink } from "react-router"
 import { getLagFlagsByDateApiLagFlagsByDateDateGetOptions } from "../api/@tanstack/react-query.gen"
@@ -623,7 +622,7 @@ export const MatchCard = React.memo(function MatchCard(props: {
   // historically they sit on team 0 and only re-parsed matches have -1, so
   // grouping on `team` alone splits them across cards (and labels the team-0
   // ones "Unknown Team").
-  const teams = groupBy(props.match.players, (p) =>
+  const teams = Object.groupBy(props.match.players, (p) =>
     isObserver(p) ? "observers" : p.team,
   )
   // Beside a 300px map, a row of one-name cards is mostly empty box; stacked,
