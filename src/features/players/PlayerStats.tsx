@@ -7,10 +7,6 @@ import Collapse from "@mui/material/Collapse"
 import Divider from "@mui/material/Divider"
 import Grid from "@mui/material/Grid"
 import IconButton from "@mui/material/IconButton"
-import List from "@mui/material/List"
-import ListItem from "@mui/material/ListItem"
-import ListItemAvatar from "@mui/material/ListItemAvatar"
-import ListItemText from "@mui/material/ListItemText"
 import Paper from "@mui/material/Paper"
 import Stack from "@mui/material/Stack"
 import Table from "@mui/material/Table"
@@ -23,19 +19,15 @@ import Tooltip from "@mui/material/Tooltip"
 import Typography from "@mui/material/Typography"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import * as React from "react"
-import type {
-  General,
-  PlayerStat,
-  PlayerStats,
-  WinLoss,
-} from "../../api/types.gen"
+import type { General, PlayerStat, PlayerStats } from "../../api/types.gen"
 import { getPlayerStatsApiPlayerstatsGetOptions } from "../../api/@tanstack/react-query.gen"
 import FormatToggle, { TEAM_FORMATS } from "../../components/FormatToggle"
 import { GeneralAvatar } from "../../components/Generals"
 import Page from "../../components/Page"
 import { PlayerChip, PlayerLabel } from "../../components/PlayerChip"
 import QueryState from "../../components/QueryState"
-import WinRateChip, { WinLossVolumeBar } from "../../components/WinRateChip"
+import WinRateChip from "../../components/WinRateChip"
+import WinRateIntervals from "../../components/WinRateIntervals"
 import WinRateRadar from "../../components/WinRateRadar"
 import { toGeneralName } from "../../lib/general_utils"
 import { useUrlChoice } from "../../lib/useUrlState"
@@ -219,93 +211,61 @@ function PlayerBanner(props: {
   )
 }
 
-/** One general's row: who it is, how much they played it, how it went.
- *
- * The bar length is the sample. A plain win-rate list draws 100% the same
- * whether it came from two games or fifty, and "great with this general" vs
- * "has barely touched this general" is the distinction most worth seeing
- * before the number underneath it means anything. */
-function GeneralRecordRow(props: {
-  general: General
-  winLoss: WinLoss
-  max: number
-}) {
-  const wins = props.winLoss?.wins ?? 0
-  const losses = props.winLoss?.losses ?? 0
-  return (
-    <ListItem disableGutters dense sx={{ gap: 1.5 }}>
-      <ListItemAvatar sx={{ minWidth: 0 }}>
-        <GeneralAvatar general={props.general} size="1.5rem" />
-      </ListItemAvatar>
-      <ListItemText
-        primary={toGeneralName(props.general)}
-        sx={{ flex: "0 0 5.5rem", m: 0 }}
-      />
-      <WinLossVolumeBar wins={wins} losses={losses} max={props.max} />
-      <Box sx={{ flexShrink: 0 }}>
-        <WinRateChip wins={wins} losses={losses} />
-      </Box>
-    </ListItem>
-  )
-}
-
 /**
- * One player's per-general record: how much of each, how it went, and the
- * shape of the whole.
+ * One player's per-general record: how each general has gone, how sure that
+ * is, and the shape of the whole.
  *
- * Two panels, not the three this used to be. The old middle panel was a
- * vertical wins/losses bar chart whose x labels already carried the win rate,
- * so a general's rate appeared in the list, again on a bar label, and again on
- * the radar. What that chart *did* carry alone was sample size, so the rows on
- * the left now carry it instead: one bar per general, length by games played
- * and split by result, which is the same fact in the place you were already
- * reading the number.
+ * The intervals sit against 50%, the same rule as every WinRateChip on the
+ * site. Sample size reads as the interval's width, with the count beside
+ * each name. The radar keeps the at-a-glance shape.
  */
 function DisplayPlayerStat(props: { stat: PlayerStat }) {
-  const { radarData, total_wins, total_losses, maxGames } =
-    React.useMemo(() => {
-      let total_wins = 0
-      let total_losses = 0
-      let maxGames = 0
-      const radarData = Object.entries(props.stat.stats).map(
-        ([general, winLoss]) => {
-          const wins = winLoss?.wins ?? 0
-          const losses = winLoss?.losses ?? 0
-          total_wins += wins
-          total_losses += losses
-          maxGames = Math.max(maxGames, wins + losses)
-          return {
-            name: toGeneralName(toGeneral(general)),
-            winRate: Math.round(winRate(wins, losses) * 100),
-          }
-        },
-      )
-      return { radarData, total_wins, total_losses, maxGames }
-    }, [props.stat])
+  const { radarData, rows, totalWins, totalLosses } = React.useMemo(() => {
+    const entries = Object.entries(props.stat.stats).map(
+      ([general, winLoss]) => ({
+        general: toGeneral(general),
+        wins: winLoss?.wins ?? 0,
+        losses: winLoss?.losses ?? 0,
+      }),
+    )
+    const totalWins = entries.reduce((sum, e) => sum + e.wins, 0)
+    const totalLosses = entries.reduce((sum, e) => sum + e.losses, 0)
+    const radarData = entries.map((e) => ({
+      name: toGeneralName(e.general),
+      winRate: Math.round(winRate(e.wins, e.losses) * 100),
+    }))
+    const rows = [...entries]
+      .sort((a, b) => winRate(b.wins, b.losses) - winRate(a.wins, a.losses))
+      .map((e) => ({
+        key: e.general,
+        name: toGeneralName(e.general),
+        wins: e.wins,
+        losses: e.losses,
+        label: (
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+            <GeneralAvatar general={e.general} size="1.4rem" />
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {toGeneralName(e.general)}
+            </Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {e.wins + e.losses}g
+            </Typography>
+          </Stack>
+        ),
+      }))
+    return { radarData, rows, totalWins, totalLosses }
+  }, [props.stat])
   return (
     <Box id={playerSectionId(props.stat.playerName)} sx={{ flexGrow: 1 }}>
       <PlayerBanner
         name={props.stat.playerName}
         counts={props.stat.gameCounts}
-        totalWins={total_wins}
-        totalLosses={total_losses}
+        totalWins={totalWins}
+        totalLosses={totalLosses}
       />
-      <Grid container spacing={3} sx={{ alignItems: "center" }}>
+      <Grid container spacing={3} sx={{ alignItems: "center", py: 1 }}>
         <Grid size={{ xs: 12, md: 7 }}>
-          <List dense>
-            {Object.entries(props.stat.stats).map(([general, winLoss]) => (
-              <GeneralRecordRow
-                key={general}
-                general={toGeneral(general)}
-                winLoss={winLoss}
-                // Scaled to this player's busiest general rather than a scale
-                // shared across the page: per-general counts run from 110 games
-                // down to 3, so a global max leaves half the roster with
-                // slivers. Absolute counts are on every row's chip.
-                max={maxGames}
-              />
-            ))}
-          </List>
+          <WinRateIntervals rows={rows} />
         </Grid>
         <Grid size={{ xs: 12, md: 5 }}>
           <WinRateRadar data={radarData} />
