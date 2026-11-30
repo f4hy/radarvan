@@ -2,8 +2,12 @@
 
 import argparse
 import asyncio
+import os
 import sys
+import threading
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
+from typing import Final
 
 import structlog
 from opentelemetry import trace
@@ -12,8 +16,8 @@ from . import schedule
 from .db_utils import DatabaseManager
 from .dependencies import IS_DEV, db_manager
 from .logging_config import configure_logging
-from .notify import notify_async
-from .tracing import configure_tracing
+from .notify import notify, notify_async
+from .tracing import configure_tracing, flush_spans
 
 logger = structlog.get_logger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -48,12 +52,33 @@ JOBS: dict[str, list[Step]] = {
 }
 
 
+# A wedged job holds its dyno until Scheduler's next run of it replaces the
+# dyno, a day later, with no notice and no spans. An await-level timeout can't
+# interrupt a step blocked in a worker thread, so a timer thread ends the
+# process instead.
+JOB_TIME_LIMIT_S: Final = 60 * 60
+
+
+def _rerun_hint(job: str) -> str:
+    return f"Rerun: `heroku run -a radarvan -- python -m radarvan.jobs {job}`"
+
+
 def _failed_message(job: str, step: str, exc: BaseException) -> str:
     detail = f"{type(exc).__name__}: {exc}"[:500]
-    return (
-        f"Scheduled job `{job}` failed in `{step}`: {detail}\n"
-        f"Rerun: `heroku run -a radarvan -- python -m radarvan.jobs {job}`"
+    return f"Scheduled job `{job}` failed in `{step}`: {detail}\n{_rerun_hint(job)}"
+
+
+def _kill_overdue(job: str) -> None:
+    logger.error("job hit its time limit, exiting", job=job, limit_s=JOB_TIME_LIMIT_S)
+    posted = notify(
+        f"Scheduled job `{job}` killed after {JOB_TIME_LIMIT_S // 60} min.\n"
+        f"{_rerun_hint(job)}"
     )
+    if posted is not None:
+        with suppress(TimeoutError):
+            posted.result(timeout=30)
+    flush_spans()
+    os._exit(1)
 
 
 async def run(job: str, manager: DatabaseManager) -> bool:
@@ -80,6 +105,9 @@ def main() -> None:
     configure_logging(dev=IS_DEV)
     # The SDK provider flushes queued spans at interpreter exit, sys.exit included.
     configure_tracing()
+    watchdog = threading.Timer(JOB_TIME_LIMIT_S, _kill_overdue, args=(job,))
+    watchdog.daemon = True
+    watchdog.start()
     if not asyncio.run(run(job, db_manager)):
         sys.exit(1)
 

@@ -78,6 +78,13 @@ def record_process_stop() -> None:
         pass
 
 
+def flush_spans(timeout_ms: int = 30_000) -> None:
+    """Export queued spans now, for a process about to ``os._exit``."""
+    provider = trace.get_tracer_provider()
+    if isinstance(provider, TracerProvider):
+        provider.force_flush(timeout_ms)
+
+
 def configure_tracing() -> None:
     """Install the global tracer provider and instrument HTTP, Postgres and S3.
 

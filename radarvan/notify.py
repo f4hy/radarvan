@@ -12,7 +12,7 @@ for async code that shouldn't wait for the webhook at all, and
 import asyncio
 import contextvars
 import os
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import httpx2
 import structlog
@@ -54,13 +54,16 @@ def _post(url: str, message: str) -> None:
         logger.exception("notify webhook failed", message=message)
 
 
-def notify(message: str) -> None:
-    """Best-effort and non-blocking: the webhook call never delays the caller."""
+def notify(message: str) -> Future[None] | None:
+    """Best-effort and non-blocking: the webhook call never delays the caller.
+
+    Returns the queued post, for a caller about to exit the process.
+    """
     if not WEB_HOOK:
         logger.warning("web hook not set, skipping notify", message=message)
-        return
+        return None
     # copy_context keeps the post's span inside the caller's trace.
-    _executor.submit(contextvars.copy_context().run, _post, WEB_HOOK, message)
+    return _executor.submit(contextvars.copy_context().run, _post, WEB_HOOK, message)
 
 
 async def notify_async(message: str) -> None:

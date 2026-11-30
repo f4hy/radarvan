@@ -182,15 +182,19 @@ def _generate_with_anthropic(prompt: Prompt, kind: str, label: str) -> str:
 
 def _generate_with_gemini(prompt: Prompt, kind: str, label: str) -> str:
     start = time.monotonic()
+    what = f"{kind} for {label}"
     try:
-        interaction = gemini_client.gemini_client().interactions.create(
-            model=gemini_client.MODEL,
-            system_instruction=prompt.system,
-            input=prompt.user_message,
-            generation_config={
-                "thinking_level": "high",
-                "max_output_tokens": MAX_TOKENS,
-            },
+        interaction = gemini_client.call_with_retries(
+            lambda: gemini_client.gemini_client().interactions.create(
+                model=gemini_client.MODEL,
+                system_instruction=prompt.system,
+                input=prompt.user_message,
+                generation_config={
+                    "thinking_level": "high",
+                    "max_output_tokens": MAX_TOKENS,
+                },
+            ),
+            what,
         )
     except Exception as e:
         logger.error(
@@ -223,10 +227,12 @@ def _generate_with_gemini(prompt: Prompt, kind: str, label: str) -> str:
 
     text = interaction.output_text
     if not text:
-        raise CommentaryGenerationError(
+        error = CommentaryGenerationError(
             f"model returned no text content (status={interaction.status!r}, "
             f"output_tokens={output_tokens})"
         )
+        gemini_client.alert_failure(what, error, retry_in_s=None)
+        raise error
     _notify_generated(kind, "gemini", label, input_tokens, output_tokens, text)
     return text
 
