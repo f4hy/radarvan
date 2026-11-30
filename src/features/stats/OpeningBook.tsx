@@ -11,11 +11,12 @@ import Typography from "@mui/material/Typography"
 import { useQuery } from "@tanstack/react-query"
 import type { GeneralOpeningBook } from "../../api/types.gen"
 import { getOpeningBookApiOpeningBookGetOptions } from "../../api/@tanstack/react-query.gen"
-import DisplayGeneral from "../../components/Generals"
+import { GeneralAvatar } from "../../components/Generals"
 import Page from "../../components/Page"
 import { PlayerChip } from "../../components/PlayerChip"
 import { queryFallback } from "../../components/QueryState"
 import WinRateChip, { WinLossVolumeBar } from "../../components/WinRateChip"
+import { toGeneralName } from "../../lib/general_utils"
 
 // Fixed-width columns so every row's count/bar/chip lines up regardless of
 // how long its label is - sized to fit the longest real 5-building sequence
@@ -24,6 +25,7 @@ import WinRateChip, { WinLossVolumeBar } from "../../components/WinRateChip"
 const LABEL_WIDTH = "0 1 39rem"
 const COUNT_WIDTH = "0 0 3.5rem"
 const BAR_SX = { flex: "1 1 auto", minWidth: 60, maxWidth: 180 } as const
+const CHIP_WIDTH = "0 0 8.5rem"
 const TOP_PLAYER_WIDTH = "0 1 9rem"
 
 /** One row: a label (a building sequence, or "Other"), how popular it is
@@ -33,7 +35,8 @@ function BuildOrderRow(props: {
   monospace?: boolean
   gameCount: number
   winCount: number
-  max: number
+  /** Omit for a row that isn't on the openings' scale ("Other" can be 5× the top one). */
+  max?: number
   topPlayer?: string | null
   topPlayerGames?: number
 }) {
@@ -66,13 +69,15 @@ function BuildOrderRow(props: {
         {gameCount}
       </Typography>
       <Box sx={BAR_SX}>
-        <WinLossVolumeBar
-          wins={winCount}
-          losses={gameCount - winCount}
-          max={props.max}
-        />
+        {props.max != null && (
+          <WinLossVolumeBar
+            wins={winCount}
+            losses={gameCount - winCount}
+            max={props.max}
+          />
+        )}
       </Box>
-      <Box sx={{ flexShrink: 0 }}>
+      <Box sx={{ flex: CHIP_WIDTH }}>
         <WinRateChip wins={winCount} losses={gameCount - winCount} />
       </Box>
       {props.topPlayer && (
@@ -109,7 +114,12 @@ function GeneralSection(props: {
           sx={{ alignItems: "center", flexWrap: "wrap", width: "100%" }}
           useFlexGap
         >
-          <DisplayGeneral general={book.general} />
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <GeneralAvatar general={book.general} size="1.75rem" />
+            <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>
+              {toGeneralName(book.general)}
+            </Typography>
+          </Stack>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
             {book.totalGames} game{book.totalGames === 1 ? "" : "s"} ·{" "}
             {book.openings.length} named opening
@@ -136,7 +146,6 @@ function GeneralSection(props: {
               label="Other (one-off builds)"
               gameCount={book.otherGameCount}
               winCount={book.otherWinCount}
-              max={max}
             />
           )}
         </List>

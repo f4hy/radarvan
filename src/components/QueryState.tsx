@@ -3,6 +3,7 @@ import Alert from "@mui/material/Alert"
 import AlertTitle from "@mui/material/AlertTitle"
 import Box from "@mui/material/Box"
 import Button from "@mui/material/Button"
+import LinearProgress from "@mui/material/LinearProgress"
 import type { UseQueryResult } from "@tanstack/react-query"
 import type * as React from "react"
 import { errorMessage } from "../lib/apiError"
@@ -54,6 +55,45 @@ export function ErrorState(props: {
   )
 }
 
+/**
+ * Content that is still showing the previous answer while a new one loads —
+ * a query with `placeholderData: keepPreviousData` after a filter toggle.
+ * Dimming it under a thin bar keeps the page's shape instead of swapping in
+ * a skeleton and jumping the scroll position.
+ */
+export function Refreshing(props: {
+  active: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <Box sx={{ position: "relative" }}>
+      {props.active && (
+        <LinearProgress
+          sx={{
+            position: "absolute",
+            top: -6,
+            left: 0,
+            right: 0,
+            height: 3,
+            borderRadius: 2,
+            zIndex: 1,
+          }}
+        />
+      )}
+      <Box
+        aria-busy={props.active}
+        sx={{
+          opacity: props.active ? 0.5 : 1,
+          transition: "opacity 150ms",
+          pointerEvents: props.active ? "none" : undefined,
+        }}
+      >
+        {props.children}
+      </Box>
+    </Box>
+  )
+}
+
 export default function QueryState<T>(props: {
   query: UseQueryResult<T, unknown>
   what?: string
@@ -79,7 +119,13 @@ export default function QueryState<T>(props: {
   // null that only ever meant "still loading".
   // Mounts when the skeleton unmounts, so the content fades in over it
   // instead of cutting.
-  return <Box sx={fadeInSx}>{props.children(query.data as T)}</Box>
+  return (
+    <Box sx={fadeInSx}>
+      <Refreshing active={query.isPlaceholderData}>
+        {props.children(query.data as T)}
+      </Refreshing>
+    </Box>
+  )
 }
 
 /**

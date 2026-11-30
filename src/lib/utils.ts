@@ -163,12 +163,18 @@ export interface WinRateVerdict {
  * `margin` are separate so a caller can pick which one drives its intensity
  * without inventing a second rule.
  */
-export function winRateTone(wins: number, losses: number): WinRateVerdict {
+// `baseline` is the rate that counts as average: 0.5 for a two-sided game, about
+// 1/N for an N-player free-for-all.
+export function winRateTone(
+  wins: number,
+  losses: number,
+  baseline = 0.5,
+): WinRateVerdict {
   const { rate, low, high, n } = wilsonInterval(wins, losses)
   const tone: WinRateToneName =
-    n > 0 && low > 0.5
+    n > 0 && low > baseline
       ? "positive"
-      : n > 0 && high < 0.5
+      : n > 0 && high < baseline
         ? "negative"
         : "inconclusive"
   return {
@@ -180,7 +186,7 @@ export function winRateTone(wins: number, losses: number): WinRateVerdict {
           ? LOSS_COLOR
           : NEUTRAL_COLOR,
     confidence: Math.min(1, n / FULL_SAMPLE_GAMES),
-    margin: Math.min(1, Math.abs(rate - 0.5) * 2),
+    margin: Math.min(1, Math.abs(rate - baseline) * 2),
     rate,
     low,
     high,

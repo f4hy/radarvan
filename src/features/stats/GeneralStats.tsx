@@ -1,4 +1,4 @@
-import { Typography, useTheme } from "@mui/material"
+import { Typography } from "@mui/material"
 import Box from "@mui/material/Box"
 import Chip from "@mui/material/Chip"
 import Divider from "@mui/material/Divider"
@@ -12,19 +12,8 @@ import TableContainer from "@mui/material/TableContainer"
 import TableHead from "@mui/material/TableHead"
 import TableRow from "@mui/material/TableRow"
 import MuiTooltip from "@mui/material/Tooltip"
-import useMediaQuery from "@mui/material/useMediaQuery"
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import * as React from "react"
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  LabelList,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
 import type {
   FactionMatrix,
   GeneralMatchups,
@@ -44,6 +33,7 @@ import MapRateChip from "../../components/MapRateChip"
 import Page from "../../components/Page"
 import QueryState from "../../components/QueryState"
 import WinRateChip from "../../components/WinRateChip"
+import WinRateIntervals from "../../components/WinRateIntervals"
 import WinRateRadar from "../../components/WinRateRadar"
 import { toGeneralName } from "../../lib/general_utils"
 import { mapStatsHref } from "../../lib/links"
@@ -51,7 +41,7 @@ import {
   type BestWorst,
   computeGeneralBestWorst,
 } from "../../lib/mapGeneralStats"
-import { CHART_LOSS, CHART_WIN, LOSS_COLOR, WIN_COLOR } from "../../lib/theme"
+import { LOSS_COLOR, WIN_COLOR } from "../../lib/theme"
 import { useUrlChoice } from "../../lib/useUrlState"
 import {
   DEFAULT_HISTORY_CUTOFF,
@@ -66,84 +56,6 @@ import {
 
 const FORMAT_OPTIONS = ALL_FORMATS
 type GameFormat = (typeof FORMAT_OPTIONS)[number]
-
-type GeneralChartData = {
-  name: string
-  wins: number
-  losses: number
-  rate: number
-}
-
-function GeneralWinLossChart(props: {
-  data: GeneralChartData[]
-  isMobile: boolean
-}) {
-  return (
-    <ResponsiveContainer width="99%" height={props.isMobile ? 350 : 600}>
-      <BarChart
-        data={props.data}
-        layout="horizontal"
-        margin={{
-          top: 20,
-          right: 10,
-          left: 5,
-          bottom: props.isMobile ? 80 : 60,
-        }}
-      >
-        <CartesianGrid strokeDasharray="5 5" vertical={false} />
-        <Bar dataKey="wins" fill={CHART_WIN} name="Wins">
-          {!props.isMobile && (
-            <LabelList dataKey="wins" position="top" fontSize={11} />
-          )}
-          <LabelList
-            dataKey="rate"
-            position="insideTop"
-            fontSize={props.isMobile ? 9 : 11}
-            fill="white"
-            formatter={(v) => `${(Number(v) * 100).toFixed(0)}%`}
-          />
-        </Bar>
-        <Bar dataKey="losses" fill={CHART_LOSS} name="Losses">
-          {!props.isMobile && (
-            <LabelList dataKey="losses" position="top" fontSize={11} />
-          )}
-        </Bar>
-        <XAxis
-          dataKey="name"
-          angle={-35}
-          textAnchor="end"
-          interval={0}
-          height="auto"
-          tick={{ fontSize: props.isMobile ? 9 : 12 }}
-        />
-        <YAxis tick={{ fontSize: props.isMobile ? 9 : 12 }} />
-        <Tooltip cursor={false} />
-      </BarChart>
-    </ResponsiveContainer>
-  )
-}
-
-function DisplayOverallGeneralStat(props: { stats: GeneralStats }) {
-  const theme = useTheme()
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"))
-
-  const data = React.useMemo(
-    () =>
-      props.stats.general_stats.map((x) => {
-        const wins = x?.total?.wins ?? 0
-        const losses = x?.total?.losses ?? 0
-        return {
-          wins,
-          losses,
-          name: toGeneralName(x.general),
-          rate: winRate(wins, losses),
-        }
-      }),
-    [props.stats.general_stats],
-  )
-
-  return <GeneralWinLossChart data={data} isMobile={isMobile} />
-}
 
 function DisplayGeneralStat(props: {
   rank: number
@@ -617,21 +529,40 @@ function GeneralStatsBody({
     [mapStats],
   )
 
+  // The game's own general order, not the ranking, so the radar's shape is
+  // comparable across format and history toggles.
   const radarData = React.useMemo(
     () =>
       generalStats.general_stats.map((x) => ({
         name: toGeneralName(x.general),
         winRate: Math.round(
-          winRate(x?.total?.wins ?? 0, x?.total?.losses ?? 0) * 100,
+          winRate(x.total?.wins ?? 0, x.total?.losses ?? 0) * 100,
         ),
       })),
     [generalStats.general_stats],
   )
 
+  const intervalRows = React.useMemo(
+    () =>
+      sorted.map((x) => ({
+        key: x.general,
+        name: toGeneralName(x.general),
+        wins: x.total?.wins ?? 0,
+        losses: x.total?.losses ?? 0,
+        label: (
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+            <GeneralAvatar general={x.general} size="1.4rem" />
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {toGeneralName(x.general)}
+            </Typography>
+          </Stack>
+        ),
+      })),
+    [sorted],
+  )
+
   return (
     <>
-      <DisplayOverallGeneralStat stats={generalStats} />
-      <Divider sx={{ mt: 4, mb: 2 }} />
       <Grid
         container
         spacing={2}
@@ -657,11 +588,14 @@ function GeneralStatsBody({
             />
           ))}
         </Grid>
-        <Grid
-          size={{ xs: 12, md: 5 }}
-          sx={{ position: { md: "sticky" }, top: { md: 80 } }}
-        >
-          <WinRateRadar data={radarData} aspect={1} />
+        <Grid size={{ xs: 12, md: 5 }}>
+          <Typography variant="h6" sx={{ mb: 1 }}>
+            How sure we are
+          </Typography>
+          <WinRateIntervals rows={intervalRows} />
+          <Box sx={{ mt: 3 }}>
+            <WinRateRadar data={radarData} aspect={1} />
+          </Box>
         </Grid>
       </Grid>
       <Divider sx={{ mt: 4, mb: 2 }} />
@@ -683,11 +617,12 @@ export default function DisplayGeneralStats() {
     HISTORY_CUTOFFS,
     DEFAULT_HISTORY_CUTOFF,
   )
-  const query = useQuery(
-    getGeneralsStatsApiGeneralstatsGetOptions({
+  const query = useQuery({
+    ...getGeneralsStatsApiGeneralstatsGetOptions({
       query: statsQueryParams(format, cutoff),
     }),
-  )
+    placeholderData: keepPreviousData,
+  })
 
   return (
     <Page

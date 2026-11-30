@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import * as React from "react"
 import Box from "@mui/material/Box"
 import Paper from "@mui/material/Paper"
@@ -76,14 +76,15 @@ export default function DisplayPlayerSynergy() {
   const [minGames, setMinGames] = useUrlChoice("minGames", MIN_GAMES_OPTIONS, 3)
   const [significantOnly, setSignificantOnly] = useUrlFlag("significant")
 
-  const query = useQuery(
-    getPlayerSynergyApiPlayerRatingsSynergyGetOptions({
+  const query = useQuery({
+    ...getPlayerSynergyApiPlayerRatingsSynergyGetOptions({
       query: {
         min_games_together: minGames,
         ...(format === "All" ? {} : { game_format: format }),
       },
     }),
-  )
+    placeholderData: keepPreviousData,
+  })
   const pairs = query.data
 
   const visible = React.useMemo(() => {

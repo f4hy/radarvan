@@ -18,9 +18,15 @@ export default function WinRateChip(props: {
   losses: number
   size?: "small" | "medium"
   variant?: "outlined" | "filled"
+  /** The rate that counts as average; see `winRateTone`. */
+  baseline?: number
 }) {
   const { wins, losses } = props
-  const { rate, low, high, n, lowSample, tone } = winRateTone(wins, losses)
+  const { rate, low, high, n, lowSample, tone } = winRateTone(
+    wins,
+    losses,
+    props.baseline,
+  )
 
   const color: "success" | "error" | "default" =
     tone === "positive" ? "success" : tone === "negative" ? "error" : "default"
@@ -90,7 +96,9 @@ export function WinLossVolumeBar(props: {
   max: number
 }) {
   const total = props.wins + props.losses
-  const length = props.max > 0 ? (total / props.max) * 100 : 0
+  // Clamped: past 100% the loss segment overflows the track and the bar reads
+  // as all wins.
+  const length = props.max > 0 ? Math.min(100, (total / props.max) * 100) : 0
   const winShare = total > 0 ? (props.wins / total) * 100 : 0
   return (
     <Tooltip

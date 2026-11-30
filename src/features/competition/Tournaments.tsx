@@ -1,13 +1,7 @@
-import {
-  Chip,
-  Tooltip as MuiTooltip,
-  Typography,
-  useTheme,
-} from "@mui/material"
+import Alert from "@mui/material/Alert"
 import Box from "@mui/material/Box"
 import Button from "@mui/material/Button"
-import Divider from "@mui/material/Divider"
-import LinearProgress from "@mui/material/LinearProgress"
+import Chip from "@mui/material/Chip"
 import Paper from "@mui/material/Paper"
 import Stack from "@mui/material/Stack"
 import Table from "@mui/material/Table"
@@ -16,21 +10,9 @@ import TableCell from "@mui/material/TableCell"
 import TableContainer from "@mui/material/TableContainer"
 import TableHead from "@mui/material/TableHead"
 import TableRow from "@mui/material/TableRow"
-import ToggleButton from "@mui/material/ToggleButton"
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup"
-import useMediaQuery from "@mui/material/useMediaQuery"
+import Typography from "@mui/material/Typography"
 import { useQuery } from "@tanstack/react-query"
 import * as React from "react"
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
 import {
   getMatchByIdApiMatchMatchIdGetOptions,
   getTournamentReportApiTournamentReportTournamentNameGetOptions,
@@ -39,34 +21,22 @@ import {
 import type {
   MatchInfo,
   MatchupResult,
-  Tournament,
   TournamentResult,
   WinLoss,
 } from "../../api/types.gen"
 import Loading from "../../components/Loading"
 import { MatchCard } from "../../components/MatchCard"
 import Page from "../../components/Page"
+import { PlayerChip } from "../../components/PlayerChip"
 import { queryFallback } from "../../components/QueryState"
 import { useIsAdmin } from "../../lib/AuthContext"
-import { LOSS_COLOR, WIN_COLOR, WIN_COLOR_SOFT } from "../../lib/theme"
-
-const getWinRateStyle = (winRate: number) => {
-  if (winRate >= 55) {
-    return {
-      color: "success.dark",
-      fontWeight: 700,
-      fontSize: "1.1em",
-    }
-  }
-  if (winRate <= 45) {
-    return {
-      fontWeight: 500,
-    }
-  }
-  return {
-    fontWeight: 400,
-  }
-}
+import { growInSx } from "../../lib/motion"
+import {
+  CHART_LOSS,
+  recordColor,
+  WIN_COLOR,
+  WIN_COLOR_SOFT,
+} from "../../lib/theme"
 
 function teamAlias(players: string): string {
   switch (players) {
@@ -87,39 +57,48 @@ function teamAlias(players: string): string {
   }
 }
 
-function DisplayTournamentInfo(props: { tournament: Tournament }) {
-  return (
-    <Stack>
-      <Typography>{props.tournament.name}</Typography>
-    </Stack>
-  )
+// Team keys arrive as "Syn,WildCard".
+function teamMembers(team: string): string[] {
+  return team.split(",")
 }
-function DisplayOverrideBanner(props: { override: string | undefined | null }) {
-  if (props.override) {
-    return (
+
+function teamName(team: string): string {
+  return teamAlias(teamMembers(team).join("+"))
+}
+
+function prettyTournamentName(name: string): string {
+  return name.replaceAll("_", " ")
+}
+
+function TeamLabel(props: { team: string; bold?: boolean }) {
+  return (
+    <Stack
+      direction="row"
+      spacing={0.75}
+      useFlexGap
+      sx={{ alignItems: "center", flexWrap: "wrap" }}
+    >
       <Typography
+        variant="body2"
         sx={{
-          color: "warning.main",
-          fontWeight: "bold",
+          fontWeight: props.bold === false ? 500 : 700,
+          minWidth: "3.5rem",
         }}
       >
-        {props.override}
+        {teamName(props.team)}
       </Typography>
-    )
-  }
-  return null
+      {teamMembers(props.team).map((p) => (
+        <PlayerChip key={p} name={p} size="small" />
+      ))}
+    </Stack>
+  )
 }
 
 function ShowMatchesForMatchup(props: { matches: MatchInfo[] }) {
   if (props.matches.length === 0) {
     return (
-      <Typography
-        sx={{
-          color: "warning.main",
-          fontWeight: "bold",
-        }}
-      >
-        No recorded matches to show
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        No recorded matches to show.
       </Typography>
     )
   }
@@ -151,43 +130,71 @@ function LoadAndShowMatch(props: { matchId: number }) {
 }
 
 function DisplayMatchup(props: { matchup: MatchupResult }) {
-  const gameDate =
-    props.matchup.matches.find((m) => m.timestamp)?.timestamp?.toDateString() ??
-    ""
-  const header = `${Object.keys(props.matchup.outcome).join(" vs. ")} @ ${gameDate}`
+  const gameDate = props.matchup.matches.find((m) => m.timestamp)?.timestamp
+  const [a, b] = Object.entries(props.matchup.outcome)
   return (
-    <Box>
-      <Stack>
-        <Typography>{header}</Typography>
-        <DisplayOverrideBanner override={props.matchup.override} />
-        <TableContainer component={Paper} sx={{ maxHeight: "50%" }}>
-          <Table stickyHeader sx={{ maxHeight: "50%" }}>
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ width: "20%" }}>Team</TableCell>
-                <TableCell>Wins</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {Object.entries(props.matchup.outcome).map(([team, wl]) => (
-                <TableRow
-                  key={team}
-                  sx={{
-                    "&:nth-of-type(odd)": {
-                      backgroundColor: "action.hover", // Uses theme's hover color
-                    },
-                    "&:last-child td, &:last-child th": { border: 0 },
-                  }}
-                >
-                  <TableCell>{team}</TableCell>
-                  <TableCell>{wl.wins}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        <ShowMatchesForMatchup matches={props.matchup.matches} />
-      </Stack>
+    <Stack spacing={1.5}>
+      {a && b && (
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={2}
+            sx={{ alignItems: { sm: "center" } }}
+          >
+            <Box sx={{ flex: 1 }}>
+              <TeamLabel team={a[0]} bold={a[1].wins >= b[1].wins} />
+            </Box>
+            <Typography
+              variant="h5"
+              sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}
+            >
+              {a[1].wins} – {b[1].wins}
+            </Typography>
+            <Box
+              sx={{
+                flex: 1,
+                display: "flex",
+                justifyContent: { sm: "flex-end" },
+              }}
+            >
+              <TeamLabel team={b[0]} bold={b[1].wins >= a[1].wins} />
+            </Box>
+          </Stack>
+          {gameDate && (
+            <Typography
+              variant="caption"
+              sx={{ color: "text.secondary", display: "block", mt: 1 }}
+            >
+              Played {gameDate.toDateString()}
+            </Typography>
+          )}
+        </Paper>
+      )}
+      {props.matchup.override && (
+        <Alert severity="warning">{props.matchup.override}</Alert>
+      )}
+      <ShowMatchesForMatchup matches={props.matchup.matches} />
+    </Stack>
+  )
+}
+
+/** Wins, games still to play and losses, out of every game a team will play. */
+function RecordBar(props: { wins: number; losses: number; total: number }) {
+  const pct = (n: number) => `${(100 * n) / Math.max(1, props.total)}%`
+  const remaining = Math.max(0, props.total - props.wins - props.losses)
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        height: 10,
+        borderRadius: 5,
+        overflow: "hidden",
+        bgcolor: "action.hover",
+      }}
+    >
+      <Box sx={{ width: pct(props.wins), bgcolor: WIN_COLOR, ...growInSx }} />
+      <Box sx={{ width: pct(remaining), bgcolor: WIN_COLOR_SOFT }} />
+      <Box sx={{ width: pct(props.losses), bgcolor: CHART_LOSS }} />
     </Box>
   )
 }
@@ -195,90 +202,68 @@ function DisplayMatchup(props: { matchup: MatchupResult }) {
 function TeamRecordsTable(props: {
   records: { [key: string]: WinLoss }
   total: number
+  complete: boolean
 }) {
+  const rows = Object.entries(props.records).sort(
+    ([, x], [, y]) => y.wins - x.wins || x.losses - y.losses,
+  )
   return (
-    <TableContainer component={Paper} sx={{ maxHeight: "50%" }}>
-      <Table stickyHeader sx={{ maxHeight: "50%" }}>
+    <TableContainer component={Paper} variant="outlined">
+      <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>
-              <Typography>Team</Typography>
-            </TableCell>
-            <TableCell sx={{ whiteSpace: "nowrap" }}>
-              <Typography>W-L</Typography>
-            </TableCell>
-            <TableCell sx={{ whiteSpace: "nowrap" }}>
-              <Typography>Win %</Typography>
-            </TableCell>
-            <TableCell sx={{ minWidth: 160 }}>
-              <Typography>Progress</Typography>
-            </TableCell>
-            <TableCell sx={{ minWidth: 160 }}>
-              <Typography>Max possible wins</Typography>
+            <TableCell sx={{ width: 32 }}>#</TableCell>
+            <TableCell>Team</TableCell>
+            <TableCell align="right">W–L</TableCell>
+            <TableCell align="right">Win %</TableCell>
+            <TableCell sx={{ width: { sm: "35%" }, minWidth: 140 }}>
+              {props.complete ? "Record" : "Record · still to play"}
             </TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
-          {Object.entries(props.records).map(([team, wl]) => {
-            const gamesPlayed = wl.wins + wl.losses
-            const maxPossibleWins = props.total - wl.losses
-            const winRate: number = gamesPlayed
-              ? (wl.wins / gamesPlayed) * 100
-              : 0
-            const teamMembers = (
-              <Typography> {team.split(",").join("+")} </Typography>
-            )
-            const teamName: string = teamAlias(team.split(",").join("+"))
+          {rows.map(([team, wl], i) => {
+            const played = wl.wins + wl.losses
+            const remaining = props.total - played
             return (
-              <TableRow key={team}>
+              <TableRow key={team} hover>
+                <TableCell sx={{ color: "text.secondary" }}>{i + 1}</TableCell>
                 <TableCell>
-                  <MuiTooltip title={teamMembers} arrow>
-                    <Chip label={teamName} color="primary" />
-                  </MuiTooltip>{" "}
+                  <TeamLabel team={team} />
+                </TableCell>
+                <TableCell
+                  align="right"
+                  sx={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {wl.wins}–{wl.losses}
+                </TableCell>
+                <TableCell
+                  align="right"
+                  sx={{
+                    fontVariantNumeric: "tabular-nums",
+                    fontWeight: 600,
+                    color:
+                      played === 0
+                        ? "text.secondary"
+                        : recordColor(wl.wins, wl.losses),
+                  }}
+                >
+                  {played ? `${((100 * wl.wins) / played).toFixed(0)}%` : "—"}
                 </TableCell>
                 <TableCell>
-                  <Typography>
-                    {wl.wins} - {wl.losses}
-                  </Typography>
-                </TableCell>
-                <TableCell>
-                  <Typography sx={getWinRateStyle(winRate)}>
-                    {" "}
-                    {winRate.toFixed(1)}%
-                  </Typography>{" "}
-                </TableCell>
-                <TableCell>
-                  <Stack>
-                    <LinearProgress
-                      color="info"
-                      sx={{ height: 25, borderRadius: 5 }}
-                      variant="determinate"
-                      value={(100 * (wl.wins + wl.losses)) / props.total}
-                      valueBuffer={
-                        (100 * (props.total - wl.losses)) / props.total
-                      }
-                    />
-                    <Typography>
-                      {wl.wins + wl.losses} / {props.total} games played
+                  <RecordBar
+                    wins={wl.wins}
+                    losses={wl.losses}
+                    total={props.total}
+                  />
+                  {remaining > 0 && (
+                    <Typography
+                      variant="caption"
+                      sx={{ color: "text.secondary" }}
+                    >
+                      {remaining} left · can reach {wl.wins + remaining} wins
                     </Typography>
-                  </Stack>
-                </TableCell>
-                <TableCell>
-                  {" "}
-                  <Stack>
-                    <LinearProgress
-                      color={"success"}
-                      sx={{ height: 25, borderRadius: 5 }}
-                      variant="buffer"
-                      value={(100 * wl.wins) / props.total}
-                      valueBuffer={
-                        (100 * (props.total - wl.losses)) / props.total
-                      }
-                    />
-                    <Typography>
-                      {wl.wins} wins with {maxPossibleWins} possible remaining
-                    </Typography>
-                  </Stack>
+                  )}
                 </TableCell>
               </TableRow>
             )
@@ -289,216 +274,62 @@ function TeamRecordsTable(props: {
   )
 }
 
-function TeamProgressTooltip(props: {
-  active?: boolean
-  payload?: Array<{
-    payload: {
-      team: string
-      wins: number
-      losses: number
-      gamesOutstanding: number
-      maxPossibleWins: number
-    }
-  }>
-  total: number
-}) {
-  if (props.active && props.payload?.length) {
-    const data = props.payload[0].payload
-    return (
-      <Paper elevation={3} sx={{ p: 1.5, lineHeight: 1.5 }}>
-        <Typography
-          variant="body2"
-          sx={{
-            fontWeight: 700,
-            mb: 0.5,
-          }}
-        >
-          {data.team}
-        </Typography>
-        <Typography variant="body2">Current Wins: {data.wins}</Typography>
-        <Typography variant="body2">Losses: {data.losses}</Typography>
-        <Typography variant="body2">
-          Games Played: {data.wins + data.losses}/{props.total}
-        </Typography>
-        <Typography variant="body2">
-          Outstanding: {data.gamesOutstanding}
-        </Typography>
-        <Typography
-          variant="body2"
-          sx={{
-            color: "primary.main",
-          }}
-        >
-          Max Possible: {data.maxPossibleWins}
-        </Typography>
-      </Paper>
-    )
-  }
-  return null
-}
-
-function TeamProgressChart(props: {
-  chartData: {
-    team: string
-    wins: number
-    losses: number
-    potentialWins: number
-    gamesOutstanding: number
-    maxPossibleWins: number
-  }[]
-  total: number
-  isMobile: boolean
-}) {
-  return (
-    <ResponsiveContainer width="100%" height={400}>
-      <BarChart
-        data={props.chartData}
-        layout="vertical"
-        margin={{
-          top: 5,
-          right: 30,
-          left: 5,
-          bottom: 5,
-        }}
-      >
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis type="number" domain={[0, props.total]} />
-        <YAxis
-          dataKey="team"
-          type="category"
-          width={props.isMobile ? 65 : "auto"}
-          tick={{ fontSize: props.isMobile ? 10 : 14 }}
-        />
-        <Tooltip content={<TeamProgressTooltip total={props.total} />} />
-        <Legend />
-        <Bar dataKey="wins" stackId="a" fill={WIN_COLOR} name="Current Wins" />
-        <Bar
-          dataKey="potentialWins"
-          stackId="a"
-          fill={WIN_COLOR_SOFT}
-          name="Potential Additional Wins"
-        />
-        <Bar dataKey="losses" stackId="a" fill={LOSS_COLOR} name="Losses" />
-      </BarChart>
-    </ResponsiveContainer>
-  )
-}
-
-function DisplayRecords(props: {
-  records: { [key: string]: WinLoss }
-  totalGames: number
-  complete: boolean
-}) {
-  const theme = useTheme()
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"))
-  const total = props.totalGames
-  const chartData = React.useMemo(
-    () =>
-      Object.entries(props.records).map(([team, wl]) => ({
-        team: teamAlias(team.split(",").join("+")),
-        wins: wl.wins,
-        losses: wl.losses,
-        potentialWins: total - wl.losses - wl.wins,
-        gamesOutstanding: total - (wl.wins + wl.losses),
-        maxPossibleWins: total - wl.losses,
-      })),
-    [props.records, total],
-  )
-  return (
-    <Stack>
-      <Typography>Team Records</Typography>
-      <TeamRecordsTable records={props.records} total={total} />
-      {props.complete || (
-        <TeamProgressChart
-          chartData={chartData}
-          total={total}
-          isMobile={isMobile}
-        />
-      )}
-    </Stack>
-  )
-}
-
-function MatchupButtonGrid(props: {
+function MatchupPicker(props: {
   matchups: MatchupResult[]
   selected: number
   onChange: (value: number) => void
-  isMobile: boolean
 }) {
-  const buttonsPerRow: number = props.isMobile ? 2 : 5
-  const rows = React.useMemo(() => {
-    const buttonNumbers = Array.from(
-      { length: props.matchups.length },
-      (_, i) => i,
-    )
-    const result: number[][] = []
-    for (let i = 0; i < props.matchups.length; i += buttonsPerRow) {
-      result.push(buttonNumbers.slice(i, i + buttonsPerRow))
-    }
-    return result
-  }, [props.matchups.length, buttonsPerRow])
-  const handleChange = React.useCallback(
-    (_event: React.MouseEvent<HTMLElement>, newValue: number | null) => {
-      if (newValue !== null) {
-        props.onChange(newValue)
-      }
-    },
-    [props.onChange],
-  )
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-      {rows.map((row, rowIndex) => (
-        <ToggleButtonGroup
-          color="primary"
-          // biome-ignore lint/suspicious/noArrayIndexKey: rows are fixed-size chunks of one option list; the row index is the chunk's identity.
-          key={rowIndex}
-          value={props.selected}
-          exclusive
-          onChange={handleChange}
-          size={props.isMobile ? "small" : "large"}
-          sx={{ width: "100%" }}
-        >
-          {row.map((buttonIndex) => {
-            const outcome = props.matchups[buttonIndex].outcome
-            const teams = Object.keys(outcome).map((tn) =>
-              teamAlias(tn.split(",").join("+")),
-            )
-            const first_record = Object.values(outcome)[0]
-            const record = first_record
-              ? `${first_record.wins} - ${first_record.losses}`
-              : ""
-            const disabled = !Object.entries(outcome).some(
-              ([_tb, wl]) => wl.wins + wl.losses > 0,
-            )
-            return (
-              <ToggleButton
-                key={buttonIndex}
-                value={buttonIndex}
-                disabled={disabled}
-                sx={{
-                  flex: 1,
-                  textTransform: "none",
-                }}
-              >
-                <Typography
-                  sx={{ fontWeight: "bold" }}
-                  variant={props.isMobile ? "caption" : "body1"}
-                >
-                  {teams.join(" vs ")} {record}
-                </Typography>
-              </ToggleButton>
-            )
-          })}
-        </ToggleButtonGroup>
-      ))}
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))",
+        gap: 1,
+      }}
+    >
+      {props.matchups.map((m, i) => {
+        const [a, b] = Object.entries(m.outcome)
+        const played = Object.values(m.outcome).some(
+          (wl) => wl.wins + wl.losses > 0,
+        )
+        const selected = i === props.selected
+        return (
+          <Button
+            // biome-ignore lint/suspicious/noArrayIndexKey: the index is the selection value; the list never reorders.
+            key={i}
+            size="small"
+            disableElevation
+            disabled={!played}
+            variant={selected ? "contained" : "outlined"}
+            color={selected ? "primary" : "inherit"}
+            onClick={() => props.onChange(i)}
+            sx={{
+              textTransform: "none",
+              justifyContent: "space-between",
+              borderColor: selected ? undefined : "divider",
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            {a && b ? (
+              <>
+                <span>{teamName(a[0])}</span>
+                <strong>
+                  {a[1].wins}–{b[1].wins}
+                </strong>
+                <span>{teamName(b[0])}</span>
+              </>
+            ) : (
+              "—"
+            )}
+          </Button>
+        )
+      })}
     </Box>
   )
 }
 
 function DisplayMatchupsPlayed(props: { matchups: MatchupResult[] }) {
   const [selected, setSelected] = React.useState<number>(0)
-  const theme = useTheme()
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"))
   const matchup = props.matchups[selected]
 
   if (!matchup) {
@@ -509,13 +340,11 @@ function DisplayMatchupsPlayed(props: { matchups: MatchupResult[] }) {
     )
   }
   return (
-    <Stack>
-      <Divider />
-      <MatchupButtonGrid
+    <Stack spacing={2}>
+      <MatchupPicker
         matchups={props.matchups}
         selected={selected}
         onChange={setSelected}
-        isMobile={isMobile}
       />
       <DisplayMatchup matchup={matchup} />
     </Stack>
@@ -537,9 +366,9 @@ function DisplayTournamentStats(props: { result: TournamentResult }) {
 
   if (!show) {
     return (
-      <Paper>
-        <Typography>Tournament still in progress</Typography>
-      </Paper>
+      <Alert severity="info">
+        Tournament stats appear once the tournament is complete.
+      </Alert>
     )
   }
   const reportFallback = queryFallback(reportQuery, "this tournament's report")
@@ -550,24 +379,29 @@ function DisplayTournamentStats(props: { result: TournamentResult }) {
       return null
     }
     return (
-      <Button variant="contained" onClick={() => setSelectedMatch(mId)}>
-        {" "}
-        {mId}{" "}
+      <Button
+        size="small"
+        variant={selectedMatch === mId ? "contained" : "text"}
+        disableElevation
+        onClick={() => setSelectedMatch(mId)}
+        sx={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        #{mId}
       </Button>
     )
   }
 
   return (
-    <Paper>
+    <Stack spacing={1.5}>
       {selectedMatch && <LoadAndShowMatch matchId={selectedMatch} />}
-      <TableContainer component={Paper} sx={{ maxHeight: "50%" }}>
-        <Table stickyHeader sx={{ maxHeight: "50%" }}>
+      <TableContainer component={Paper} variant="outlined">
+        <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell sx={{ width: "20%" }}>Stat</TableCell>
+              <TableCell sx={{ width: "30%" }}>Stat</TableCell>
               <TableCell>Value</TableCell>
               <TableCell>Player</TableCell>
-              <TableCell>MatchId</TableCell>
+              <TableCell>Match</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -576,12 +410,7 @@ function DisplayTournamentStats(props: { result: TournamentResult }) {
                 <TableRow
                   // Per-team stats repeat one statName ("Average match duration").
                   key={`${s.stat_name}-${s.player}`}
-                  sx={{
-                    "&:nth-of-type(odd)": {
-                      backgroundColor: "action.hover", // Uses theme's hover color
-                    },
-                    "&:last-child td, &:last-child th": { border: 0 },
-                  }}
+                  hover
                 >
                   <TableCell>{s.stat_name}</TableCell>
                   <TableCell>{`${s.value}`}</TableCell>
@@ -593,30 +422,51 @@ function DisplayTournamentStats(props: { result: TournamentResult }) {
           </TableBody>
         </Table>
       </TableContainer>
-      <Divider />
-    </Paper>
+    </Stack>
+  )
+}
+
+function SectionTitle(props: { children: React.ReactNode }) {
+  return (
+    <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 3, mb: 1 }}>
+      {props.children}
+    </Typography>
   )
 }
 
 function DisplayTournamentResult(props: { result: TournamentResult }) {
+  const { tournament, complete } = props.result
   return (
-    <Stack>
-      <DisplayTournamentInfo tournament={props.result.tournament} />
-      <Divider />
-      <DisplayRecords
-        records={props.result.records}
-        totalGames={props.result.tournament.total_games_played_per_team}
-        complete={props.result.complete}
-      />
-      <Divider sx={{ height: "100px" }} />
-      <Typography variant="h6" sx={{ mt: 2 }}>
-        Matchups
+    <Box
+      sx={{ "& + &": { mt: 5, pt: 3, borderTop: 1, borderColor: "divider" } }}
+    >
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+        <Typography variant="h6" sx={{ textTransform: "capitalize" }}>
+          {prettyTournamentName(tournament.name)}
+        </Typography>
+        <Chip
+          size="small"
+          label={complete ? "Complete" : "In progress"}
+          color={complete ? "default" : "primary"}
+          variant="outlined"
+        />
+      </Stack>
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        {tournament.start_date.toLocaleDateString()} –{" "}
+        {tournament.end_date.toLocaleDateString()} ·{" "}
+        {tournament.total_games_played_per_team} games per team
       </Typography>
+      <SectionTitle>Standings</SectionTitle>
+      <TeamRecordsTable
+        records={props.result.records}
+        total={tournament.total_games_played_per_team}
+        complete={complete}
+      />
+      <SectionTitle>Matchups</SectionTitle>
       <DisplayMatchupsPlayed matchups={props.result.matchups} />
-      <Divider />
+      <SectionTitle>Tournament stats</SectionTitle>
       <DisplayTournamentStats result={props.result} />
-      <Divider />
-    </Stack>
+    </Box>
   )
 }
 

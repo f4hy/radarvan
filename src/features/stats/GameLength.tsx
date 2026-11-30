@@ -12,7 +12,7 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup"
 import Typography from "@mui/material/Typography"
 import useMediaQuery from "@mui/material/useMediaQuery"
 import { useTheme } from "@mui/material/styles"
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import * as React from "react"
 import {
   Bar,
@@ -29,7 +29,7 @@ import type { DurationDistribution, DurationStats } from "../../api/types.gen"
 import { getDurationDistributionApiDurationDistributionGetOptions } from "../../api/@tanstack/react-query.gen"
 import FormatToggle, { ALL_FORMATS } from "../../components/FormatToggle"
 import Page from "../../components/Page"
-import { queryFallback } from "../../components/QueryState"
+import { queryFallback, Refreshing } from "../../components/QueryState"
 import { BRAND_COLOR, CHART_PALETTE, NEUTRAL_COLOR } from "../../lib/theme"
 import { useUrlChoice } from "../../lib/useUrlState"
 
@@ -139,7 +139,8 @@ function Histogram(props: {
     <ResponsiveContainer width="99%" height={props.isMobile ? 300 : 420}>
       <BarChart
         data={bars}
-        margin={{ top: 10, right: 12, left: 0, bottom: 24 }}
+        // Top room for the median label, which sits above the plot.
+        margin={{ top: 26, right: 12, left: 0, bottom: 24 }}
         barCategoryGap={1}
       >
         <CartesianGrid strokeDasharray="5 5" vertical={false} />
@@ -182,7 +183,12 @@ function Histogram(props: {
             }`}
             stroke={CHART_PALETTE[1]}
             strokeDasharray="4 4"
-            label={{ value: "median", position: "top", fontSize: 11 }}
+            label={{
+              value: `median ${formatMinutes(stats.medianMinutes)}`,
+              position: "top",
+              fontSize: 11,
+              fill: CHART_PALETTE[1],
+            }}
           />
         )}
         <Bar dataKey="count" fill={BRAND_COLOR} radius={[2, 2, 0, 0]}>
@@ -251,14 +257,15 @@ export default function GameLength() {
     BUCKET_OPTIONS,
     2,
   )
-  const query = useQuery(
-    getDurationDistributionApiDurationDistributionGetOptions({
+  const query = useQuery({
+    ...getDurationDistributionApiDurationDistributionGetOptions({
       query: {
         bucket_minutes: bucketMinutes,
         ...(gameFormat === "All" ? {} : { game_format: gameFormat }),
       },
     }),
-  )
+    placeholderData: keepPreviousData,
+  })
 
   const fallback = queryFallback(query, "game lengths")
   if (fallback) return fallback
@@ -291,49 +298,51 @@ export default function GameLength() {
         </>
       }
     >
-      <Stack spacing={2}>
-        <Stack
-          direction="row"
-          spacing={1.5}
-          useFlexGap
-          sx={{ flexWrap: "wrap" }}
-        >
-          <StatTile label="Games" value={stats.count.toLocaleString()} />
-          <StatTile
-            label="Median"
-            value={formatMinutes(stats.medianMinutes)}
-            hint="half are shorter"
-          />
-          <StatTile
-            label="Typical range"
-            value={`${formatMinutes(stats.p10Minutes)}–${formatMinutes(
-              stats.p90Minutes,
-            )}`}
-            hint="10th to 90th percentile"
-          />
-          <StatTile
-            label="Longest"
-            value={formatMinutes(stats.longestMinutes)}
-          />
-          <StatTile
-            label="Time played"
-            value={formatHours(stats.totalMinutes)}
-            hint="in-game, all together"
-          />
+      <Refreshing active={query.isPlaceholderData}>
+        <Stack spacing={2}>
+          <Stack
+            direction="row"
+            spacing={1.5}
+            useFlexGap
+            sx={{ flexWrap: "wrap" }}
+          >
+            <StatTile label="Games" value={stats.count.toLocaleString()} />
+            <StatTile
+              label="Median"
+              value={formatMinutes(stats.medianMinutes)}
+              hint="half are shorter"
+            />
+            <StatTile
+              label="Typical range"
+              value={`${formatMinutes(stats.p10Minutes)}–${formatMinutes(
+                stats.p90Minutes,
+              )}`}
+              hint="10th to 90th percentile"
+            />
+            <StatTile
+              label="Longest"
+              value={formatMinutes(stats.longestMinutes)}
+            />
+            <StatTile
+              label="Time played"
+              value={formatHours(stats.totalMinutes)}
+              hint="in-game, all together"
+            />
+          </Stack>
+
+          <Paper variant="outlined" sx={{ p: 1.5 }}>
+            <Histogram
+              distribution={distribution}
+              bucketMinutes={bucketMinutes}
+              isMobile={isMobile}
+            />
+          </Paper>
+
+          <Divider />
+          <Typography variant="h6">By format</Typography>
+          <FormatTable byFormat={distribution.byFormat ?? {}} />
         </Stack>
-
-        <Paper variant="outlined" sx={{ p: 1.5 }}>
-          <Histogram
-            distribution={distribution}
-            bucketMinutes={bucketMinutes}
-            isMobile={isMobile}
-          />
-        </Paper>
-
-        <Divider />
-        <Typography variant="h6">By format</Typography>
-        <FormatTable byFormat={distribution.byFormat ?? {}} />
-      </Stack>
+      </Refreshing>
     </Page>
   )
 }

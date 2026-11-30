@@ -15,34 +15,22 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup"
 import Tooltip from "@mui/material/Tooltip"
 import Chip from "@mui/material/Chip"
 import Typography from "@mui/material/Typography"
-import { useTheme } from "@mui/material/styles"
-import useMediaQuery from "@mui/material/useMediaQuery"
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined"
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import * as React from "react"
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  LabelList,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
 
 import Page from "../../components/Page"
 import { useUrlChoice, useUrlFlag } from "../../lib/useUrlState"
 import QueryState from "../../components/QueryState"
 import { PlayerLabel } from "../../components/PlayerChip"
 import WinRateChip from "../../components/WinRateChip"
+import WinRateIntervals from "../../components/WinRateIntervals"
 import WinRateRadar from "../../components/WinRateRadar"
 import { GeneralAvatar } from "../../components/Generals"
 import { toGeneralName } from "../../lib/general_utils"
 import type { FFAStats, FFAPlayerStat } from "../../api/types.gen"
 import { getFfaStatsApiFfastatsGetOptions } from "../../api/@tanstack/react-query.gen"
-import { CHART_PALETTE } from "../../lib/theme"
+import { formatPercent } from "../../lib/utils"
 
 function InfoTip(props: { title: string }) {
   return (
@@ -117,6 +105,12 @@ function SummaryCards(props: { stats: FFAStats }) {
       </Grid>
     </Grid>
   )
+}
+
+// What an average entrant wins: 1 / field size, not the 50% a WinRateChip
+// assumes by default.
+function fieldShare(stats: FFAStats): number {
+  return stats.avgPlayersPerGame > 0 ? 1 / stats.avgPlayersPerGame : 0.5
 }
 
 // --- Player leaderboard ---------------------------------------------------
@@ -217,7 +211,11 @@ function PlayerLeaderboard(props: { players: FFAPlayerStat[] }) {
                 <TableCell align="right">{p.games}</TableCell>
                 <TableCell align="right">{p.wins}</TableCell>
                 <TableCell align="right">
-                  <WinRateChip wins={p.wins} losses={p.games - p.wins} />
+                  <WinRateChip
+                    wins={p.wins}
+                    losses={p.games - p.wins}
+                    baseline={p.games > 0 ? p.expectedWins / p.games : 0.5}
+                  />
                 </TableCell>
                 <TableCell align="right">
                   <Tooltip title={`Expected ${p.expectedWins.toFixed(1)} wins`}>
@@ -244,35 +242,37 @@ function PlayerLeaderboard(props: { players: FFAPlayerStat[] }) {
 // --- Generals -------------------------------------------------------------
 
 function GeneralWinRates(props: { stats: FFAStats }) {
-  const theme = useTheme()
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"))
-
-  const sorted = React.useMemo(
-    () => [...props.stats.generalStats].sort((a, b) => b.winRate - a.winRate),
+  const rows = React.useMemo(
+    () =>
+      [...props.stats.generalStats]
+        .sort((a, b) => b.winRate - a.winRate)
+        .map((g) => ({
+          key: g.general,
+          name: toGeneralName(g.general),
+          wins: g.wins,
+          losses: g.games - g.wins,
+          label: (
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+              <GeneralAvatar general={g.general} size="1.4rem" />
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {toGeneralName(g.general)}
+              </Typography>
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {g.games}g
+              </Typography>
+            </Stack>
+          ),
+        })),
     [props.stats.generalStats],
   )
 
-  const barData = React.useMemo(
-    () =>
-      sorted.map((g) => ({
-        name: toGeneralName(g.general),
-        rate: Math.round(g.winRate * 100),
-        games: g.games,
-        wins: g.wins,
-      })),
-    [sorted],
-  )
+  const radarData = props.stats.generalStats.map((g) => ({
+    name: toGeneralName(g.general),
+    winRate: Math.round(g.winRate * 100),
+  }))
 
-  const radarData = React.useMemo(
-    () =>
-      props.stats.generalStats.map((g) => ({
-        name: toGeneralName(g.general),
-        winRate: Math.round(g.winRate * 100),
-      })),
-    [props.stats.generalStats],
-  )
-
-  if (sorted.length === 0) return null
+  if (rows.length === 0) return null
+  const baseline = fieldShare(props.stats)
 
   return (
     <Box sx={{ mb: 2 }}>
@@ -285,85 +285,19 @@ function GeneralWinRates(props: { stats: FFAStats }) {
         }}
       >
         <Typography variant="h5">General Win Rates in FFA</Typography>
-        <InfoTip title="Win rate of each general across FFA games. Note the expected rate is roughly 1 / (players per game), so a general above the field average is genuinely strong in the chaos of a free-for-all." />
+        <InfoTip title="Win rate of each general across FFA games. The expected rate is roughly 1 / (players per game), not 50%, so a general right of the dashed line is genuinely strong in the chaos of a free-for-all." />
       </Stack>
-      <Grid
-        container
-        spacing={2}
-        sx={{
-          alignItems: "center",
-        }}
-      >
+      <Grid container spacing={3} sx={{ alignItems: "center" }}>
         <Grid size={{ xs: 12, md: 7 }}>
-          <ResponsiveContainer width="99%" height={isMobile ? 320 : 400}>
-            <BarChart
-              data={barData}
-              margin={{ top: 20, right: 10, left: 0, bottom: 60 }}
-            >
-              <CartesianGrid strokeDasharray="5 5" vertical={false} />
-              <Bar dataKey="rate" name="Win %">
-                {barData.map((entry, i) => (
-                  <Cell
-                    key={entry.name}
-                    fill={CHART_PALETTE[i % CHART_PALETTE.length]}
-                  />
-                ))}
-                <LabelList
-                  dataKey="rate"
-                  position="top"
-                  fontSize={11}
-                  formatter={(v) => `${v}%`}
-                />
-              </Bar>
-              <XAxis
-                dataKey="name"
-                angle={-35}
-                textAnchor="end"
-                interval={0}
-                height="auto"
-                tick={{ fontSize: isMobile ? 9 : 12 }}
-              />
-              <YAxis
-                tick={{ fontSize: isMobile ? 9 : 12 }}
-                tickFormatter={(v) => `${v}%`}
-              />
-              <RechartsTooltip
-                cursor={false}
-                formatter={(value, _name, item) => [
-                  `${value}% (${item?.payload?.wins}W / ${item?.payload?.games} games)`,
-                  "Win rate",
-                ]}
-              />
-            </BarChart>
-          </ResponsiveContainer>
+          <WinRateIntervals
+            rows={rows}
+            baseline={baseline}
+            baselineLabel={`${formatPercent(baseline)}, an even share of a ${props.stats.avgPlayersPerGame.toFixed(1)}-player field`}
+          />
         </Grid>
         <Grid size={{ xs: 12, md: 5 }}>
           <WinRateRadar data={radarData} aspect={1.2} />
         </Grid>
-      </Grid>
-      <Grid container spacing={1} sx={{ mt: 1 }}>
-        {sorted.map((g) => (
-          <Grid key={g.general} size={{ xs: 6, sm: 4, md: 3, lg: 2 }}>
-            <Paper variant="outlined" sx={{ p: 1, textAlign: "center" }}>
-              <Box sx={{ display: "flex", justifyContent: "center" }}>
-                <GeneralAvatar general={g.general} />
-              </Box>
-              <Typography variant="subtitle2" sx={{ mt: 0.5 }}>
-                {toGeneralName(g.general)}
-              </Typography>
-              <WinRateChip wins={g.wins} losses={g.games - g.wins} />
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "text.secondary",
-                  display: "block",
-                }}
-              >
-                {g.games} games
-              </Typography>
-            </Paper>
-          </Grid>
-        ))}
       </Grid>
     </Box>
   )
@@ -463,9 +397,10 @@ export default function DisplayFFAStats() {
   const [includeCpu, setIncludeCpu] = useUrlFlag("cpu")
   const field: Field = includeCpu ? "All FFA" : "Humans only"
   const setField = (next: Field) => setIncludeCpu(next === "All FFA")
-  const query = useQuery(
-    getFfaStatsApiFfastatsGetOptions({ query: { include_cpu: includeCpu } }),
-  )
+  const query = useQuery({
+    ...getFfaStatsApiFfastatsGetOptions({ query: { include_cpu: includeCpu } }),
+    placeholderData: keepPreviousData,
+  })
 
   // The toggle renders in every state on purpose: an empty result is itself a
   // reason to reach for the other corpus, so it must not take the control away.

@@ -21,7 +21,7 @@ import TableHead from "@mui/material/TableHead"
 import TableRow from "@mui/material/TableRow"
 import Tooltip from "@mui/material/Tooltip"
 import Typography from "@mui/material/Typography"
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import * as React from "react"
 import type {
   General,
@@ -814,11 +814,12 @@ export default function DisplayPlayerStats() {
     HISTORY_CUTOFFS,
     DEFAULT_HISTORY_CUTOFF,
   )
-  const query = useQuery(
-    getPlayerStatsApiPlayerstatsGetOptions({
+  const query = useQuery({
+    ...getPlayerStatsApiPlayerstatsGetOptions({
       query: statsQueryParams(format, cutoff),
     }),
-  )
+    placeholderData: keepPreviousData,
+  })
 
   // The toggle renders in every state on purpose: a failed load is itself a
   // reason to try another format, so the control must not go away with the data.

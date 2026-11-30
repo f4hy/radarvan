@@ -66,7 +66,12 @@ function Compare(props: {
       ? "success.main"
       : "error.main"
   return (
-    <Stack direction="row" spacing={0.75} sx={{ alignItems: "baseline" }}>
+    // flex-end: a flex row ignores the cell's align="right".
+    <Stack
+      direction="row"
+      spacing={0.75}
+      sx={{ alignItems: "baseline", justifyContent: "flex-end" }}
+    >
       <Box component="span" sx={{ color, fontWeight: notable ? 600 : 400 }}>
         {props.value}
       </Box>
@@ -80,7 +85,23 @@ function Compare(props: {
 function PowerTable(props: { rows: PowerRow[] }) {
   return (
     <TableContainer sx={{ overflowX: "auto" }}>
-      <Table size="small">
+      {/* Fixed layout so every general's table puts its columns in the same place. */}
+      <Table
+        size="small"
+        sx={{
+          tableLayout: "fixed",
+          minWidth: 720,
+          "& td, & th": { fontVariantNumeric: "tabular-nums" },
+        }}
+      >
+        <colgroup>
+          <col style={{ width: "32%" }} />
+          <col style={{ width: "15%" }} />
+          <col style={{ width: "13%" }} />
+          <col style={{ width: "13%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "16%" }} />
+        </colgroup>
         <TableHead>
           <TableRow>
             <TableCell>Power</TableCell>
