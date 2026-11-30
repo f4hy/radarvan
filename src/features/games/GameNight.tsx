@@ -29,16 +29,19 @@ import { useQuery } from "@tanstack/react-query"
 import * as React from "react"
 import {
   getDatesApiDatesGetOptions,
+  getGameNightMvpApiGameNightMvpNightGetOptions,
   getGameNightNetstatsApiGameNightNetstatsNightGetOptions,
   getGameNightRecapApiGameNightNightGetOptions,
   getMatchesByDateApiMatchesByDateDateGetOptions,
 } from "../../api/@tanstack/react-query.gen"
 import type {
   GameNightHighlight,
+  GameNightMvp,
   GameNightRecap,
   NightNetstats,
 } from "../../api/types.gen"
 import { AiBlurb, renderAiText } from "../../components/aiText"
+import { MvpBanner } from "../../components/GameNightMvp"
 import Loading from "../../components/Loading"
 import MatchActivityCalendar from "../../components/MatchActivityCalendar"
 import { MatchCard } from "../../components/MatchCard"
@@ -640,6 +643,15 @@ export default function GameNight() {
 
   const recap = recapQuery.data ?? null
 
+  // A failed or slow MVP answer just leaves it out; the recap stands alone.
+  const mvpQuery = useQuery({
+    ...getGameNightMvpApiGameNightMvpNightGetOptions({
+      path: { night: new Date(selected as string) },
+    }),
+    enabled: selected !== null,
+  })
+  const mvp: GameNightMvp | null = mvpQuery.data ?? null
+
   // A different night means the previously focused match is not on this page
   // — but only once the night actually changes, not on the initial mount,
   // since a `?date=&match=` link naming a specific game must survive landing.
@@ -793,6 +805,8 @@ export default function GameNight() {
                 </Typography>
               )}
             </Stack>
+
+            {mvp && <MvpBanner mvp={mvp} onFocusMatch={setFocusedMatchId} />}
 
             <AiSummary recap={recap} />
 

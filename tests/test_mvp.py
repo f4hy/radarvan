@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -327,3 +327,39 @@ def test_weights_are_relative() -> None:
     assert [c.score for c in a.candidates] == pytest.approx(
         [c.score for c in b.candidates]
     )
+
+
+# TONIGHT is 2026-02-01; Eastern is UTC-5 in February.
+REVEALED = datetime(2026, 2, 2, 5, 30, tzinfo=UTC)  # 00:30 the next day
+
+
+def test_public_view_shows_only_the_winner() -> None:
+    tonight = [
+        *_tonight()[:3],
+        _game(9003, TONIGHT, stats={**STANDOUT, "A": (9000, 1000)}),
+    ]
+    view = mvp.public_view(mvp.score_nights(_history() + tonight)[TONIGHT], REVEALED)
+    assert view is not None and view.mvp == "A"
+    assert (view.wins, view.losses) == (4, 0)
+    assert view.best_match_id == 9003
+
+
+def test_public_view_without_an_mvp_carries_only_the_reason() -> None:
+    result = mvp.score_nights(_history() + _tonight(stats=EVEN))[TONIGHT]
+    view = mvp.public_view(result, REVEALED)
+    assert view is not None and view.mvp is None and view.no_mvp_reason == "tie"
+    assert (view.wins, view.best_match_id) == (None, None)
+
+
+def test_nothing_is_public_until_midnight_after_the_night() -> None:
+    result = mvp.score_nights(_history() + _tonight())[TONIGHT]
+    late_that_night = datetime(2026, 2, 2, 4, 30, tzinfo=UTC)  # 23:30 Eastern
+    assert mvp.public_view(result, late_that_night) is None
+    assert mvp.public_view(result, REVEALED) is not None
+
+
+def test_missing_stats_hide_the_banner() -> None:
+    tonight = [*_tonight()[:3], _game(9003, TONIGHT, stats=None)]
+    result = mvp.score_nights(_history() + tonight)[TONIGHT]
+    assert result.no_mvp_reason == "insufficient_data"
+    assert mvp.public_view(result, REVEALED) is None

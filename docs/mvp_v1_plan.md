@@ -101,9 +101,20 @@ Every number in the rule is a field of `api_types.MvpSettings`, and both MVP end
 - Delete `tools/mvp_backtest.py` and `tests/test_mvp_backtest.py` (unstaged 2026-11-29, still on disk), porting their meaningful tests. `score_nights` stays pure, so a saved-input offline backtest can call it later if reproducible comparisons are needed (deferred).
 - `make all` must pass.
 
+## Game Night page (added 2026-11-29)
+
+`GET /api/game_night_mvp/{night}` (public, normal tier) feeds a banner under the night's summary line (`src/components/GameNightMvp.tsx`). Decisions:
+
+- Always the default rule; the admin sliders never reach it.
+- Name, team-game record and a "Best game" link only: no shares, scores or other candidates.
+- Hidden (null) until local midnight after the night (`mvp.revealed`), so it never changes live during play.
+- Hidden when any counted game lacks stats (`insufficient_data`); every other no-MVP reason shows "No MVP tonight" with a short reason.
+- Not locked in: it's recomputed on request, so changing a default or reparsing a game can change a past night. Accepted for now.
+- Not fed to the AI night write-up or Discord.
+
 ## Later (not v1)
 
 - Tune the thresholds from watching the admin page.
-- Show the MVP on the public Game Night page once the rule feels right. The explanation must use shares and records only, never ratings.
+- Player profile and Records page: not an MVP count, more like "night of their last MVP".
 - Possibly a small score penalty, or a higher `MIN_SCORE`, for a losing record: after the record gate was dropped, 17 of 30 MVPs over 60 nights had losing records.
-- Possibly: recency-weighted training, value lost or efficiency, and credit for FFA wins (which is probably why Syn was suggested for 11/28).
+- Possibly: recency-weighted training and credit for FFA wins (which is probably why Syn was suggested for 11/28).

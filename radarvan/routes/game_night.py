@@ -31,6 +31,7 @@ from ..api_types import (
     MatchBlurbBackfill,
     MatchBlurbBackfillNight,
     MatchBlurbRun,
+    GameNightMvp,
     MvpListQuery,
     MvpSettings,
     NightMvp,
@@ -107,6 +108,15 @@ async def get_game_night_recap(
             "ai_summary_computed_at": stored.computed_at,
         }
     return recap.model_copy(update=update)
+
+
+@router.get("/api/game_night_mvp/{night}", dependencies=[Depends(cache_short)])
+def get_game_night_mvp(
+    night: date,
+    replay_manager: ReplayManager = Depends(get_replay_manager),
+) -> GameNightMvp | None:
+    """The night's MVP under the default rule; null hides it (see mvp.public_view)."""
+    return mvp_queries.game_night_mvp(replay_manager, night)
 
 
 @router.get("/api/game_night_netstats/{night}", dependencies=[Depends(cache_short)])

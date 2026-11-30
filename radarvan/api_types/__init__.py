@@ -131,6 +131,7 @@ from .game_night import (
     MatchBlurbRun,
 )
 from .mvp import (
+    GameNightMvp,
     MvpCandidate,
     MvpGame,
     MvpListQuery,
@@ -353,6 +354,7 @@ __all__ = [
     "GameNightBackfillNight",
     "GameNightBackfillOutcome",
     "GameNightHighlight",
+    "GameNightMvp",
     "GameNightPlayerLine",
     "GameNightRecap",
     "GameNightSummaryStatus",

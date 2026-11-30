@@ -1396,6 +1396,40 @@ export type GameNightHighlight = {
 };
 
 /**
+ * GameNightMvp
+ *
+ * The public Game Night view of a night's MVP, always under the default rule.
+ *
+ * Deliberately no shares or scores: the page shows the name and record only.
+ */
+export type GameNightMvp = {
+    /**
+     * Night
+     */
+    night: Date;
+    /**
+     * Mvp
+     */
+    mvp: string | null;
+    /**
+     * Nomvpreason
+     */
+    noMvpReason: 'insufficient_data' | 'no_eligible_player' | 'tie' | 'below_threshold' | 'unstable' | null;
+    /**
+     * Wins
+     */
+    wins: number | null;
+    /**
+     * Losses
+     */
+    losses: number | null;
+    /**
+     * Bestmatchid
+     */
+    bestMatchId: number | null;
+};
+
+/**
  * GameNightPlayerLine
  *
  * One player's night: their record and what they played.
@@ -8015,6 +8049,38 @@ export type getGameNightRecapApiGameNightNightGetResponses = {
 };
 
 export type getGameNightRecapApiGameNightNightGetResponse = getGameNightRecapApiGameNightNightGetResponses[keyof getGameNightRecapApiGameNightNightGetResponses];
+
+export type getGameNightMvpApiGameNightMvpNightGetData = {
+    body?: never;
+    path: {
+        /**
+         * Night
+         */
+        night: Date;
+    };
+    query?: never;
+    url: '/api/game_night_mvp/{night}';
+};
+
+export type getGameNightMvpApiGameNightMvpNightGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type getGameNightMvpApiGameNightMvpNightGetError = getGameNightMvpApiGameNightMvpNightGetErrors[keyof getGameNightMvpApiGameNightMvpNightGetErrors];
+
+export type getGameNightMvpApiGameNightMvpNightGetResponses = {
+    /**
+     * Response Get Game Night Mvp Api Game Night Mvp  Night  Get
+     *
+     * Successful Response
+     */
+    200: GameNightMvp | null;
+};
+
+export type getGameNightMvpApiGameNightMvpNightGetResponse = getGameNightMvpApiGameNightMvpNightGetResponses[keyof getGameNightMvpApiGameNightMvpNightGetResponses];
 
 export type getGameNightNetstatsApiGameNightNetstatsNightGetData = {
     body?: never;

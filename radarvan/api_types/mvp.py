@@ -84,3 +84,23 @@ class NightMvp(BaseModel):
     no_mvp_reason: NoMvpReason | None = Field(default=None, alias="noMvpReason")
     candidates: list[MvpCandidate]
     settings: MvpSettings
+
+
+class GameNightMvp(BaseModel):
+    """The public Game Night view of a night's MVP, always under the default rule.
+
+    Deliberately no shares or scores: the page shows the name and record only.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True, json_schema_serialization_defaults_required=True
+    )
+
+    night: date_type
+    mvp: str | None = None
+    no_mvp_reason: NoMvpReason | None = Field(default=None, alias="noMvpReason")
+    # The MVP's team games that night; all None when there is no MVP.
+    wins: int | None = None
+    losses: int | None = None
+    # The MVP's game furthest above expectation.
+    best_match_id: int | None = Field(default=None, alias="bestMatchId")

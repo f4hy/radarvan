@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test"
 import type {
   FFAStats,
+  GameNightMvp,
   GeneralMatchups,
   GeneralStats,
   MapDataPayload,
@@ -79,6 +80,17 @@ const ROUTES: [pattern: string, body: Body][] = [
   ["/api/tournament_results/", []],
   ["/api/tournament_report/", { stats: [] }],
   ["/api/game_night/", fx.GAME_NIGHT.body],
+  [
+    "/api/game_night_mvp/",
+    wire<GameNightMvp>({
+      night: "2026-08-28",
+      mvp: "Skip",
+      noMvpReason: null,
+      wins: 2,
+      losses: 1,
+      bestMatchId: null,
+    }).body,
+  ],
   [
     "/api/game_night_netstats/",
     wire<NightNetstats>({

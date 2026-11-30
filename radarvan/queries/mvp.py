@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 from .. import mvp
-from ..api_types import MvpSettings, NightMvp
-from ..cache import competitive_matches
+from ..api_types import GameNightMvp, MvpSettings, NightMvp
+from ..cache import competitive_matches, register_warmer
+from ..dependencies import db_manager
 from ..db_utils import ReplayManager
 from ..derived import CORPUS, derived
 from ..match_details import DETAILS_VERSION
@@ -65,3 +66,20 @@ def recent_mvps(
     return [
         mvp.judge(f, rule) for f in reversed(_fitted(replay_manager, rule)[-nights:])
     ]
+
+
+def game_night_mvp(replay_manager: ReplayManager, night: date) -> GameNightMvp | None:
+    """The public view: always the default rule, never the admin page's overrides."""
+    if not mvp.revealed(night, datetime.now(UTC)):
+        return None  # skip the work, not just the answer
+    result = night_mvp(replay_manager, night, mvp.DEFAULTS)
+    return mvp.public_view(result) if result else None
+
+
+def _warm_default() -> None:
+    # The Game Night page asks for the default rule; a cold fit is ~5s.
+    with db_manager.get_replay_manager() as rm:
+        _fitted(rm, mvp.DEFAULTS)
+
+
+register_warmer(_warm_default)

@@ -4,15 +4,23 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from itertools import groupby
 from typing import NamedTuple
 
 import numpy as np
 
-from .api_types import MatchInfo, MvpCandidate, MvpGame, MvpSettings, NightMvp
+from .api_types import (
+    GameNightMvp,
+    MatchInfo,
+    MvpCandidate,
+    MvpGame,
+    MvpSettings,
+    NightMvp,
+)
 from .player_ids import resolve_player_name
 from .repositories.details import KillTotals
+from .utils import GAME_NIGHT_TZ
 
 FORMATS = frozenset({"2v2", "3v3", "4v4"})
 
@@ -432,3 +440,30 @@ def score_nights(
 ) -> dict[date, NightMvp]:
     fitted = fit_nights(games, rule.player_penalty, rule.context_penalty)
     return {f.night: judge(f, rule) for f in fitted}
+
+
+def revealed(night: date, now: datetime) -> bool:
+    """A night's MVP goes public at local midnight after it, not while it's being played."""
+    return now.astimezone(GAME_NIGHT_TZ).date() > night
+
+
+def public_view(result: NightMvp, now: datetime | None = None) -> GameNightMvp | None:
+    """The Game Night page's view: the MVP's own line only; None hides the banner."""
+    if not revealed(result.night, now or datetime.now(UTC)):
+        return None
+    if result.no_mvp_reason == "insufficient_data":
+        return None
+    winner = next((c for c in result.candidates if c.name == result.mvp), None)
+    if winner is None:
+        return GameNightMvp(night=result.night, no_mvp_reason=result.no_mvp_reason)
+    best = max(
+        (g for g in winner.per_game if g.actual_share is not None),
+        key=lambda g: (g.actual_share or 0) - (g.expected_share or 0),
+    )
+    return GameNightMvp(
+        night=result.night,
+        mvp=winner.name,
+        wins=winner.wins,
+        losses=winner.losses,
+        best_match_id=best.match_id,
+    )
