@@ -17,9 +17,10 @@ from datetime import date, datetime
 import pytest
 
 from ml.snapshot import is_training_match
-from radarvan import player_rating, superlatives
+from radarvan import mvp, player_rating, superlatives
 from radarvan.api_types import General, MatchInfo, Player, Team, TournamentTag
 from radarvan.player_role import PlayerRole
+from radarvan.repositories.details import KillTotals
 
 # Real names: filter_for_rating rejects anyone outside player_ids.
 TEAM_A = ["Skip", "Gorn"]
@@ -136,6 +137,16 @@ def test_snapshot_membership_ignores_observers(
     assert is_training_match(
         _match([observer, *slots], tournament=tag)
     ) is is_training_match(_match(slots, tournament=tag))
+
+
+def test_mvp_input_ignores_observers(slots: list[Player], observer: Player) -> None:
+    money = {p.name: 1000 for p in [*slots, observer]}
+    totals = KillTotals(
+        value_by_pair={(TEAM_A[0], TEAM_B[0]): 500}, money_collected=money
+    )
+    watched, unwatched = _match([observer, *slots]), _match(slots)
+    assert mvp.counts(watched) is mvp.counts(unwatched)
+    assert mvp.team_game(watched, totals) == mvp.team_game(unwatched, totals)
 
 
 def test_a_watched_2v2_is_still_ratable() -> None:

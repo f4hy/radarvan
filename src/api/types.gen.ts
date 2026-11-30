@@ -3073,6 +3073,120 @@ export type MissingMapInfo = {
 };
 
 /**
+ * MvpCandidate
+ */
+export type MvpCandidate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Games
+     */
+    games: number;
+    /**
+     * Wins
+     */
+    wins: number;
+    /**
+     * Losses
+     */
+    losses: number;
+    /**
+     * Scoredgames
+     */
+    scoredGames: number;
+    /**
+     * Priorgames
+     */
+    priorGames: number;
+    /**
+     * Priornights
+     */
+    priorNights: number;
+    /**
+     * Actualshare
+     */
+    actualShare?: number | null;
+    /**
+     * Expectedshare
+     */
+    expectedShare?: number | null;
+    /**
+     * Score
+     */
+    score: number;
+    /**
+     * Eligible
+     */
+    eligible: boolean;
+    /**
+     * Ineligiblereason
+     */
+    ineligibleReason?: string | null;
+    /**
+     * Droponeagreement
+     */
+    dropOneAgreement?: number | null;
+    /**
+     * Pergame
+     */
+    perGame: Array<MvpGame>;
+};
+
+/**
+ * MvpGame
+ */
+export type MvpGame = {
+    /**
+     * Matchid
+     */
+    matchId: number;
+    /**
+     * Won
+     */
+    won: boolean;
+    /**
+     * Actualshare
+     */
+    actualShare?: number | null;
+    /**
+     * Expectedshare
+     */
+    expectedShare?: number | null;
+};
+
+/**
+ * MvpThresholds
+ */
+export type MvpThresholds = {
+    /**
+     * Mingames
+     */
+    minGames: number;
+    /**
+     * Minpriorgames
+     */
+    minPriorGames: number;
+    /**
+     * Minpriornights
+     */
+    minPriorNights: number;
+    /**
+     * Minscore
+     */
+    minScore: number;
+    /**
+     * Mindroponeagreement
+     */
+    minDropOneAgreement: number;
+    /**
+     * Damageweight
+     */
+    damageWeight: number;
+};
+
+/**
  * NarrativeBeat
  *
  * One sentence of the story, optionally pinned to a minute.
@@ -3137,6 +3251,37 @@ export type NetstatSample = {
      * Objects
      */
     objects: number;
+};
+
+/**
+ * NightMvp
+ */
+export type NightMvp = {
+    /**
+     * Night
+     */
+    night: Date;
+    /**
+     * Countedgames
+     */
+    countedGames: number;
+    /**
+     * Scoredgames
+     */
+    scoredGames: number;
+    /**
+     * Mvp
+     */
+    mvp?: string | null;
+    /**
+     * Nomvpreason
+     */
+    noMvpReason?: 'insufficient_data' | 'no_eligible_player' | 'tie' | 'below_threshold' | 'unstable' | null;
+    /**
+     * Candidates
+     */
+    candidates: Array<MvpCandidate>;
+    thresholds: MvpThresholds;
 };
 
 /**
@@ -9337,6 +9482,68 @@ export type recomputePlayerProfilesApiPlayerProfileRecomputePostResponses = {
 };
 
 export type recomputePlayerProfilesApiPlayerProfileRecomputePostResponse = recomputePlayerProfilesApiPlayerProfileRecomputePostResponses[keyof recomputePlayerProfilesApiPlayerProfileRecomputePostResponses];
+
+export type listNightMvpsApiAdminMvpGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Nights
+         */
+        nights?: number;
+    };
+    url: '/api/admin/mvp';
+};
+
+export type listNightMvpsApiAdminMvpGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type listNightMvpsApiAdminMvpGetError = listNightMvpsApiAdminMvpGetErrors[keyof listNightMvpsApiAdminMvpGetErrors];
+
+export type listNightMvpsApiAdminMvpGetResponses = {
+    /**
+     * Response List Night Mvps Api Admin Mvp Get
+     *
+     * Successful Response
+     */
+    200: Array<NightMvp>;
+};
+
+export type listNightMvpsApiAdminMvpGetResponse = listNightMvpsApiAdminMvpGetResponses[keyof listNightMvpsApiAdminMvpGetResponses];
+
+export type getNightMvpApiAdminMvpNightGetData = {
+    body?: never;
+    path: {
+        /**
+         * Night
+         */
+        night: Date;
+    };
+    query?: never;
+    url: '/api/admin/mvp/{night}';
+};
+
+export type getNightMvpApiAdminMvpNightGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type getNightMvpApiAdminMvpNightGetError = getNightMvpApiAdminMvpNightGetErrors[keyof getNightMvpApiAdminMvpNightGetErrors];
+
+export type getNightMvpApiAdminMvpNightGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: NightMvp;
+};
+
+export type getNightMvpApiAdminMvpNightGetResponse = getNightMvpApiAdminMvpNightGetResponses[keyof getNightMvpApiAdminMvpNightGetResponses];
 
 export type generateGameNightSummaryApiGenerateGameNightSummaryNightPostData = {
     body?: never;

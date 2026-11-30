@@ -130,6 +130,13 @@ from .game_night import (
     MatchBlurbBackfillNight,
     MatchBlurbRun,
 )
+from .mvp import (
+    MvpCandidate,
+    MvpGame,
+    MvpThresholds,
+    NightMvp,
+    NoMvpReason,
+)
 from .generals import (
     GeneralMatchupCell,
     GeneralMatchups,
@@ -420,11 +427,16 @@ __all__ = [
     "MatchupResult",
     "Minute",
     "MissingMapInfo",
+    "MvpCandidate",
+    "MvpGame",
+    "MvpThresholds",
     "NarrativeBeat",
     "NetstatSample",
     "NetstatsSummary",
+    "NightMvp",
     "NightNetstats",
     "NightNetstatsPlayer",
+    "NoMvpReason",
     "ObjectSummary",
     "ObjectUsageStat",
     "Opening",

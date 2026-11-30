@@ -17,14 +17,16 @@ import structlog
 from pydantic import TypeAdapter
 from sqlalchemy import (
     ColumnElement,
+    Integer,
     Text,
     cast,
+    column,
     delete as sa_delete,
     func,
     select,
     true,
 )
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 
 from ..api_types import KillEventOutput, MatchDetails, MatchPowers, PlayerSummary
 from ..db import Match, MatchDetailsCache
@@ -37,6 +39,7 @@ logger = structlog.get_logger(__name__)
 # psycopg2 decoding to dicts and validating those, and it allocates less.
 _KILL_EVENTS = TypeAdapter(list[KillEventOutput])
 _PLAYER_SUMMARY = TypeAdapter(list[PlayerSummary])
+_MONEY = TypeAdapter(dict[str, int])
 
 
 def _stored_key(field: str) -> str:
@@ -59,6 +62,13 @@ _SERIES_BLANK_MEMBERS = [
 class KillData(NamedTuple):
     kill_events: list[KillEventOutput]
     player_summary: list[PlayerSummary]
+
+
+class KillTotals(NamedTuple):
+    """One match's kill value by (raw killer, raw victim), and income by raw name."""
+
+    value_by_pair: dict[tuple[str, str], int]
+    money_collected: dict[str, int]
 
 
 def _stale_details(version: str) -> ColumnElement[bool]:
@@ -243,6 +253,58 @@ class MatchDetailsRepo(BaseRepo):
             match_id: MatchPowers.model_validate_json(powers)
             for match_id, powers in self.session.execute(stmt).all()
             if powers is not None
+        }
+
+    def get_cached_kill_totals(
+        self, match_ids: list[int], version: str
+    ) -> dict[int, KillTotals]:
+        """Kill value summed per (killer, victim) pair, plus income, for cached matches.
+
+        Postgres does the summing, so a corpus-wide caller moves a few rows per
+        match instead of every kill event. A match with no row at `version` is
+        omitted, never recomputed from S3.
+        """
+        if not match_ids:
+            return {}
+        where = (
+            MatchDetailsCache.match_id.in_(match_ids),
+            MatchDetailsCache.version == version,
+        )
+        money = self.session.execute(
+            select(
+                MatchDetailsCache.match_id,
+                MatchDetailsCache.data[_stored_key("player_money_collected")].astext,
+            ).where(*where)
+        ).all()
+        event = (
+            func.jsonb_array_elements(
+                MatchDetailsCache.data[_stored_key("kill_events")]
+            )
+            .table_valued(column("value", JSONB))
+            .lateral()
+        )
+        killer = event.c.value["killerPlayer"].astext
+        victim = event.c.value["victimPlayer"].astext
+        pairs = self.session.execute(
+            select(
+                MatchDetailsCache.match_id,
+                killer,
+                victim,
+                func.sum(cast(event.c.value["value"].astext, Integer)),
+            )
+            .join(event, true())
+            .where(*where)
+            .group_by(MatchDetailsCache.match_id, killer, victim)
+        ).all()
+        by_pair: defaultdict[int, dict[tuple[str, str], int]] = defaultdict(dict)
+        for match_id, k, v, total in pairs:
+            by_pair[match_id][(k, v)] = int(total or 0)
+        return {
+            match_id: KillTotals(
+                value_by_pair=by_pair[match_id],
+                money_collected=_MONEY.validate_json(text) if text else {},
+            )
+            for match_id, text in money
         }
 
     def save_cached_details(

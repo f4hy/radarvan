@@ -77,6 +77,7 @@ const CompositionPredictor = React.lazy(
 )
 const DebugData = React.lazy(() => import("./features/admin/DebugData"))
 const MatchNetstats = React.lazy(() => import("./features/admin/MatchNetstats"))
+const NightMvp = React.lazy(() => import("./features/admin/NightMvp"))
 const Draft = React.lazy(() => import("./features/play-tonight/Draft"))
 const FFA = React.lazy(() => import("./features/stats/FFA"))
 const GameLength = React.lazy(() => import("./features/stats/GameLength"))
@@ -345,6 +346,14 @@ export const ROUTES: AppRoute[] = [
     heading: "Admin",
     gate: "admin",
     Component: MatchNetstats,
+  },
+  {
+    slug: "night-mvp",
+    title: "Night MVP",
+    icon: <EmojiEventsIcon />,
+    heading: "Admin",
+    gate: "admin",
+    Component: NightMvp,
   },
   {
     slug: "admin-panel",
