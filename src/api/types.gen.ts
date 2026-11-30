@@ -6490,7 +6490,7 @@ export type getPlayerStatsApiPlayerstatsGetData = {
         /**
          * Game Format
          *
-         * Filter by game format: 1v1, 2v2, 3v3, 4v4
+         * Filter by game format: 1v1, 2v2, 3v3, 4v4, or 'Team' for every format but 1v1
          */
         game_format?: string | null;
         /**

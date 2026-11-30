@@ -12,6 +12,7 @@ from radarvan.api_types import (
 )
 from radarvan.game_composition import GameComposition
 from radarvan.player_stats import (
+    TEAM_GAMES,
     RECENT_COLOR_MONTHS,
     get_player_stats,
     most_common_colors,
@@ -210,6 +211,25 @@ def test_format_filter_restricts_win_loss() -> None:
     assert alice_all.stats[General.USA] == WinLoss(wins=7, losses=3)
     assert alice_all.stats[General.CHINA] == WinLoss(wins=4, losses=0)
     assert total_games(alice_all) == 14
+
+
+def test_team_format_excludes_only_1v1() -> None:
+    games = _alice_wins(5, 4)  # 9 1v1s on USA
+    for mid, category in enumerate(["2v2"] * 5 + ["3v3"] * 5, start=100):
+        games.append(
+            _match(
+                mid,
+                winner="Alice",
+                p1=("Alice", General.CHINA),
+                p2=("Bob", General.GLA),
+                comp=_comp(category=category, is_1v1=False),
+                category=category,
+            )
+        )
+    result = get_player_stats(games, game_format=TEAM_GAMES)
+    alice = {s.player_name: s for s in result.player_stats}["Alice"]
+    assert alice.stats[General.USA] == WinLoss(wins=0, losses=0)
+    assert alice.stats[General.CHINA] == WinLoss(wins=10, losses=0)
 
 
 def test_incomplete_and_non_team_games_are_skipped() -> None:

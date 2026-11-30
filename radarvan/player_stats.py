@@ -20,6 +20,10 @@ logger = structlog.get_logger(__name__)
 
 NEEDED_GAMES = 8
 
+# `game_format` value for every format except 1v1 - the Player Stats default,
+# since casual 1v1s are dominated by one pairing and swamp a player's record.
+TEAM_GAMES = "Team"
+
 # How far back "most common color" looks to reflect a player's *current*
 # favorite rather than an average over their entire history - a player who
 # switched colors a year ago shouldn't still show their old one.
@@ -95,6 +99,14 @@ def stats_game_filter(game: MatchInfo) -> bool:
     )
 
 
+def _format_matches(category: str, game_format: str | None) -> bool:
+    if game_format is None:
+        return True
+    if game_format == TEAM_GAMES:
+        return category != "1v1"
+    return category == game_format
+
+
 def get_player_stats(
     games: list[MatchInfo], game_format: str | None = None
 ) -> PlayerStats:
@@ -121,7 +133,7 @@ def get_player_stats(
             # Win/loss stats only for competitive games matching the format filter
             if not is_competitive:
                 continue
-            if game_format is not None and category != game_format:
+            if not _format_matches(category, game_format):
                 continue
 
             if name not in player_wl:

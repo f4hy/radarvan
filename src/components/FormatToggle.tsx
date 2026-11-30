@@ -17,10 +17,9 @@ import { indicatorSx, useSlidingIndicator } from "../lib/useSlidingIndicator"
  * markup pattern for each page to re-type.
  *
  * `options` stays a parameter because the sets genuinely differ — Player Stats
- * has no 1v1 column, Player Synergy offers its own spread.
+ * leads with "Team" (everything but 1v1), Player Synergy offers its own spread.
  */
 export const ALL_FORMATS = ["All", "1v1", "2v2", "3v3", "4v4"] as const
-export const TEAM_FORMATS = ["All", "2v2", "3v3", "4v4"] as const
 
 export default function FormatToggle<T extends string>(props: {
   options: readonly T[]

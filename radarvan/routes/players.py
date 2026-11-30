@@ -82,7 +82,10 @@ def get_player_by_discord_id(
 @router.get("/api/playerstats", dependencies=[Depends(cache_short)])
 def get_player_stats(
     games: WindowedAllGames,
-    game_format: str | None = Query(None, description=queries.FORMAT_DESCRIPTION),
+    game_format: str | None = Query(
+        None,
+        description=f"{queries.FORMAT_DESCRIPTION}, or {player_stats.TEAM_GAMES!r} for every format but 1v1",
+    ),
 ) -> PlayerStats:
     """Get player stats.
 

@@ -21,7 +21,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import * as React from "react"
 import type { General, PlayerStat, PlayerStats } from "../../api/types.gen"
 import { getPlayerStatsApiPlayerstatsGetOptions } from "../../api/@tanstack/react-query.gen"
-import FormatToggle, { TEAM_FORMATS } from "../../components/FormatToggle"
+import FormatToggle from "../../components/FormatToggle"
 import { GeneralAvatar } from "../../components/Generals"
 import Page from "../../components/Page"
 import { PlayerChip, PlayerLabel } from "../../components/PlayerChip"
@@ -40,7 +40,9 @@ import {
   winRate,
 } from "../../lib/utils"
 
-const FORMAT_OPTIONS = TEAM_FORMATS
+// "Team" (the backend's TEAM_GAMES) is every format but 1v1 and the default:
+// casual 1v1s are mostly one pairing and swamp a player's record.
+const FORMAT_OPTIONS = ["Team", "2v2", "3v3", "4v4", "1v1", "All"] as const
 type GameFormat = (typeof FORMAT_OPTIONS)[number]
 
 function toGeneral(s: string | number): General {
@@ -767,7 +769,7 @@ export default function DisplayPlayerStats() {
   const [format, setFormat] = useUrlChoice<GameFormat>(
     "format",
     FORMAT_OPTIONS,
-    "All",
+    "Team",
   )
   const [cutoff, setCutoff] = useUrlChoice<HistoryCutoff>(
     "history",
