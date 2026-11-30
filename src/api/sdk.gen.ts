@@ -1655,7 +1655,7 @@ export const recomputePlayerProfilesApiPlayerProfileRecomputePost = <ThrowOnErro
 /**
  * List Night Mvps
  *
- * The most recent nights' MVP results, newest first.
+ * The most recent nights' MVP results, newest first, under the given settings.
  */
 export const listNightMvpsApiAdminMvpGet = <ThrowOnError extends boolean = true>(options?: Options<listNightMvpsApiAdminMvpGetData, ThrowOnError>): RequestResult<listNightMvpsApiAdminMvpGetResponses, listNightMvpsApiAdminMvpGetErrors, ThrowOnError> => (options?.client ?? client).get<listNightMvpsApiAdminMvpGetResponses, listNightMvpsApiAdminMvpGetErrors, ThrowOnError>({
     responseTransformer: listNightMvpsApiAdminMvpGetResponseTransformer,

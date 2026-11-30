@@ -16,9 +16,10 @@ safely generate on demand (see routes/commentary.py).
 """
 
 from datetime import date
+from typing import Annotated
 
 import structlog
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
 from .. import queries
 from ..api_types import (
@@ -30,6 +31,8 @@ from ..api_types import (
     MatchBlurbBackfill,
     MatchBlurbBackfillNight,
     MatchBlurbRun,
+    MvpListQuery,
+    MvpSettings,
     NightMvp,
     NightNetstats,
 )
@@ -143,20 +146,22 @@ def get_game_night_summary_status(
 # MVP of the night is an admin-only experiment until its thresholds are tuned.
 @session_router.get("/api/admin/mvp", dependencies=ADMIN_LOGIN)
 def list_night_mvps(
-    nights: int = 30,
+    query: Annotated[MvpListQuery, Query()],
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> list[NightMvp]:
-    """The most recent nights' MVP results, newest first."""
-    return mvp_queries.recent_mvps(replay_manager, nights)
+    """The most recent nights' MVP results, newest first, under the given settings."""
+    rule = MvpSettings.model_validate(query.model_dump(exclude={"nights"}))
+    return mvp_queries.recent_mvps(replay_manager, query.nights, rule)
 
 
 @session_router.get("/api/admin/mvp/{night}", dependencies=ADMIN_LOGIN)
 def get_night_mvp(
     night: date,
+    rule: Annotated[MvpSettings, Query()],
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> NightMvp:
     """One night's MVP result with every candidate's numbers."""
-    result = mvp_queries.night_mvp(replay_manager, night)
+    result = mvp_queries.night_mvp(replay_manager, night, rule)
     if result is None:
         raise HTTPException(status_code=404, detail=f"no counted team games on {night}")
     return result

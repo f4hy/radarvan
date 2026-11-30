@@ -10,36 +10,18 @@ from typing import NamedTuple
 
 import numpy as np
 
-from .api_types import MatchInfo, MvpCandidate, MvpGame, MvpThresholds, NightMvp
+from .api_types import MatchInfo, MvpCandidate, MvpGame, MvpSettings, NightMvp
 from .player_ids import resolve_player_name
 from .repositories.details import KillTotals
 
 FORMATS = frozenset({"2v2", "3v3", "4v4"})
 
-MIN_GAMES = 3
-MIN_PRIOR_GAMES = 10
-MIN_PRIOR_NIGHTS = 3
-MIN_SCORE = 3.0
-MIN_DROP_ONE_AGREEMENT = 0.75
-DAMAGE_WEIGHT = 0.7
-# Pseudo-games of zero excess blended into a night score, so two games can't win on luck.
-SHRINK_GAMES = 3
+DEFAULTS = MvpSettings()
 
 _INTERCEPT_PENALTY = 0.001
-_PLAYER_PENALTY = 2.0
-_CONTEXT_PENALTY = 10.0
 # An AI slot enters the expectation model as one shared token, never by its slot name.
 _AI = "AI"
 _TIE_EPSILON = 1e-9
-
-THRESHOLDS = MvpThresholds(
-    min_games=MIN_GAMES,
-    min_prior_games=MIN_PRIOR_GAMES,
-    min_prior_nights=MIN_PRIOR_NIGHTS,
-    min_score=MIN_SCORE,
-    min_drop_one_agreement=MIN_DROP_ONE_AGREEMENT,
-    damage_weight=DAMAGE_WEIGHT,
-)
 
 
 class Slot(NamedTuple):
@@ -53,6 +35,8 @@ class Slot(NamedTuple):
 class SlotStats(NamedTuple):
     destroyed: int
     income: int
+    # Build cost of this player's units and buildings destroyed by the enemy.
+    lost: int
 
 
 class TeamGame(NamedTuple):
@@ -108,6 +92,7 @@ def _stats(match: MatchInfo, totals: KillTotals | None) -> dict[str, SlotStats] 
         return None
     team_of = {s.name: s.team for s in match.roster().participants}
     destroyed: defaultdict[str, int] = defaultdict(int)
+    lost: defaultdict[str, int] = defaultdict(int)
     for (killer, victim), value in totals.value_by_pair.items():
         if (
             killer in team_of
@@ -115,12 +100,15 @@ def _stats(match: MatchInfo, totals: KillTotals | None) -> dict[str, SlotStats] 
             and team_of[killer] != team_of[victim]
         ):
             destroyed[killer] += value
+            lost[victim] += value
     humans = match.roster().human_participants
     if any(h.name not in totals.money_collected for h in humans):
         return None
     return {
         resolve_player_name(h.name, h.color): SlotStats(
-            destroyed=destroyed[h.name], income=totals.money_collected[h.name]
+            destroyed=destroyed[h.name],
+            income=totals.money_collected[h.name],
+            lost=lost[h.name],
         )
         for h in humans
     }
@@ -145,10 +133,10 @@ def _features(game: TeamGame, slot: Slot) -> dict[str, float]:
     return x
 
 
-def _penalty(key: str) -> float:
+def _penalty(key: str, player: float, context: float) -> float:
     if key == "intercept":
         return _INTERCEPT_PENALTY
-    return _PLAYER_PENALTY if key.startswith("player:") else _CONTEXT_PENALTY
+    return player if key.startswith("player:") else context
 
 
 class _Design(NamedTuple):
@@ -162,19 +150,19 @@ class _Design(NamedTuple):
         return v
 
 
-def _design(games: list[TeamGame]) -> _Design:
+def _design(games: list[TeamGame], player: float, context: float) -> _Design:
     # A whole-corpus vocabulary is still leak-free: a feature no earlier game used
     # has no data in XᵀX, so the penalty alone solves its coefficient to exactly 0.
     keys = sorted({k for g in games for s in g.humans for k in _features(g, s)})
     return _Design(
         columns={k: i for i, k in enumerate(keys)},
-        penalty=np.array([_penalty(k) for k in keys]),
+        penalty=np.array([_penalty(k, player, context) for k in keys]),
     )
 
 
 def _target(game: TeamGame, slot: Slot, stats: SlotStats) -> list[float]:
     minutes = max(game.minutes, 1.0)
-    return [math.log1p(stats.destroyed / minutes), math.log1p(stats.income / minutes)]
+    return [math.log1p(v / minutes) for v in stats]
 
 
 class _GameScore(NamedTuple):
@@ -191,36 +179,47 @@ def _shares(values: np.ndarray) -> np.ndarray:
     return values / total if total > 0 else np.full(len(values), 1 / len(values))
 
 
+def _kept_shares(lost: np.ndarray) -> np.ndarray:
+    """Credit for losing less: each player's share of the team's losses, inverted to sum to 1."""
+    if len(lost) == 1:
+        return np.ones(1)
+    return (1 - _shares(lost)) / (len(lost) - 1)
+
+
+def _contribution(values: np.ndarray, weights: np.ndarray) -> np.ndarray:
+    # Columns follow SlotStats: destroyed, income, lost.
+    parts = [_shares(values[:, 0]), _shares(values[:, 1]), _kept_shares(values[:, 2])]
+    contribution: np.ndarray = np.column_stack(parts) @ weights
+    return contribution
+
+
+def _weights(rule: MvpSettings) -> np.ndarray:
+    w = np.array([rule.damage_weight, rule.income_weight, rule.loss_weight])
+    return w / w.sum() if w.sum() > 0 else np.full(3, 1 / 3)
+
+
 def _score_game(
-    game: TeamGame, stats: dict[str, SlotStats], coef: np.ndarray, design: _Design
+    game: TeamGame,
+    stats: dict[str, SlotStats],
+    rates: dict[str, Rates],
+    weights: np.ndarray,
 ) -> dict[str, _GameScore]:
     out: dict[str, _GameScore] = {}
     for team in sorted({s.team for s in game.humans}):
-        pool = [s for s in game.humans if s.team == team]
-        rates = np.maximum(
-            np.expm1(np.array([design.row(game, s) for s in pool]) @ coef), 1.0
+        pool = [s.name for s in game.humans if s.team == team]
+        actual_c = _contribution(
+            np.array([stats[n] for n in pool], dtype=float), weights
         )
-        actual = np.array(
-            [[stats[s.name].destroyed, stats[s.name].income] for s in pool],
-            dtype=float,
-        )
-        weights = np.array([DAMAGE_WEIGHT, 1 - DAMAGE_WEIGHT])
-        actual_c = (
-            np.column_stack([_shares(actual[:, 0]), _shares(actual[:, 1])]) @ weights
-        )
-        expected_c = (
-            np.column_stack([_shares(rates[:, 0]), _shares(rates[:, 1])]) @ weights
-        )
+        expected_c = _contribution(np.array([rates[n] for n in pool]), weights)
         # Percentage points on a 3v3-equivalent scale, so formats compare.
         scale = len(pool) / 3 * 100
-        for s, a, e in zip(pool, actual_c, expected_c, strict=True):
-            out[s.name] = _GameScore(actual=float(a) * scale, expected=float(e) * scale)
+        for n, a, e in zip(pool, actual_c, expected_c, strict=True):
+            out[n] = _GameScore(actual=float(a) * scale, expected=float(e) * scale)
     return out
 
 
-def _night_score(excesses: list[float]) -> float:
-    n = len(excesses)
-    return sum(excesses) / n * n / (n + SHRINK_GAMES) if n else 0.0
+def _night_score(excesses: list[float], shrink: float) -> float:
+    return sum(excesses) / (len(excesses) + shrink) if excesses else 0.0
 
 
 class _Line(NamedTuple):
@@ -229,6 +228,7 @@ class _Line(NamedTuple):
     scored: dict[int, _GameScore]
     prior_games: int
     prior_nights: int
+    shrink: float
 
     @property
     def wins(self) -> int:
@@ -237,17 +237,19 @@ class _Line(NamedTuple):
         )
 
     def score(self, omit: int | None = None) -> float:
-        return _night_score([s.excess for mid, s in self.scored.items() if mid != omit])
+        return _night_score(
+            [s.excess for mid, s in self.scored.items() if mid != omit], self.shrink
+        )
 
 
-def _ineligible_reason(line: _Line, counted: int) -> str | None:
-    needed = max(MIN_GAMES, math.ceil(counted / 2))
+def _ineligible_reason(line: _Line, counted: int, rule: MvpSettings) -> str | None:
+    needed = max(rule.min_games, math.ceil(counted * rule.min_night_fraction))
     if len(line.games) < needed:
         return f"played {len(line.games)} of {counted} games (needs {needed})"
-    if line.prior_games < MIN_PRIOR_GAMES:
-        return f"{line.prior_games} earlier games (needs {MIN_PRIOR_GAMES})"
-    if line.prior_nights < MIN_PRIOR_NIGHTS:
-        return f"{line.prior_nights} earlier nights (needs {MIN_PRIOR_NIGHTS})"
+    if line.prior_games < rule.min_prior_games:
+        return f"{line.prior_games} earlier games (needs {rule.min_prior_games})"
+    if line.prior_nights < rule.min_prior_nights:
+        return f"{line.prior_nights} earlier nights (needs {rule.min_prior_nights})"
     return None
 
 
@@ -261,17 +263,13 @@ def _leader(lines: list[_Line], omit: int | None = None) -> str | None:
     return ranked[0].name
 
 
-def _night(
-    night: date,
-    games: list[TeamGame],
-    coef: np.ndarray,
-    design: _Design,
-    prior_games: dict[str, int],
-    prior_nights: dict[str, int],
-) -> NightMvp:
+def judge(fitted: FittedNight, rule: MvpSettings) -> NightMvp:
+    """Apply the rule's gates and scoring weights to one fitted night (cheap)."""
+    night, games = fitted.night, fitted.games
     scored_ids = [g.match_id for g in games if g.stats is not None]
+    weights = _weights(rule)
     scores = {
-        g.match_id: _score_game(g, g.stats, coef, design)
+        g.match_id: _score_game(g, g.stats, fitted.predicted[g.match_id], weights)
         for g in games
         if g.stats is not None
     }
@@ -288,12 +286,13 @@ def _night(
                 for g in played
                 if g.match_id in scores
             },
-            prior_games=prior_games.get(name, 0),
-            prior_nights=prior_nights.get(name, 0),
+            prior_games=fitted.prior_games.get(name, 0),
+            prior_nights=fitted.prior_nights.get(name, 0),
+            shrink=rule.shrink_games,
         )
         for name, played in by_player.items()
     ]
-    reasons = {line.name: _ineligible_reason(line, len(games)) for line in lines}
+    reasons = {line.name: _ineligible_reason(line, len(games), rule) for line in lines}
     eligible = [line for line in lines if reasons[line.name] is None]
     drops = [_leader(eligible, omit=mid) for mid in scored_ids]
     agreement = {
@@ -309,9 +308,11 @@ def _night(
         reason = "no_eligible_player"
     elif leader is None:
         reason = "tie"
-    elif next(line for line in eligible if line.name == leader).score() < MIN_SCORE:
+    elif (
+        next(line for line in eligible if line.name == leader).score() < rule.min_score
+    ):
         reason = "below_threshold"
-    elif agreement[leader] < MIN_DROP_ONE_AGREEMENT:
+    elif agreement[leader] < rule.min_drop_one_agreement:
         reason = "unstable"
     else:
         mvp = leader
@@ -358,33 +359,65 @@ def _night(
         mvp=mvp,
         no_mvp_reason=reason,
         candidates=sorted((candidate(line) for line in lines), key=lambda c: -c.score),
-        thresholds=THRESHOLDS,
+        settings=rule,
     )
 
 
-def score_nights(games: list[TeamGame]) -> dict[date, NightMvp]:
-    """Every night's result, each scored with a model fitted on earlier nights only."""
+class Rates(NamedTuple):
+    destroyed: float
+    income: float
+    lost: float
+
+
+class FittedNight(NamedTuple):
+    """A night's games with the expectation model's predictions, fitted on earlier nights."""
+
+    night: date
+    games: list[TeamGame]
+    # match id -> human name -> predicted per-minute rates; scored games only.
+    predicted: dict[int, dict[str, Rates]]
+    prior_games: dict[str, int]
+    prior_nights: dict[str, int]
+
+
+def fit_nights(
+    games: list[TeamGame], player_penalty: float, context_penalty: float
+) -> list[FittedNight]:
+    """Every night in order, each predicted by a model fitted on earlier nights only."""
     ordered = sorted(games, key=lambda g: (g.night, g.timestamp))
-    design = _design(ordered)
+    design = _design(ordered, player_penalty, context_penalty)
     size = len(design.columns)
-    xtx, xty = np.zeros((size, size)), np.zeros((size, 2))
+    xtx, xty = np.zeros((size, size)), np.zeros((size, len(SlotStats._fields)))
     prior_games: defaultdict[str, int] = defaultdict(int)
     prior_nights: defaultdict[str, int] = defaultdict(int)
-    out: dict[date, NightMvp] = {}
+    out: list[FittedNight] = []
     for night, group in groupby(ordered, key=lambda g: g.night):
         tonight = list(group)
         coef = np.linalg.solve(xtx + np.diag(design.penalty), xty)
-        out[night] = _night(night, tonight, coef, design, prior_games, prior_nights)
-        rows = [
-            (design.row(g, s), _target(g, s, g.stats[s.name]))
-            for g in tonight
-            if g.stats is not None
-            for s in g.humans
-        ]
-        if rows:
-            x = np.array([r for r, _ in rows])
+        predicted: dict[int, dict[str, Rates]] = {}
+        xs: list[np.ndarray] = []
+        ys: list[list[float]] = []
+        for g in tonight:
+            stats = g.stats
+            if stats is None:
+                continue
+            x = np.array([design.row(g, s) for s in g.humans])
+            rates = np.maximum(np.expm1(x @ coef), 1.0)
+            predicted[g.match_id] = {
+                s.name: Rates(*(float(v) for v in r))
+                for s, r in zip(g.humans, rates, strict=True)
+            }
+            xs.append(x)
+            ys.extend(_target(g, s, stats[s.name]) for s in g.humans)
+        out.append(
+            FittedNight(
+                night, tonight, predicted, dict(prior_games), dict(prior_nights)
+            )
+        )
+        if xs:
+            x = np.vstack(xs)
             xtx += x.T @ x
-            xty += x.T @ np.array([t for _, t in rows])
+            xty += x.T @ np.array(ys)
         attended = {s.name for g in tonight for s in g.humans}
         for g in tonight:
             for s in g.humans:
@@ -392,3 +425,10 @@ def score_nights(games: list[TeamGame]) -> dict[date, NightMvp]:
         for name in attended:
             prior_nights[name] += 1
     return out
+
+
+def score_nights(
+    games: list[TeamGame], rule: MvpSettings = DEFAULTS
+) -> dict[date, NightMvp]:
+    fitted = fit_nights(games, rule.player_penalty, rule.context_penalty)
+    return {f.night: judge(f, rule) for f in fitted}
