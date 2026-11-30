@@ -34,7 +34,10 @@ def _game(
         ),
         stats=None
         if stats is None
-        else {n: mvp.SlotStats(destroyed=d, income=i) for n, (d, i) in stats.items()},
+        else {
+            n: mvp.SlotStats(destroyed=d, income=i, lost=0)
+            for n, (d, i) in stats.items()
+        },
     )
 
 
@@ -61,7 +64,7 @@ def test_standout_on_a_winning_team_is_mvp() -> None:
     assert result.mvp == "A"
     assert result.no_mvp_reason is None
     top = result.candidates[0]
-    assert top.name == "A" and top.score >= mvp.MIN_SCORE
+    assert top.name == "A" and top.score >= mvp.DEFAULTS.min_score
     assert top.drop_one_agreement == 1.0
 
 
@@ -136,7 +139,7 @@ def test_a_later_night_cannot_change_earlier_results() -> None:
     changed = [
         g
         if g.night != TONIGHT
-        else g._replace(stats={**g.stats, "C": mvp.SlotStats(99999, 99999)})  # type: ignore[dict-item]
+        else g._replace(stats={**g.stats, "C": mvp.SlotStats(99999, 99999, 0)})  # type: ignore[dict-item]
         for g in games
     ]
     before, after = mvp.score_nights(games), mvp.score_nights(changed)
@@ -212,6 +215,8 @@ def test_only_enemy_kills_count_as_destruction() -> None:
     assert stats is not None
     assert stats["Skip"].destroyed == 500
     assert stats["Neo"].destroyed == 300
+    assert stats["Neo"].lost == 500
+    assert stats["Tytan"].lost == 0
 
 
 def test_missing_human_income_makes_the_game_unscored() -> None:
@@ -225,8 +230,100 @@ def test_expectation_features_do_not_see_the_result_or_stats() -> None:
     game = _game(1, TONIGHT)
     changed = game._replace(
         slots=tuple(s._replace(won=not s.won) for s in game.slots),
-        stats={n: mvp.SlotStats(10**9, 10**9) for n in TEAMS},
+        stats={n: mvp.SlotStats(10**9, 10**9, 10**9) for n in TEAMS},
     )
     assert [mvp._features(game, s) for s in game.slots] == [
         mvp._features(changed, s) for s in changed.slots
     ]
+
+
+def test_settings_move_the_gates_without_refitting() -> None:
+    games = _history() + _tonight(stats={**STANDOUT, "A": (1100, 1000)})
+    fitted = mvp.fit_nights(
+        games, mvp.DEFAULTS.player_penalty, mvp.DEFAULTS.context_penalty
+    )
+    tonight = next(f for f in fitted if f.night == TONIGHT)
+    assert mvp.judge(tonight, mvp.DEFAULTS).no_mvp_reason == "below_threshold"
+    looser = mvp.DEFAULTS.model_copy(update={"min_score": 0.1})
+    result = mvp.judge(tonight, looser)
+    assert result.mvp == "A"
+    assert result.settings == looser
+
+
+def test_damage_weight_changes_the_share() -> None:
+    # A out-destroys B but B out-earns A: the weight decides who led.
+    stats = {**STANDOUT, "A": (3000, 500), "B": (500, 3000)}
+    games = _history() + _tonight(stats=stats)
+    damage = mvp.score_nights(
+        games,
+        mvp.DEFAULTS.model_copy(
+            update={"damage_weight": 1.0, "income_weight": 0.0, "loss_weight": 0.0}
+        ),
+    )
+    income = mvp.score_nights(
+        games,
+        mvp.DEFAULTS.model_copy(
+            update={"damage_weight": 0.0, "income_weight": 1.0, "loss_weight": 0.0}
+        ),
+    )
+    assert damage[TONIGHT].candidates[0].name == "A"
+    assert income[TONIGHT].candidates[0].name == "B"
+
+
+def test_model_penalties_change_the_expectation() -> None:
+    # A has always out-destroyed B, so a looser player penalty expects more of A.
+    history = [
+        g._replace(stats={**(g.stats or {}), "A": mvp.SlotStats(3000, 1000, 0)})
+        for g in _history()
+    ]
+    games = history + _tonight()
+    loose = mvp.DEFAULTS.model_copy(update={"player_penalty": 0.25})
+    tight = mvp.DEFAULTS.model_copy(update={"player_penalty": 250.0})
+    a = {
+        rule.player_penalty: next(
+            c
+            for c in mvp.score_nights(games, rule)[TONIGHT].candidates
+            if c.name == "A"
+        ).expected_share
+        for rule in (loose, tight)
+    }
+    assert a[0.25] > a[250.0] + 1
+
+
+def test_losing_less_than_teammates_earns_credit() -> None:
+    history = [
+        g._replace(stats={n: v._replace(lost=1000) for n, v in (g.stats or {}).items()})
+        for g in _history()
+    ]
+    tonight = [
+        g._replace(
+            stats={
+                n: v._replace(lost=100 if n == "A" else 1000)
+                for n, v in (g.stats or {}).items()
+            }
+        )
+        for g in _tonight(stats=EVEN)
+    ]
+    rule = mvp.DEFAULTS.model_copy(
+        update={"damage_weight": 0.0, "income_weight": 0.0, "loss_weight": 1.0}
+    )
+    result = mvp.score_nights(history + tonight, rule)[TONIGHT]
+    assert result.mvp == "A"
+    a = result.candidates[0]
+    assert a.actual_share is not None and a.expected_share is not None
+    assert a.actual_share > a.expected_share
+
+
+def test_weights_are_relative() -> None:
+    games = _history() + _tonight()
+    half = mvp.DEFAULTS.model_copy(
+        update={
+            "damage_weight": mvp.DEFAULTS.damage_weight / 2,
+            "income_weight": mvp.DEFAULTS.income_weight / 2,
+            "loss_weight": mvp.DEFAULTS.loss_weight / 2,
+        }
+    )
+    a, b = mvp.score_nights(games)[TONIGHT], mvp.score_nights(games, half)[TONIGHT]
+    assert [c.score for c in a.candidates] == pytest.approx(
+        [c.score for c in b.candidates]
+    )

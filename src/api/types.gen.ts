@@ -3157,13 +3157,19 @@ export type MvpGame = {
 };
 
 /**
- * MvpThresholds
+ * MvpSettings
+ *
+ * Every tunable of the MVP rule; the defaults are the live rule.
  */
-export type MvpThresholds = {
+export type MvpSettings = {
     /**
      * Mingames
      */
     minGames: number;
+    /**
+     * Minnightfraction
+     */
+    minNightFraction: number;
     /**
      * Minpriorgames
      */
@@ -3184,6 +3190,26 @@ export type MvpThresholds = {
      * Damageweight
      */
     damageWeight: number;
+    /**
+     * Incomeweight
+     */
+    incomeWeight: number;
+    /**
+     * Lossweight
+     */
+    lossWeight: number;
+    /**
+     * Shrinkgames
+     */
+    shrinkGames: number;
+    /**
+     * Playerpenalty
+     */
+    playerPenalty: number;
+    /**
+     * Contextpenalty
+     */
+    contextPenalty: number;
 };
 
 /**
@@ -3281,7 +3307,7 @@ export type NightMvp = {
      * Candidates
      */
     candidates: Array<MvpCandidate>;
-    thresholds: MvpThresholds;
+    settings: MvpSettings;
 };
 
 /**
@@ -9488,6 +9514,54 @@ export type listNightMvpsApiAdminMvpGetData = {
     path?: never;
     query?: {
         /**
+         * Mingames
+         */
+        minGames?: number;
+        /**
+         * Minnightfraction
+         */
+        minNightFraction?: number;
+        /**
+         * Minpriorgames
+         */
+        minPriorGames?: number;
+        /**
+         * Minpriornights
+         */
+        minPriorNights?: number;
+        /**
+         * Minscore
+         */
+        minScore?: number;
+        /**
+         * Mindroponeagreement
+         */
+        minDropOneAgreement?: number;
+        /**
+         * Damageweight
+         */
+        damageWeight?: number;
+        /**
+         * Incomeweight
+         */
+        incomeWeight?: number;
+        /**
+         * Lossweight
+         */
+        lossWeight?: number;
+        /**
+         * Shrinkgames
+         */
+        shrinkGames?: number;
+        /**
+         * Playerpenalty
+         */
+        playerPenalty?: number;
+        /**
+         * Contextpenalty
+         */
+        contextPenalty?: number;
+        /**
          * Nights
          */
         nights?: number;
@@ -9523,7 +9597,56 @@ export type getNightMvpApiAdminMvpNightGetData = {
          */
         night: Date;
     };
-    query?: never;
+    query?: {
+        /**
+         * Mingames
+         */
+        minGames?: number;
+        /**
+         * Minnightfraction
+         */
+        minNightFraction?: number;
+        /**
+         * Minpriorgames
+         */
+        minPriorGames?: number;
+        /**
+         * Minpriornights
+         */
+        minPriorNights?: number;
+        /**
+         * Minscore
+         */
+        minScore?: number;
+        /**
+         * Mindroponeagreement
+         */
+        minDropOneAgreement?: number;
+        /**
+         * Damageweight
+         */
+        damageWeight?: number;
+        /**
+         * Incomeweight
+         */
+        incomeWeight?: number;
+        /**
+         * Lossweight
+         */
+        lossWeight?: number;
+        /**
+         * Shrinkgames
+         */
+        shrinkGames?: number;
+        /**
+         * Playerpenalty
+         */
+        playerPenalty?: number;
+        /**
+         * Contextpenalty
+         */
+        contextPenalty?: number;
+    };
     url: '/api/admin/mvp/{night}';
 };
 

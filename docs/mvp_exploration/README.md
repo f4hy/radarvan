@@ -1,5 +1,7 @@
 # MVP of the night — exploration notes (parked 2026-11-29)
 
+> **Superseded (2026-11-29):** v1 is implemented as an admin-only page (`/night-mvp`), `radarvan/mvp.py`; see [mvp_v1_plan.md](../mvp_v1_plan.md).
+
 Status: **parked, no method chosen.** Eight candidate methods were backtested over ~30 recent game nights; none felt right. These notes record what was tried, what each one got wrong, and what hasn't been tried yet, so the next attempt doesn't start from zero. Nothing here is wired into the app.
 
 ## The goal

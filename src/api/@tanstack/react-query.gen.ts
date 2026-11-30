@@ -2859,7 +2859,7 @@ export const listNightMvpsApiAdminMvpGetQueryKey = (options?: Options<listNightM
 /**
  * List Night Mvps
  *
- * The most recent nights' MVP results, newest first.
+ * The most recent nights' MVP results, newest first, under the given settings.
  */
 export const listNightMvpsApiAdminMvpGetOptions = (options?: Options<listNightMvpsApiAdminMvpGetData>) => queryOptions<listNightMvpsApiAdminMvpGetResponse, listNightMvpsApiAdminMvpGetError, listNightMvpsApiAdminMvpGetResponse, ReturnType<typeof listNightMvpsApiAdminMvpGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

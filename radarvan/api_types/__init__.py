@@ -133,7 +133,8 @@ from .game_night import (
 from .mvp import (
     MvpCandidate,
     MvpGame,
-    MvpThresholds,
+    MvpListQuery,
+    MvpSettings,
     NightMvp,
     NoMvpReason,
 )
@@ -429,7 +430,8 @@ __all__ = [
     "MissingMapInfo",
     "MvpCandidate",
     "MvpGame",
-    "MvpThresholds",
+    "MvpListQuery",
+    "MvpSettings",
     "NarrativeBeat",
     "NetstatSample",
     "NetstatsSummary",
