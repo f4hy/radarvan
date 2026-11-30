@@ -178,6 +178,7 @@ PAGES: dict[str, StaticPage] = {
     "manage-maps": StaticPage("Manage Maps", "", indexable=False),
     "debug-data": StaticPage("Debug Matchid", "", indexable=False),
     "match-netstats": StaticPage("Match Netstats", "", indexable=False),
+    "night-mvp": StaticPage("Night MVP", "", indexable=False),
     "admin-panel": StaticPage("Admin", "", indexable=False),
     "account": StaticPage("Account", "", indexable=False),
     "match": StaticPage("Match", "", indexable=False),

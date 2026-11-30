@@ -219,6 +219,12 @@ class _StubRepo:
         # cold-cache answer the powers query has to handle.
         return {}
 
+    def get_cached_kill_totals(
+        self, match_ids: list[int], version: str
+    ) -> dict[int, object]:
+        # A mapping: no counted game has derived details, so every night is unscored.
+        return {}
+
     def get_summaries(self, match_ids: object) -> dict[int, object]:
         # A mapping: no match on the night has stored netstats.
         return {}

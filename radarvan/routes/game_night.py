@@ -30,19 +30,24 @@ from ..api_types import (
     MatchBlurbBackfill,
     MatchBlurbBackfillNight,
     MatchBlurbRun,
+    NightMvp,
     NightNetstats,
 )
 from ..commentary import llm, match_blurb, night_summary
 from ..dependencies import (
+    ADMIN_LOGIN,
     OPS_ADMIN,
     cache_short,
     db_manager,
     get_game_night_summary_repo,
     get_match_blurb_repo,
     get_netstats_repo,
+    get_replay_manager,
 )
+from ..db_utils import ReplayManager
 from ..notify import notify_async
 from ..queries import AllGames, NightGames, UnfilteredCompetitiveGames
+from ..queries import mvp as mvp_queries
 from ..repositories import GameNightSummaryRepo, MatchBlurbRepo, NetstatsRepo
 from ..run_slot import RunSlot
 
@@ -133,6 +138,28 @@ def get_game_night_summary_status(
 ) -> GameNightSummaryStatus:
     """Whether a night has a stored LLM recap, without shipping its text."""
     return summary_status(night, summaries)
+
+
+# MVP of the night is an admin-only experiment until its thresholds are tuned.
+@session_router.get("/api/admin/mvp", dependencies=ADMIN_LOGIN)
+def list_night_mvps(
+    nights: int = 30,
+    replay_manager: ReplayManager = Depends(get_replay_manager),
+) -> list[NightMvp]:
+    """The most recent nights' MVP results, newest first."""
+    return mvp_queries.recent_mvps(replay_manager, nights)
+
+
+@session_router.get("/api/admin/mvp/{night}", dependencies=ADMIN_LOGIN)
+def get_night_mvp(
+    night: date,
+    replay_manager: ReplayManager = Depends(get_replay_manager),
+) -> NightMvp:
+    """One night's MVP result with every candidate's numbers."""
+    result = mvp_queries.night_mvp(replay_manager, night)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"no counted team games on {night}")
+    return result
 
 
 # The four billed routes below answer with a plan and run the calls as a

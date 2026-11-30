@@ -1,0 +1,321 @@
+fitted beta=0.015 per ordinal point; residual sd=0.394; baseline sd (beta=0)=0.413
+
+=== 2026-11-28  (5 games, 7 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Neo            5-0    4     119k   1.01   1.06  60  -0.12  +2.74   0.97   -0.73   0.96   0.12   1.22
+OneThree111    4-0    3      96k   1.05   0.96  60   0.27  +2.24   1.39    0.86   1.08  -0.08   1.04
+Tytan          1-0    1      42k   0.85   1.16  60  -0.58  +0.51   0.43   -0.16   1.21  -0.92   0.10  (too few games)
+Skip           1-2    7     128k   0.97   0.85  60   0.29  -0.57  -0.09    0.37   0.85   0.30  -0.08
+Syn            2-1    6      43k   0.66   0.86  60  -0.49  +0.57  -0.11   -0.34   0.90  -0.61  -0.23
+Pancake        0-5    5      98k   1.09   0.90  60   0.63  -2.74  -0.47    0.00   0.93   0.43  -0.67
+WildCard       0-5    2     147k   1.11   0.89  60   0.62  -2.74  -0.48    0.00   1.16  -0.12  -1.22
+  MVP: A record: Neo | B raw damage: WildCard | C fair share: WildCard | D vs own usual: Pancake | E D + upsets: OneThree111 | F clutch: OneThree111 | G vs rating: Pancake | H G + upsets: Neo
+
+=== 2026-11-21  (5 games, 8 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Modus          3-2    1     254k   1.21   1.15  60   0.16  +0.67   0.43    0.39   1.18   0.08   0.35
+Syn            3-2    8     139k   0.71   0.89  60  -0.46  +0.67  -0.19   -0.21   0.80  -0.23   0.04
+WildCard       3-2    4     128k   0.80   0.90  60  -0.26  +0.67   0.01   -0.47   1.05  -0.63  -0.36
+OneThree111    3-2    5     147k   0.72   0.97  60  -0.80  +0.67  -0.53    0.28   0.97  -0.64  -0.37
+Tytan          2-3    2     198k   1.04   1.17  60  -0.26  -0.67  -0.53   -0.14   1.12  -0.20  -0.47
+CoreDawg       2-3    6     160k   0.84   1.09  60  -0.66  -0.67  -0.92   -0.30   0.94  -0.26  -0.53
+Pancake        2-3    7     133k   0.71   0.92  60  -0.66  -0.67  -0.93   -0.16   0.86  -0.37  -0.64
+Gorn           2-3    3     201k   0.86   0.99  60  -0.35  -0.67  -0.62    0.60   1.09  -0.59  -0.85
+  MVP: A record: Modus | B raw damage: Modus | C fair share: Modus | D vs own usual: Modus | E D + upsets: Modus | F clutch: Gorn | G vs rating: Modus | H G + upsets: Modus
+
+=== 2026-11-18  (5 games, 8 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Modus          3-2    1     238k   1.37   1.14  60   0.64  +0.43   0.81    0.68   1.23   0.35   0.52
+Skip           3-2    8     144k   0.90   0.85  60   0.12  +0.42   0.29   -0.35   0.80   0.28   0.44
+Neo            2-3    5     261k   1.05   1.07  60  -0.05  -0.43  -0.22    0.18   0.92   0.32   0.15
+Pancake        2-3    6     160k   0.98   0.89  60   0.27  -0.42   0.10    0.50   0.90   0.20   0.04
+Syn            2-2    7     112k   0.77   0.90  60  -0.31  +0.01  -0.31   -0.79   0.85  -0.18  -0.18
+WildCard       2-3    3     227k   1.11   0.88  60   0.67  -0.43   0.50    0.00   1.12  -0.02  -0.20
+OneThree111    3-2    4     178k   0.86   0.99  60  -0.41  +0.43  -0.24   -0.15   1.02  -0.41  -0.24
+Tytan          2-2    2     130k   0.88   1.18  60  -0.57  -0.01  -0.57   -0.08   1.16  -0.71  -0.72
+  MVP: A record: Modus | B raw damage: Neo | C fair share: Modus | D vs own usual: WildCard | E D + upsets: Modus | F clutch: Modus | G vs rating: Modus | H G + upsets: Modus
+
+=== 2026-11-14  (4 games, 8 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Syn            1-0    7      54k   0.88   0.90  60  -0.05  +0.52   0.99    0.00   0.84   0.11   1.16  (too few games)
+Gorn           0-1    3     121k   1.98   0.96  60   2.80  -0.52   1.76    0.00   1.13   2.17   1.13  (too few games)
+Neo            2-2    5     125k   1.01   1.05  60  -0.10  +0.41   0.11    0.60   0.94   0.17   0.38
+OneThree111    3-1    4     126k   0.90   1.00  60  -0.30  +1.45   0.42   -0.60   1.04  -0.37   0.36
+Modus          2-2    1     222k   1.37   1.13  60   0.64  -0.41   0.44    0.00   1.19   0.46   0.26
+Pancake        2-2    6     174k   0.75   0.88  60  -0.38  -0.41  -0.58    0.00   0.85  -0.25  -0.45
+WildCard       0-1    2      43k   0.72   0.87  60  -0.43  -0.52  -1.47    0.00   1.13  -1.04  -2.09  (too few games)
+Skip           0-1    8      13k   0.29   0.86  60  -1.34  -0.52  -2.39    0.00   0.81  -1.32  -2.36  (too few games)
+  MVP: A record: OneThree111 | B raw damage: Modus | C fair share: Modus | D vs own usual: Modus | E D + upsets: Modus | F clutch: Neo | G vs rating: Modus | H G + upsets: Neo
+
+=== 2026-11-11  (4 games, 8 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Pancake        4-0    6     414k   1.01   0.88  60   0.37  +1.93   1.34   -1.05   0.89   0.30   1.26
+OneThree111    4-0    4     442k   1.08   0.99  60   0.27  +1.93   1.23    0.35   1.01   0.19   1.15
+Neo            0-4    5     768k   1.62   1.01  60   1.51  -1.93   0.54    0.00   0.92   1.78   0.81
+Modus          3-1    1     571k   1.27   1.12  60   0.41  +0.96   0.89    0.97   1.26   0.04   0.52
+Syn            3-1    7     221k   0.65   0.92  60  -0.69  +0.96  -0.21   -0.67   0.84  -0.49  -0.01
+Tytan          0-3    2     566k   1.48   1.16  60   0.61  -1.44  -0.35    0.00   1.16   0.79  -0.17
+Skip           0-3    8     271k   0.48   0.88  60  -0.94  -1.44  -1.90    0.00   0.80  -0.81  -1.77
+WildCard       1-3    3     236k   0.41   0.91  60  -1.52  -0.96  -2.00    0.41   1.12  -1.80  -2.28
+  MVP: A record: OneThree111 | B raw damage: Neo | C fair share: Neo | D vs own usual: Neo | E D + upsets: Pancake | F clutch: Modus | G vs rating: Neo | H G + upsets: Pancake
+
+=== 2026-11-04  (8 games, 6 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+OneThree111    6-2    4     310k   1.06   0.96  60   0.28  +1.55   0.67    0.00   0.95   0.27   0.66
+Modus          4-4    1     347k   1.35   1.11  60   0.59  -0.03   0.59    0.00   1.21   0.36   0.35
+Tytan          2-4    2     403k   1.35   1.15  60   0.39  -0.76   0.13    0.05   1.13   0.54   0.28
+Pancake        4-2    5     204k   0.79   0.88  60  -0.24  +0.76   0.02    0.00   0.85  -0.13   0.12
+Skip           2-6    6     154k   0.71   0.87  60  -0.40  -1.55  -0.79   -0.18   0.78  -0.18  -0.57
+WildCard       4-4    3     169k   0.78   0.95  60  -0.48  +0.03  -0.48    0.13   1.08  -0.75  -0.74
+  MVP: A record: OneThree111 | B raw damage: Tytan | C fair share: Modus | D vs own usual: Modus | E D + upsets: OneThree111 | F clutch: WildCard | G vs rating: Tytan | H G + upsets: OneThree111
+
+=== 2026-10-28  (8 games, 4 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+OneThree111    5-3    3     222k   1.22   0.95  60   0.79  +0.46   0.90    0.05   0.94   0.69   0.81
+Modus          3-5    1     186k   1.34   1.06  60   0.71  -0.46   0.59    0.88   1.22   0.30   0.19
+Skip           3-5    4      69k   0.66   0.86  60  -0.50  -0.46  -0.61   -0.88   0.78  -0.30  -0.41
+WildCard       5-3    2     150k   0.78   0.98  60  -0.52  +0.46  -0.41   -0.05   1.06  -0.69  -0.58
+  MVP: A record: OneThree111 | B raw damage: OneThree111 | C fair share: Modus | D vs own usual: OneThree111 | E D + upsets: OneThree111 | F clutch: Modus | G vs rating: OneThree111 | H G + upsets: OneThree111
+
+=== 2026-10-24  (5 games, 7 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Pancake        2-0    6     104k   1.05   0.89  60   0.44  +0.84   1.29   -0.35   0.83   0.58   1.42  (too few games)
+Tytan          2-1    2     284k   1.37   1.16  60   0.42  +0.17   0.53    0.00   1.08   0.73   0.84
+Modus          3-2    1     303k   1.29   1.06  60   0.62  +0.67   0.89    1.00   1.18   0.27   0.54
+CoreDawg       1-1    5     186k   1.06   1.09  60  -0.07  -0.09  -0.15    0.00   0.93   0.34   0.25  (too few games)
+Skip           1-2    7      51k   0.60   0.93  60  -0.66  -0.17  -0.78   -0.42   0.77  -0.44  -0.56
+WildCard       2-3    3     188k   0.90   1.00  60  -0.26  -0.49  -0.46   -0.22   1.04  -0.37  -0.57
+OneThree111    1-3    4     153k   0.74   0.97  60  -0.70  -0.93  -1.17    0.00   0.95  -0.54  -1.01
+  MVP: A record: Tytan | B raw damage: Modus | C fair share: Tytan | D vs own usual: Modus | E D + upsets: Modus | F clutch: Modus | G vs rating: Tytan | H G + upsets: Tytan
+
+=== 2026-10-21  (5 games, 4 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Skip           2-2    4      78k   0.96   0.93  60   0.06  +0.19   0.15   -0.28   0.79   0.43   0.53
+WildCard       3-2    2     187k   1.10   1.01  60   0.22  +0.27   0.33    0.11   1.06   0.11   0.22
+Modus          2-2    1     100k   1.04   1.06  60  -0.05  +0.19   0.04    0.28   1.21  -0.43  -0.34
+OneThree111    2-3    3     157k   0.90   0.98  60  -0.25  -0.64  -0.51    0.21   0.94  -0.11  -0.37
+  MVP: A record: WildCard | B raw damage: WildCard | C fair share: WildCard | D vs own usual: WildCard | E D + upsets: WildCard | F clutch: Modus | G vs rating: Skip | H G + upsets: Skip
+
+=== 2026-10-18  (6 games, 2 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Neo            4-2    1     220k   0.99   1.02  60  -0.08  +1.12   0.30    0.27   1.02  -0.10   0.28
+Pancake        2-4    2     298k   1.01   0.88  60   0.37  -1.12  -0.01    0.45   0.98   0.10  -0.28
+  MVP: A record: Neo | B raw damage: Pancake | C fair share: Pancake | D vs own usual: Pancake | E D + upsets: Neo | F clutch: Pancake | G vs rating: Pancake | H G + upsets: Neo
+
+=== 2026-10-17  (5 games, 8 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Tytan          1-1    2       8k   1.98   1.13  60   1.95  +0.04   1.99    0.00   1.17   2.05   2.10  (too few games)
+Neo            2-3    6     344k   1.21   0.99  60   0.55  -0.77   0.24   -0.35   0.90   0.78   0.47
+CoreDawg       3-2    5     504k   1.02   1.11  60  -0.21  +0.58   0.02    0.31   0.98   0.11   0.34
+Skip           2-2    8      59k   0.87   0.93  60  -0.12  +0.05  -0.10   -0.59   0.78   0.22   0.25
+OneThree111    3-2    4     495k   0.95   0.97  60  -0.07  +0.77   0.24   -0.22   1.00  -0.13   0.18
+WildCard       2-2    3      48k   1.04   1.02  60   0.05  -0.14  -0.02    0.72   1.11  -0.19  -0.25
+Syn            1-1    7      15k   0.48   0.92  60  -1.12  +0.04  -1.08    0.00   0.84  -0.91  -0.86  (too few games)
+Modus          2-3    1     240k   0.71   1.08  60  -0.99  -0.58  -1.23    0.12   1.20  -1.25  -1.48
+  MVP: A record: CoreDawg | B raw damage: CoreDawg | C fair share: Neo | D vs own usual: Neo | E D + upsets: Neo | F clutch: WildCard | G vs rating: Neo | H G + upsets: Neo
+
+=== 2026-10-16  (7 games, 3 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+WildCard       4-2    2     106k   0.96   1.03  60  -0.21  +1.52   0.30    0.15   1.00  -0.10   0.41
+Gorn           1-3    3      23k   0.89   0.96  60  -0.20  -0.95  -0.67    0.00   0.99  -0.24  -0.72
+Tytan          2-2    1      88k   0.82   1.14  60  -0.72  -0.57  -1.00    0.01   1.02  -0.50  -0.79
+  MVP: A record: WildCard | B raw damage: WildCard | C fair share: WildCard | D vs own usual: Gorn | E D + upsets: WildCard | F clutch: WildCard | G vs rating: WildCard | H G + upsets: WildCard
+
+=== 2026-10-14  (6 games, 8 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Tytan          0-1    2       4k   2.84   1.12  60   4.45  -0.48   3.48    0.00   1.18   4.21   3.25  (too few games)
+Neo            4-2    5     128k   1.00   1.03  60  -0.07  +0.90   0.23    0.22   0.88   0.31   0.61
+Syn            1-1    7       2k   0.73   0.92  60  -0.51  +0.01  -0.50    0.00   0.84  -0.29  -0.27  (too few games)
+Modus          4-2    1     107k   0.87   1.09  60  -0.59  +0.90  -0.29   -0.22   1.17  -0.77  -0.48
+OneThree111    3-3    4     107k   0.74   0.96  60  -0.62  +0.07  -0.60    0.07   0.96  -0.56  -0.54
+WildCard       2-4    3     122k   0.81   1.03  60  -0.58  -0.90  -0.88   -0.07   1.09  -0.71  -1.01
+Pancake        0-1    6       1k   0.70   0.87  60  -0.45  -0.48  -1.42    0.00   0.89  -0.47  -1.44  (too few games)
+Skip           1-1    8       0k   0.13   0.95  60  -1.69  -0.01  -1.70    0.00   0.81  -1.72  -1.74  (too few games)
+  MVP: A record: Neo | B raw damage: Neo | C fair share: Neo | D vs own usual: Neo | E D + upsets: Neo | F clutch: Neo | G vs rating: Neo | H G + upsets: Neo
+
+=== 2026-10-10  (5 games, 6 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Neo            2-3    4     134k   1.15   1.03  60   0.28  -0.06   0.26    0.53   0.97   0.46   0.44
+Skip           2-3    6      85k   0.96   0.93  60   0.06  -0.06   0.04   -0.26   0.84   0.32   0.30
+OneThree111    3-2    2     157k   1.14   0.94  60   0.60  +0.06   0.63    0.01   1.05   0.23   0.25
+CoreDawg       3-2    3     111k   1.02   1.13  60  -0.28  +0.06  -0.26    0.15   1.03  -0.03  -0.01
+Pancake        3-2    5      99k   0.85   0.87  60  -0.05  +0.06  -0.03   -0.16   0.93  -0.20  -0.18
+WildCard       2-3    1      69k   0.88   1.07  60  -0.47  -0.06  -0.49   -0.27   1.19  -0.78  -0.80
+  MVP: A record: OneThree111 | B raw damage: OneThree111 | C fair share: Neo | D vs own usual: OneThree111 | E D + upsets: OneThree111 | F clutch: Neo | G vs rating: Neo | H G + upsets: Neo
+
+=== 2026-10-07  (6 games, 4 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Skip           6-0    4     156k   0.98   0.92  60   0.12  +2.45   0.94   -0.16   0.82   0.40   1.21
+WildCard       6-0    1     169k   1.02   1.07  60  -0.12  +2.45   0.70    0.16   1.18  -0.40   0.42
+Syn            0-6    3      71k   0.96   0.92  60   0.11  -2.45  -0.70    0.00   0.95   0.02  -0.80
+Neo            0-6    2      61k   1.04   1.04  60   0.00  -2.45  -0.81    0.00   1.05  -0.02  -0.83
+  MVP: A record: WildCard | B raw damage: WildCard | C fair share: Neo | D vs own usual: Skip | E D + upsets: Skip | F clutch: WildCard | G vs rating: Skip | H G + upsets: Skip
+
+=== 2026-10-03  (10 games, 8 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+CoreDawg       2-1    5      38k   1.11   1.13  60  -0.08  +0.46   0.23   -0.18   0.97   0.34   0.65
+Neo            4-5    6     251k   1.11   1.01  60   0.22  -0.04   0.21    0.16   0.95   0.40   0.39
+Tytan          3-1    2     146k   1.10   1.12  60  -0.06  +0.58   0.23   -0.09   1.18  -0.21   0.08
+Skip           1-3    8      45k   0.93   0.93  60  -0.00  -0.58  -0.29    0.00   0.78   0.37   0.08
+OneThree111    5-4    4     256k   0.95   0.90  60   0.15  +0.89   0.34   -0.21   1.02  -0.16   0.04
+Gorn           1-2    3      97k   1.13   0.97  60   0.42  -0.46   0.12    0.00   1.09   0.10  -0.21
+Syn            5-4    7     152k   0.74   0.94  60  -0.56  +0.04  -0.55   -0.05   0.83  -0.23  -0.23
+Modus          4-5    1     254k   1.11   1.06  60   0.12  -0.89  -0.07    0.38   1.20  -0.22  -0.42
+  MVP: A record: Tytan | B raw damage: OneThree111 | C fair share: Gorn | D vs own usual: Gorn | E D + upsets: OneThree111 | F clutch: Modus | G vs rating: Neo | H G + upsets: CoreDawg
+
+=== 2026-10-02  (6 games, 2 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Gorn           5-1    1      92k   1.36   0.95  60   1.13  +0.85   1.42    0.00   1.09   0.70   0.98
+Neo            1-5    2      35k   0.64   1.05  60  -0.96  -0.85  -1.24    0.00   0.91  -0.70  -0.98
+  MVP: A record: Gorn | B raw damage: Gorn | C fair share: Gorn | D vs own usual: Gorn | E D + upsets: Gorn | F clutch: Neo | G vs rating: Gorn | H G + upsets: Gorn
+
+=== 2026-09-30  (5 games, 6 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Pancake        5-0    4     188k   0.93   0.85  60   0.18  +2.18   1.06   -0.50   0.89   0.09   0.96
+Syn            5-0    5     195k   0.89   0.93  60  -0.12  +2.18   0.76    0.26   0.86   0.08   0.95
+Modus          5-0    1     276k   1.19   1.06  60   0.33  +2.18   1.21    0.24   1.25  -0.17   0.71
+Skip           0-5    6     211k   1.06   0.89  60   0.34  -2.18  -0.53    0.00   0.82   0.62  -0.25
+OneThree111    0-5    3     196k   1.18   0.88  60   0.84  -2.18  -0.04    0.00   1.03   0.40  -0.48
+WildCard       0-5    2      99k   0.76   1.11  60  -0.87  -2.18  -1.75    0.00   1.16  -1.02  -1.89
+  MVP: A record: Modus | B raw damage: Modus | C fair share: Modus | D vs own usual: OneThree111 | E D + upsets: Modus | F clutch: Syn | G vs rating: Skip | H G + upsets: Pancake
+
+=== 2026-09-23  (6 games, 8 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Neo            4-2    5     154k   1.25   1.05  60   0.50  +0.70   0.73   -0.06   0.93   0.83   1.06
+Skip           2-4    8     114k   1.26   0.89  60   0.79  -0.70   0.56    0.18   0.81   1.14   0.90
+WildCard       4-2    3     160k   1.10   1.12  60  -0.07  +0.86   0.22   -0.22   1.12  -0.06   0.23
+OneThree111    4-2    4     159k   0.82   0.90  60  -0.22  +0.70   0.02    0.32   1.00  -0.45  -0.22
+Tytan          2-2    2     107k   1.11   1.14  60  -0.09  -0.08  -0.13    0.00   1.18  -0.18  -0.22
+Pancake        2-2    6      40k   0.67   0.87  60  -0.51  -0.08  -0.55    0.00   0.88  -0.53  -0.57
+Syn            2-4    7      71k   0.70   0.92  60  -0.59  -0.70  -0.83   -0.46   0.86  -0.41  -0.64
+Modus          2-4    1     109k   1.03   1.07  60  -0.11  -0.70  -0.35    0.24   1.25  -0.57  -0.80
+  MVP: A record: WildCard | B raw damage: WildCard | C fair share: Skip | D vs own usual: Skip | E D + upsets: Neo | F clutch: OneThree111 | G vs rating: Skip | H G + upsets: Neo
+
+=== 2026-09-19  (4 games, 2 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Modus          3-1    1      69k   1.25   1.06  60   0.48  -0.03   0.46    0.00   1.11   0.35   0.34
+OneThree111    1-3    2      54k   0.75   0.93  60  -0.46  +0.03  -0.45   -0.04   0.89  -0.35  -0.34
+  MVP: A record: Modus | B raw damage: Modus | C fair share: Modus | D vs own usual: Modus | E D + upsets: Modus | F clutch: Modus | G vs rating: Modus | H G + upsets: Modus
+
+=== 2026-09-16  (6 games, 6 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Pancake        5-1    4     193k   0.93   0.86  60   0.18  +1.60   0.72   -0.13   0.89   0.12   0.65
+Modus          5-1    1     217k   1.26   1.03  60   0.60  +1.60   1.14    0.08   1.25   0.01   0.54
+Syn            5-1    5     265k   0.81   0.92  60  -0.32  +1.60   0.22    0.05   0.86  -0.13   0.40
+OneThree111    1-5    3     246k   1.23   0.91  60   0.90  -1.60   0.37    0.31   1.02   0.53  -0.00
+Skip           1-5    6     172k   0.79   0.91  60  -0.25  -1.60  -0.79   -0.32   0.82  -0.07  -0.60
+WildCard       1-5    2     254k   0.98   1.14  60  -0.43  -1.60  -0.96    0.01   1.16  -0.46  -0.99
+  MVP: A record: Syn | B raw damage: Syn | C fair share: Modus | D vs own usual: OneThree111 | E D + upsets: Modus | F clutch: OneThree111 | G vs rating: OneThree111 | H G + upsets: Pancake
+
+=== 2026-09-12  (4 games, 4 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+WildCard       4-0    1     316k   1.40   1.13  60   0.73  +2.03   1.75   -0.49   1.17   0.59   1.61
+Skip           4-0    4     141k   0.60   0.95  60  -0.73  +2.03   0.28    0.49   0.83  -0.59   0.42
+OneThree111    0-4    2     222k   1.16   0.89  60   0.74  -2.03  -0.27    0.00   1.08   0.20  -0.82
+Pancake        0-4    3     132k   0.84   0.85  60  -0.01  -2.03  -1.03    0.00   0.92  -0.20  -1.21
+  MVP: A record: WildCard | B raw damage: WildCard | C fair share: WildCard | D vs own usual: OneThree111 | E D + upsets: WildCard | F clutch: Skip | G vs rating: WildCard | H G + upsets: WildCard
+
+=== 2026-09-11  (6 games, 2 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+OneThree111    2-4    2     154k   0.96   0.90  60   0.15  +0.08   0.17    0.00   0.92   0.10   0.13
+Modus          4-2    1     131k   1.04   1.04  60   0.01  -0.08  -0.01    0.40   1.08  -0.10  -0.13
+  MVP: A record: Modus | B raw damage: OneThree111 | C fair share: Modus | D vs own usual: OneThree111 | E D + upsets: OneThree111 | F clutch: Modus | G vs rating: OneThree111 | H G + upsets: OneThree111
+
+=== 2026-09-09  (11 games, 6 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Syn            4-4    6     166k   1.22   0.89  60   1.10  +0.56   1.24   -0.02   0.84   0.99   1.13
+Pancake        4-4    5     116k   1.03   0.81  60   0.55  -0.56   0.41    0.13   0.87   0.42   0.28
+WildCard       4-4    2     200k   1.08   1.15  60  -0.20  +0.56  -0.06    0.19   1.14  -0.15  -0.01
+OneThree111    6-5    3     143k   0.77   0.90  60  -0.38  +1.96  -0.03    0.34   1.00  -0.59  -0.23
+Neo            4-4    4      80k   0.84   1.09  60  -0.62  -0.56  -0.76   -0.20   0.92  -0.21  -0.35
+Modus          5-6    1     144k   1.11   1.05  60   0.14  -1.96  -0.22    0.07   1.18  -0.18  -0.53
+  MVP: A record: OneThree111 | B raw damage: WildCard | C fair share: Syn | D vs own usual: Syn | E D + upsets: Syn | F clutch: OneThree111 | G vs rating: Syn | H G + upsets: Syn
+
+=== 2026-09-05  (18 games, 9 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Excal          4-4    1     424k   1.78   1.00   0   1.92  +0.12   1.95    0.68   1.27   1.30   1.33
+Marakar        4-4    2     463k   1.52   1.00   0   1.27  -0.12   1.24    0.80   1.22   0.74   0.71
+Neo            4-4    8     383k   1.00   1.08  60  -0.17  -0.03  -0.17   -0.56   0.85   0.40   0.39
+WildCard       9-8    5     801k   1.04   1.12  60  -0.20  +0.83  -0.10    1.40   1.00   0.12   0.22
+OneThree111   11-6    7     499k   0.76   0.96  60  -0.59  +2.73  -0.27   -1.77   0.91  -0.39  -0.06
+Tytan          4-4    4     185k   1.00   1.15  60  -0.41  -0.12  -0.44    0.10   1.02  -0.04  -0.07
+Gorn           6-5    6     211k   0.86   0.96  60  -0.22  +0.70  -0.10   -0.64   0.98  -0.30  -0.18
+Modus          5-8    3     299k   0.90   1.09  60  -0.49  -1.93  -0.78    0.00   1.09  -0.46  -0.76
+Pancake        3-7    9      92k   0.57   0.85  60  -0.70  -2.19  -1.14    0.00   0.78  -0.54  -0.97
+  MVP: A record: OneThree111 | B raw damage: WildCard | C fair share: Excal | D vs own usual: Excal | E D + upsets: Excal | F clutch: WildCard | G vs rating: Excal | H G + upsets: Excal
+
+=== 2026-09-02  (7 games, 7 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+WildCard       3-2    3     238k   1.31   1.10  60   0.53  +0.60   0.77   -0.28   1.11   0.49   0.73
+Syn            2-5    6     223k   1.14   0.87  60   0.98  -1.36   0.59    0.07   0.86   0.72   0.33
+Tytan          1-1    2     105k   1.19   1.14  60   0.14  -0.03   0.12    0.49   1.16   0.08   0.05  (too few games)
+Skip           5-2    7     156k   0.65   0.97  60  -0.67  +1.36  -0.28   -0.98   0.80  -0.38   0.01
+Pancake        1-2    5      57k   1.06   0.84  60   0.58  -0.62   0.17    0.00   0.90   0.42   0.00
+OneThree111    3-4    4     212k   0.94   0.96  60  -0.04  -0.12  -0.07    0.94   1.04  -0.24  -0.27
+Modus          4-3    1     225k   0.97   1.14  60  -0.44  +0.17  -0.39   -0.24   1.23  -0.66  -0.61
+  MVP: A record: Skip | B raw damage: WildCard | C fair share: WildCard | D vs own usual: Syn | E D + upsets: WildCard | F clutch: OneThree111 | G vs rating: Syn | H G + upsets: WildCard
+
+=== 2026-08-29  (4 games, 6 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+WildCard       2-2    3     140k   1.18   1.07  60   0.27  +0.23   0.38    0.25   1.07   0.27   0.39
+Tytan          2-2    2     152k   1.27   1.12  60   0.39  +0.23   0.50    0.14   1.16   0.27   0.38
+Pancake        2-2    5      95k   0.93   0.84  60   0.23  -0.23   0.12   -0.09   0.86   0.17   0.06
+CoreDawg       2-2    4     117k   1.01   1.13  60  -0.34  -0.23  -0.45   -0.25   0.94   0.16   0.05
+Skip           2-2    6      71k   0.56   0.99  60  -0.92  +0.23  -0.81   -0.39   0.77  -0.54  -0.43
+Modus          2-2    1     108k   1.06   1.15  60  -0.21  -0.23  -0.33    0.34   1.20  -0.34  -0.45
+  MVP: A record: Tytan | B raw damage: Tytan | C fair share: Tytan | D vs own usual: Tytan | E D + upsets: Tytan | F clutch: Modus | G vs rating: WildCard | H G + upsets: WildCard
+
+=== 2026-08-28  (13 games, 10 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Skip           2-2    8     213k   1.89   0.93  60   2.64  +0.28   2.78   -0.46   0.84   2.66   2.80
+Neo            9-4    6     530k   1.25   1.05  60   0.50  +2.62   0.90   -0.32   0.96   0.73   1.13
+STM            7-4    9     267k   0.62   1.00   0  -0.94  +1.17  -0.73   -0.89   0.71  -0.22  -0.00
+Modus          8-5    1     524k   1.17   1.18  60  -0.04  +1.13   0.14    2.72   1.25  -0.19  -0.02
+Gorn           7-3    3     321k   0.89   0.98  60  -0.19  +1.78   0.16   -0.35   1.11  -0.55  -0.20
+CoreDawg       3-7    4     296k   1.04   1.14  60  -0.30  -1.82  -0.66    0.24   1.00   0.09  -0.28
+WildCard       3-7    2     404k   1.19   1.01  60   0.46  -1.97   0.06    0.19   1.15   0.11  -0.28
+Pancake        5-8    7     361k   0.87   0.86  60   0.02  -1.41  -0.19   -0.45   0.92  -0.13  -0.34
+pcap           4-7    5     265k   0.65   0.95  12  -0.83  -1.17  -1.04   -0.68   0.96  -0.80  -1.02
+PIT            0-1    -      24k   0.53   1.00   0  -1.17  -0.61  -2.39    0.00   1.00  -1.19  -2.40  (too few games)
+  MVP: A record: Gorn | B raw damage: Neo | C fair share: Skip | D vs own usual: Skip | E D + upsets: Skip | F clutch: Modus | G vs rating: Skip | H G + upsets: Skip
+
+=== 2026-08-26  (6 games, 6 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+Neo            4-2    4     232k   1.10   1.05  60   0.13  +0.74   0.38   -0.44   0.92   0.45   0.69
+Syn            4-2    5     171k   0.95   0.86  60   0.32  +0.74   0.57    0.64   0.84   0.28   0.53
+WildCard       2-4    2     191k   1.23   1.00  60   0.57  -0.74   0.32    0.91   1.14   0.22  -0.03
+Skip           2-4    6     128k   0.89   0.94  60  -0.11  -0.74  -0.36   -0.60   0.82   0.18  -0.06
+Modus          4-2    1     143k   0.95   1.18  60  -0.63  +0.74  -0.39   -0.20   1.24  -0.73  -0.48
+OneThree111    2-4    3      81k   0.88   0.98  60  -0.29  -0.74  -0.54   -0.31   1.04  -0.40  -0.65
+  MVP: A record: Neo | B raw damage: Neo | C fair share: WildCard | D vs own usual: WildCard | E D + upsets: Syn | F clutch: WildCard | G vs rating: Neo | H G + upsets: Neo
+
+=== 2026-08-22  (6 games, 8 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+CoreDawg       1-0    4      30k   1.05   1.15  60  -0.28  +0.45   0.62    0.00   1.00   0.13   1.03  (too few games)
+OneThree111    1-2    3     138k   1.29   0.96  60   0.99  -0.25   0.82    0.11   1.05   0.61   0.44
+Neo            2-1    5      64k   0.91   1.06  60  -0.39  +0.53  -0.03    0.00   0.97  -0.15   0.21
+WildCard       2-1    2      49k   1.19   0.99  60   0.49  -0.02   0.47    0.35   1.14   0.13   0.12
+Modus          2-1    1     138k   1.11   1.18  60  -0.18  +0.25  -0.01    0.26   1.21  -0.25  -0.08
+Skip           1-2    8      55k   0.81   0.96  60  -0.37  -0.07  -0.42    0.00   0.86  -0.12  -0.17
+Syn            1-2    7      94k   0.89   0.85  60   0.13  -0.64  -0.30   -0.26   0.83   0.13  -0.29
+Pancake        1-2    6      65k   0.79   0.86  60  -0.18  -0.25  -0.35   -0.11   0.94  -0.40  -0.57
+  MVP: A record: Modus | B raw damage: OneThree111 | C fair share: OneThree111 | D vs own usual: OneThree111 | E D + upsets: OneThree111 | F clutch: WildCard | G vs rating: OneThree111 | H G + upsets: OneThree111
+
+=== 2026-08-21  (3 games, 4 players) ===
+player          W-L  rk      dmg  share  usual   n      z    WAE      E  clutch  r-exp      G      H
+WildCard       2-0    2      95k   1.15   0.98  60   0.41  +0.98   1.39    0.57   1.07   0.21   1.19  (too few games)
+CoreDawg       3-0    3      80k   1.02   1.16  60  -0.38  +1.26   0.46   -0.57   0.96   0.15   0.99
+Neo            0-3    4      50k   0.86   1.06  60  -0.54  -1.26  -1.39    0.00   0.89  -0.07  -0.92
+Modus          0-2    1      33k   1.03   1.17  60  -0.40  -0.98  -1.38    0.00   1.15  -0.33  -1.31  (too few games)
+  MVP: A record: CoreDawg | B raw damage: CoreDawg | C fair share: CoreDawg | D vs own usual: CoreDawg | E D + upsets: CoreDawg | F clutch: Neo | G vs rating: CoreDawg | H G + upsets: CoreDawg
+
+
+=== Summary over last 31 nights ===
+A record         distinct= 9  top-rated-that-night=10/31  mean rating pct=0.32 (0=top,1=bottom)  [('OneThree111', 7), ('Modus', 6), ('WildCard', 5), ('Neo', 4), ('Tytan', 3), ('CoreDawg', 2), ('Gorn', 2), ('Skip', 1), ('Syn', 1)]
+B raw damage     distinct= 9  top-rated-that-night= 8/31  mean rating pct=0.36 (0=top,1=bottom)  [('WildCard', 9), ('OneThree111', 5), ('Neo', 5), ('Modus', 5), ('CoreDawg', 2), ('Tytan', 2), ('Syn', 1), ('Gorn', 1), ('Pancake', 1)]
+C fair share     distinct=11  top-rated-that-night=12/31  mean rating pct=0.32 (0=top,1=bottom)  [('Modus', 9), ('WildCard', 6), ('Neo', 5), ('Skip', 2), ('Tytan', 2), ('Gorn', 2), ('CoreDawg', 1), ('OneThree111', 1), ('Excal', 1), ('Syn', 1), ('Pancake', 1)]
+D vs own usual   distinct=11  top-rated-that-night= 7/31  mean rating pct=0.47 (0=top,1=bottom)  [('OneThree111', 7), ('Modus', 5), ('WildCard', 3), ('Skip', 3), ('Gorn', 3), ('Neo', 3), ('Syn', 2), ('Pancake', 2), ('CoreDawg', 1), ('Tytan', 1), ('Excal', 1)]
+E D + upsets     distinct=11  top-rated-that-night=11/31  mean rating pct=0.38 (0=top,1=bottom)  [('OneThree111', 7), ('Modus', 7), ('WildCard', 4), ('Neo', 4), ('Syn', 2), ('Skip', 2), ('CoreDawg', 1), ('Tytan', 1), ('Excal', 1), ('Gorn', 1), ('Pancake', 1)]
+F clutch         distinct= 8  top-rated-that-night=11/31  mean rating pct=0.35 (0=top,1=bottom)  [('Modus', 10), ('WildCard', 7), ('Neo', 5), ('OneThree111', 5), ('Skip', 1), ('Syn', 1), ('Pancake', 1), ('Gorn', 1)]
+G vs rating      distinct=11  top-rated-that-night= 7/31  mean rating pct=0.53 (0=top,1=bottom)  [('Neo', 6), ('Skip', 5), ('OneThree111', 4), ('Modus', 4), ('WildCard', 3), ('Syn', 2), ('Pancake', 2), ('Tytan', 2), ('CoreDawg', 1), ('Excal', 1), ('Gorn', 1)]
+H G + upsets     distinct=11  top-rated-that-night= 7/31  mean rating pct=0.49 (0=top,1=bottom)  [('Neo', 8), ('OneThree111', 4), ('WildCard', 4), ('Skip', 3), ('Pancake', 3), ('Modus', 3), ('CoreDawg', 2), ('Excal', 1), ('Syn', 1), ('Gorn', 1), ('Tytan', 1)]
