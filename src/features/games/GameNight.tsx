@@ -29,18 +29,21 @@ import { useQuery } from "@tanstack/react-query"
 import * as React from "react"
 import {
   getDatesApiDatesGetOptions,
+  getGameNightAwardsApiGameNightAwardsNightGetOptions,
   getGameNightMvpApiGameNightMvpNightGetOptions,
   getGameNightNetstatsApiGameNightNetstatsNightGetOptions,
   getGameNightRecapApiGameNightNightGetOptions,
   getMatchesByDateApiMatchesByDateDateGetOptions,
 } from "../../api/@tanstack/react-query.gen"
 import type {
+  GameNightAwards,
   GameNightHighlight,
   GameNightMvp,
   GameNightRecap,
   NightNetstats,
 } from "../../api/types.gen"
 import { AiBlurb, renderAiText } from "../../components/aiText"
+import { NightAwards } from "../../components/GameNightAwards"
 import { MvpBanner } from "../../components/GameNightMvp"
 import Loading from "../../components/Loading"
 import MatchActivityCalendar from "../../components/MatchActivityCalendar"
@@ -652,6 +655,14 @@ export default function GameNight() {
   })
   const mvp: GameNightMvp | null = mvpQuery.data ?? null
 
+  const awardsQuery = useQuery({
+    ...getGameNightAwardsApiGameNightAwardsNightGetOptions({
+      path: { night: new Date(selected as string) },
+    }),
+    enabled: selected !== null,
+  })
+  const awards: GameNightAwards | null = awardsQuery.data ?? null
+
   // A different night means the previously focused match is not on this page
   // — but only once the night actually changes, not on the initial mount,
   // since a `?date=&match=` link naming a specific game must survive landing.
@@ -838,6 +849,13 @@ export default function GameNight() {
                     )
                   })}
               </Stack>
+            )}
+
+            {awards && (
+              <>
+                <Divider />
+                <NightAwards awards={awards} onFocusMatch={setFocusedMatchId} />
+              </>
             )}
 
             <Divider />

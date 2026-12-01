@@ -17,6 +17,7 @@ no W-L table, which is correct.
 from __future__ import annotations
 
 import datetime
+import math
 from collections import Counter, defaultdict
 from typing import NamedTuple
 
@@ -35,11 +36,31 @@ from .match_interest import MIN_MATCH_OF_THE_NIGHT_SCORE, rank
 from .match_narrative import is_base_superweapon
 from .player_ids import resolve_player_name
 from .replay_files import map_display_name
+from .utils import GAME_NIGHT_TZ
 from .player_rating import GameUpset
 
 # A player who showed up for one game of a twelve-game night is on the sheet,
 # but the "best record" card shouldn't be theirs on a 1-0.
 MIN_GAMES_FOR_RECORD_CARD = 3
+
+TEAM_FORMATS = frozenset({"2v2", "3v3", "4v4"})
+
+
+def decided_team_game(match: MatchInfo) -> bool:
+    """A decided 2v2/3v3/4v4 from the competitive set (which already caps AI at one)."""
+    comp = match.composition
+    return comp is not None and comp.category in TEAM_FORMATS and match.winning_team > 0
+
+
+def night_revealed(night: datetime.date, now: datetime.datetime) -> bool:
+    """A night's awards go public at local midnight after it, not while it's being played."""
+    return now.astimezone(GAME_NIGHT_TZ).date() > night
+
+
+def games_needed(counted: int, min_games: int, min_night_fraction: float) -> int:
+    """Games a player must have played to qualify for a night award."""
+    return max(min_games, math.ceil(counted * min_night_fraction))
+
 
 MATCH_OF_THE_NIGHT = "match_of_the_night"
 

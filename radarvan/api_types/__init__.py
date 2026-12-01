@@ -130,6 +130,12 @@ from .game_night import (
     MatchBlurbBackfillNight,
     MatchBlurbRun,
 )
+from .night_awards import (
+    AwardKind,
+    AwardStanding,
+    GameNightAwards,
+    NightAward,
+)
 from .mvp import (
     GameNightMvp,
     MvpCandidate,
@@ -309,6 +315,8 @@ __all__ = [
     "AcademyStats",
     "AdminUser",
     "AuthStatus",
+    "AwardKind",
+    "AwardStanding",
     "BackfillMapCrcsResponse",
     "BracketFactionGame",
     "BracketMatchGames",
@@ -350,6 +358,7 @@ __all__ = [
     "FetchMissingMapResult",
     "FirstBlood",
     "Freeze",
+    "GameNightAwards",
     "GameNightBackfill",
     "GameNightBackfillNight",
     "GameNightBackfillOutcome",
@@ -437,6 +446,7 @@ __all__ = [
     "NarrativeBeat",
     "NetstatSample",
     "NetstatsSummary",
+    "NightAward",
     "NightMvp",
     "NightNetstats",
     "NightNetstatsPlayer",

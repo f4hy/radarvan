@@ -23,6 +23,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
 from .. import queries
 from ..api_types import (
+    GameNightAwards,
     GameNightBackfill,
     GameNightBackfillNight,
     GameNightBackfillOutcome,
@@ -52,6 +53,7 @@ from ..db_utils import ReplayManager
 from ..notify import notify_async
 from ..queries import AllGames, NightGames, UnfilteredCompetitiveGames
 from ..queries import mvp as mvp_queries
+from ..queries import night_awards as night_award_queries
 from ..repositories import GameNightSummaryRepo, MatchBlurbRepo, NetstatsRepo
 from ..run_slot import RunSlot
 
@@ -117,6 +119,15 @@ def get_game_night_mvp(
 ) -> GameNightMvp | None:
     """The night's MVP under the default rule; null hides it (see mvp.public_view)."""
     return mvp_queries.game_night_mvp(replay_manager, night)
+
+
+@router.get("/api/game_night_awards/{night}", dependencies=[Depends(cache_short)])
+def get_game_night_awards(
+    night: date,
+    replay_manager: ReplayManager = Depends(get_replay_manager),
+) -> GameNightAwards | None:
+    """Bombardment, Hold the Line and Search and Destroy: enemy value destroyed by zone."""
+    return night_award_queries.game_night_awards(replay_manager, night)
 
 
 @router.get("/api/game_night_netstats/{night}", dependencies=[Depends(cache_short)])

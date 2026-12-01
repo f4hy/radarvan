@@ -28,7 +28,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 
-from ..api_types import KillEventOutput, MatchDetails, MatchPowers, PlayerSummary
+from ..api_types import (
+    KillEventOutput,
+    MapEventOutput,
+    MatchDetails,
+    MatchPowers,
+    PlayerSummary,
+)
 from ..db import Match, MatchDetailsCache
 
 from .base import BaseRepo
@@ -39,6 +45,7 @@ logger = structlog.get_logger(__name__)
 # psycopg2 decoding to dicts and validating those, and it allocates less.
 _KILL_EVENTS = TypeAdapter(list[KillEventOutput])
 _PLAYER_SUMMARY = TypeAdapter(list[PlayerSummary])
+_MAP_EVENTS = TypeAdapter(list[MapEventOutput])
 _MONEY = TypeAdapter(dict[str, int])
 
 
@@ -62,6 +69,19 @@ _SERIES_BLANK_MEMBERS = [
 class KillData(NamedTuple):
     kill_events: list[KillEventOutput]
     player_summary: list[PlayerSummary]
+
+
+class _KillRow(NamedTuple):
+    match_id: int
+    kill_events: list[KillEventOutput]
+    # The caller's extra column, as JSON text.
+    other: str | None
+
+
+class AwardData(NamedTuple):
+    kill_events: list[KillEventOutput]
+    # Structure builds only (map events of kind "build").
+    builds: list[MapEventOutput]
 
 
 class KillTotals(NamedTuple):
@@ -145,40 +165,51 @@ class MatchDetailsRepo(BaseRepo):
             for match_id, parts in members.items()
         }
 
+    def _kill_events_with(
+        self, match_ids: list[int], version: str, other: ColumnElement[str]
+    ) -> list[_KillRow]:
+        """Kill events plus one more JSON column for cached matches; misses are omitted, never recomputed."""
+        if not match_ids:
+            return []
+        rows = self.session.execute(
+            select(
+                MatchDetailsCache.match_id,
+                MatchDetailsCache.data[_stored_key("kill_events")].astext,
+                other,
+            ).where(
+                MatchDetailsCache.match_id.in_(match_ids),
+                MatchDetailsCache.version == version,
+            )
+        ).all()
+        return [
+            _KillRow(match_id, _KILL_EVENTS.validate_json(kills) if kills else [], text)
+            for match_id, kills, text in rows
+        ]
+
     def get_cached_kill_data_rows(
         self, match_ids: list[int], version: str
     ) -> dict[int, KillData]:
-        """Return kill events + player summaries for whichever of `match_ids`
-        have a cached row at `version`, in one query.
-
-        Pulls those two JSONB paths server-side rather than selecting the whole
-        `data` column: `data` is the *full* MatchDetails payload (build_orders,
-        apm_over_time, timeline_events, stats_data, ...), and for a caller
-        that only wants these two fields across many matches (e.g.
-        head_to_head's value_destroyed_by_match, which can span hundreds of
-        matches for a long-running matchup) transferring the whole blob per
-        row is the dominant cost against a remote DB - degrees more than
-        either per-match model validation or even one-round-trip-vs-many.
-        Never falls back to S3 - a match missing from the result is simply
-        omitted rather than paying for a full recompute.
-        """
-        if not match_ids:
-            return {}
-        stmt = select(
-            MatchDetailsCache.match_id,
-            MatchDetailsCache.data[_stored_key("kill_events")].astext,
-            MatchDetailsCache.data[_stored_key("player_summary")].astext,
-        ).where(
-            MatchDetailsCache.match_id.in_(match_ids),
-            MatchDetailsCache.version == version,
-        )
-        rows = self.session.execute(stmt).all()
+        # Two JSONB paths, not the whole multi-field blob: head_to_head reads hundreds of matches.
+        summary = MatchDetailsCache.data[_stored_key("player_summary")].astext
         return {
-            match_id: KillData(
-                _KILL_EVENTS.validate_json(kill_events) if kill_events else [],
-                _PLAYER_SUMMARY.validate_json(player_summary) if player_summary else [],
+            r.match_id: KillData(
+                r.kill_events, _PLAYER_SUMMARY.validate_json(r.other) if r.other else []
             )
-            for match_id, kill_events, player_summary in rows
+            for r in self._kill_events_with(match_ids, version, summary)
+        }
+
+    def get_cached_award_data(
+        self, match_ids: list[int], version: str
+    ) -> dict[int, AwardData]:
+        builds = func.jsonb_path_query_array(
+            MatchDetailsCache.data[_stored_key("map_events")],
+            '$[*] ? (@.kind == "build")',
+        )
+        return {
+            r.match_id: AwardData(
+                r.kill_events, _MAP_EVENTS.validate_json(r.other) if r.other else []
+            )
+            for r in self._kill_events_with(match_ids, version, cast(builds, Text))
         }
 
     def count_cached_details(self, version: str) -> int:

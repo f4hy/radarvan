@@ -10,6 +10,7 @@ from ..cache import competitive_matches, register_warmer
 from ..dependencies import db_manager
 from ..db_utils import ReplayManager
 from ..derived import CORPUS, derived
+from ..game_night import decided_team_game, night_revealed
 from ..match_details import DETAILS_VERSION
 
 # Bounds how many matches' kill totals are held at once while loading.
@@ -20,7 +21,9 @@ _CHUNK = 200
 # the answer without moving CORPUS - same reason as queries/powers.py.
 @derived(on=CORPUS, maxsize=1)
 def team_games(replay_manager: ReplayManager, coverage: int) -> list[mvp.TeamGame]:
-    games = [g for g in competitive_matches(replay_manager).values() if mvp.counts(g)]
+    games = [
+        g for g in competitive_matches(replay_manager).values() if decided_team_game(g)
+    ]
     out: list[mvp.TeamGame] = []
     for i in range(0, len(games), _CHUNK):
         chunk = games[i : i + _CHUNK]
@@ -70,7 +73,7 @@ def recent_mvps(
 
 def game_night_mvp(replay_manager: ReplayManager, night: date) -> GameNightMvp | None:
     """The public view: always the default rule, never the admin page's overrides."""
-    if not mvp.revealed(night, datetime.now(UTC)):
+    if not night_revealed(night, datetime.now(UTC)):
         return None  # skip the work, not just the answer
     result = night_mvp(replay_manager, night, mvp.DEFAULTS)
     return mvp.public_view(result) if result else None

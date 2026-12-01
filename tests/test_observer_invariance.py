@@ -17,7 +17,7 @@ from datetime import date, datetime
 import pytest
 
 from ml.snapshot import is_training_match
-from radarvan import mvp, player_rating, superlatives
+from radarvan import game_night, mvp, player_rating, superlatives
 from radarvan.api_types import General, MatchInfo, Player, Team, TournamentTag
 from radarvan.player_role import PlayerRole
 from radarvan.repositories.details import KillTotals
@@ -145,7 +145,9 @@ def test_mvp_input_ignores_observers(slots: list[Player], observer: Player) -> N
         value_by_pair={(TEAM_A[0], TEAM_B[0]): 500}, money_collected=money
     )
     watched, unwatched = _match([observer, *slots]), _match(slots)
-    assert mvp.counts(watched) is mvp.counts(unwatched)
+    assert game_night.decided_team_game(watched) is game_night.decided_team_game(
+        unwatched
+    )
     assert mvp.team_game(watched, totals) == mvp.team_game(unwatched, totals)
 
 

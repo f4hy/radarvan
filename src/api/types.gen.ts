@@ -148,6 +148,24 @@ export type AuthStatus = {
 };
 
 /**
+ * AwardStanding
+ */
+export type AwardStanding = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Valuepergame
+     */
+    valuePerGame: number;
+    /**
+     * Bestmatchid
+     */
+    bestMatchId: number;
+};
+
+/**
  * BackfillMapCrcsResponse
  */
 export type BackfillMapCrcsResponse = {
@@ -1306,6 +1324,20 @@ export type GameComposition = {
      * True if this is a team-based game (not FFA)
      */
     isTeamGame?: boolean;
+};
+
+/**
+ * GameNightAwards
+ */
+export type GameNightAwards = {
+    /**
+     * Night
+     */
+    night: Date;
+    /**
+     * Awards
+     */
+    awards: Array<NightAward>;
 };
 
 /**
@@ -3311,6 +3343,20 @@ export type NetstatSample = {
      * Objects
      */
     objects: number;
+};
+
+/**
+ * NightAward
+ */
+export type NightAward = {
+    /**
+     * Kind
+     */
+    kind: 'bombardment' | 'hold_the_line' | 'search_and_destroy';
+    /**
+     * Leaders
+     */
+    leaders: Array<AwardStanding>;
 };
 
 /**
@@ -8081,6 +8127,38 @@ export type getGameNightMvpApiGameNightMvpNightGetResponses = {
 };
 
 export type getGameNightMvpApiGameNightMvpNightGetResponse = getGameNightMvpApiGameNightMvpNightGetResponses[keyof getGameNightMvpApiGameNightMvpNightGetResponses];
+
+export type getGameNightAwardsApiGameNightAwardsNightGetData = {
+    body?: never;
+    path: {
+        /**
+         * Night
+         */
+        night: Date;
+    };
+    query?: never;
+    url: '/api/game_night_awards/{night}';
+};
+
+export type getGameNightAwardsApiGameNightAwardsNightGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type getGameNightAwardsApiGameNightAwardsNightGetError = getGameNightAwardsApiGameNightAwardsNightGetErrors[keyof getGameNightAwardsApiGameNightAwardsNightGetErrors];
+
+export type getGameNightAwardsApiGameNightAwardsNightGetResponses = {
+    /**
+     * Response Get Game Night Awards Api Game Night Awards  Night  Get
+     *
+     * Successful Response
+     */
+    200: GameNightAwards | null;
+};
+
+export type getGameNightAwardsApiGameNightAwardsNightGetResponse = getGameNightAwardsApiGameNightAwardsNightGetResponses[keyof getGameNightAwardsApiGameNightAwardsNightGetResponses];
 
 export type getGameNightNetstatsApiGameNightNetstatsNightGetData = {
     body?: never;

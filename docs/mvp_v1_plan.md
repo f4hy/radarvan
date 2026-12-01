@@ -107,7 +107,7 @@ Every number in the rule is a field of `api_types.MvpSettings`, and both MVP end
 
 - Always the default rule; the admin sliders never reach it.
 - Name, team-game record and a "Best game" link only: no shares, scores or other candidates.
-- Hidden (null) until local midnight after the night (`mvp.revealed`), so it never changes live during play.
+- Hidden (null) until local midnight after the night (`game_night.night_revealed`), so it never changes live during play.
 - Hidden when any counted game lacks stats (`insufficient_data`); every other no-MVP reason shows "No MVP tonight" with a short reason.
 - Not locked in: it's recomputed on request, so changing a default or reparsing a game can change a past night. Accepted for now.
 - Not fed to the AI night write-up or Discord.

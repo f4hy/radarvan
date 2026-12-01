@@ -20,9 +20,7 @@ from .api_types import (
 )
 from .player_ids import resolve_player_name
 from .repositories.details import KillTotals
-from .utils import GAME_NIGHT_TZ
-
-FORMATS = frozenset({"2v2", "3v3", "4v4"})
+from .game_night import games_needed, night_revealed
 
 DEFAULTS = MvpSettings()
 
@@ -62,12 +60,6 @@ class TeamGame(NamedTuple):
     @property
     def humans(self) -> tuple[Slot, ...]:
         return tuple(s for s in self.slots if not s.is_ai)
-
-
-def counts(match: MatchInfo) -> bool:
-    """A decided 2v2/3v3/4v4 from the competitive set (which already caps AI at one)."""
-    comp = match.composition
-    return comp is not None and comp.category in FORMATS and match.winning_team > 0
 
 
 def team_game(match: MatchInfo, totals: KillTotals | None) -> TeamGame:
@@ -251,7 +243,7 @@ class _Line(NamedTuple):
 
 
 def _ineligible_reason(line: _Line, counted: int, rule: MvpSettings) -> str | None:
-    needed = max(rule.min_games, math.ceil(counted * rule.min_night_fraction))
+    needed = games_needed(counted, rule.min_games, rule.min_night_fraction)
     if len(line.games) < needed:
         return f"played {len(line.games)} of {counted} games (needs {needed})"
     if line.prior_games < rule.min_prior_games:
@@ -442,14 +434,9 @@ def score_nights(
     return {f.night: judge(f, rule) for f in fitted}
 
 
-def revealed(night: date, now: datetime) -> bool:
-    """A night's MVP goes public at local midnight after it, not while it's being played."""
-    return now.astimezone(GAME_NIGHT_TZ).date() > night
-
-
 def public_view(result: NightMvp, now: datetime | None = None) -> GameNightMvp | None:
     """The Game Night page's view: the MVP's own line only; None hides the banner."""
-    if not revealed(result.night, now or datetime.now(UTC)):
+    if not night_revealed(result.night, now or datetime.now(UTC)):
         return None
     if result.no_mvp_reason == "insufficient_data":
         return None

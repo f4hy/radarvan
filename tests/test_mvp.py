@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from radarvan import mvp
+from radarvan import game_night, mvp
 from radarvan.api_types import General, MatchInfo, Player, Team
 from radarvan.game_composition import MatchRoster
 from radarvan.player_role import PlayerRole
@@ -185,7 +185,7 @@ def _ai_filled_4v4() -> list[Player]:
 
 def test_ai_filled_game_counts_but_ai_is_never_a_candidate() -> None:
     match = _match(_ai_filled_4v4())
-    assert mvp.counts(match)
+    assert game_night.decided_team_game(match)
     money = {p.name: 1000 for p in match.players}
     game = mvp.team_game(match, KillTotals(value_by_pair={}, money_collected=money))
     assert [s.name for s in game.slots if s.is_ai] == ["AI"]
@@ -193,7 +193,7 @@ def test_ai_filled_game_counts_but_ai_is_never_a_candidate() -> None:
 
 
 def test_1v1_is_not_counted() -> None:
-    assert not mvp.counts(
+    assert not game_night.decided_team_game(
         _match(
             [_player("Skip", Team.ONE, won=True), _player("Neo", Team.TWO, won=False)]
         )

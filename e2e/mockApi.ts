@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test"
 import type {
   FFAStats,
+  GameNightAwards,
   GameNightMvp,
   GeneralMatchups,
   GeneralStats,
@@ -89,6 +90,26 @@ const ROUTES: [pattern: string, body: Body][] = [
       wins: 2,
       losses: 1,
       bestMatchId: null,
+    }).body,
+  ],
+  [
+    "/api/game_night_awards/",
+    wire<GameNightAwards>({
+      night: "2026-08-28",
+      awards: [
+        {
+          kind: "bombardment",
+          leaders: [
+            { name: "Skip", valuePerGame: 24500, bestMatchId: 1 },
+            { name: "Neo", valuePerGame: 18000, bestMatchId: 2 },
+          ],
+        },
+        {
+          kind: "hold_the_line",
+          leaders: [{ name: "Neo", valuePerGame: 6200, bestMatchId: 2 }],
+        },
+        { kind: "search_and_destroy", leaders: [] },
+      ],
     }).body,
   ],
   [

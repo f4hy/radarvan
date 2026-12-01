@@ -1,13 +1,12 @@
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents"
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined"
 import Box from "@mui/material/Box"
 import Button from "@mui/material/Button"
 import Paper from "@mui/material/Paper"
 import Stack from "@mui/material/Stack"
 import { alpha } from "@mui/material/styles"
-import Tooltip from "@mui/material/Tooltip"
 import Typography from "@mui/material/Typography"
 import type { GameNightMvp } from "../api/types.gen"
+import { InfoHint } from "./InfoHint"
 import { PlayerLabel } from "./PlayerChip"
 
 const GOLD = "#c9962b"
@@ -31,14 +30,7 @@ function record(mvp: GameNightMvp): string {
 }
 
 function Explainer() {
-  return (
-    <Tooltip title={MVP_EXPLAINER} arrow>
-      <InfoOutlinedIcon
-        aria-label="How the MVP is picked"
-        sx={{ fontSize: 16, color: "text.secondary", cursor: "help" }}
-      />
-    </Tooltip>
-  )
+  return <InfoHint title={MVP_EXPLAINER} label="How the MVP is picked" />
 }
 
 /** The night's MVP, or why there isn't one, as a banner under the summary line. */
