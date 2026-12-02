@@ -16,7 +16,7 @@ import structlog
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from .db import Base, sqlalchemy_url
+from .db import sqlalchemy_url
 from .repositories import (
     AllFilesForId,
     FileListing,
@@ -57,10 +57,6 @@ class DatabaseManager:
             sqlalchemy_url(connection_string), echo=False, pool_pre_ping=True
         )
         self.SessionLocal = sessionmaker(bind=self.engine)
-
-    def create_all_tables(self) -> None:
-        """Create all tables in the database."""
-        Base.metadata.create_all(self.engine)
 
     @contextmanager
     def get_session(self) -> Generator[Session]:

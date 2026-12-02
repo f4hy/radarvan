@@ -36,7 +36,7 @@ See `ENVIRONMENT.md` for environment variables.
 Backend lives in `radarvan/` — the layout is self-describing, read the module you need. What isn't obvious from the file itself:
 
 - **`api_types/` is the canonical wire schema** (a package, one module per domain — `players.py`, `matches.py`, `bracket.py`, etc.). TS types are generated from the resulting OpenAPI spec, so change the Pydantic model, not the generated client.
-- **`cncstats_model/zhreplay.py`'s `EnhancedReplayV2` is the only replay type to import** — `cncstats_types.py`/`cncstats_types_v2.py` are unused reference copies.
+- **`cncstats_model/zhreplay.py`'s `EnhancedReplayV2` is the replay type** — the wire model for cncstats' parsed JSON.
 - **Prefer the specific repo in `repositories/`** over the `ReplayManager` facade in `db_utils.py`; the facade exists for legacy callers.
 - **`main.py` is app composition only** (middleware order, router registration, lifespan, the global exception handler, static serving). Handlers go in `routes/`.
 - **ML inference is ONNX Runtime only — no torch in prod** (`ml_inference.py`, `winprob_inference.py`).
