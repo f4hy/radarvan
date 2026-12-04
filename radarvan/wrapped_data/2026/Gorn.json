@@ -1,0 +1,212 @@
+{
+  "player": "Gorn",
+  "year": 2026,
+  "through": "2026-11-21",
+  "commanderType": "The Oracle",
+  "cards": [
+    {
+      "id": "year",
+      "eyebrow": "You were at war for",
+      "headline": "29 hours",
+      "caption": "130 games over 22 nights, with a record of 64–66. Your busiest night was September 5: 12 games."
+    },
+    {
+      "id": "bill",
+      "eyebrow": "You spent",
+      "headline": "$8.2M",
+      "caption": "And destroyed $4.1M of everyone else's army."
+    },
+    {
+      "id": "top-units",
+      "eyebrow": "Your top units",
+      "headline": "Missile Defender",
+      "rows": [
+        {
+          "label": "Missile Defender",
+          "value": "1,059",
+          "share": 1.0
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "889",
+          "share": 0.839
+        },
+        {
+          "label": "Humvee",
+          "value": "710",
+          "share": 0.67
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "491",
+          "share": 0.464
+        },
+        {
+          "label": "Listening Outpost",
+          "value": "426",
+          "share": 0.402
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "eyebrow": "Your signature build",
+      "headline": "Raptors",
+      "caption": "You built 170 of them, 2.6× as many as the others would have with the same generals."
+    },
+    {
+      "id": "damage",
+      "eyebrow": "Your deadliest unit",
+      "headline": "Quad Cannon",
+      "caption": "It destroyed $525K for you this year.",
+      "rows": [
+        {
+          "label": "Quad Cannon",
+          "value": "$525K",
+          "share": 1.0
+        },
+        {
+          "label": "Humvee",
+          "value": "$429K",
+          "share": 0.817
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "$412K",
+          "share": 0.783
+        },
+        {
+          "label": "Missile Defender",
+          "value": "$346K",
+          "share": 0.659
+        },
+        {
+          "label": "Tunnel Defender",
+          "value": "$281K",
+          "share": 0.535
+        }
+      ]
+    },
+    {
+      "id": "best-general",
+      "eyebrow": "Your best general",
+      "headline": "Infantry",
+      "caption": "11–7 when the draw gave you Infantry.",
+      "general": 7,
+      "guess": {
+        "question": "Which general went best for you?",
+        "options": [
+          "Air Force",
+          "Infantry",
+          "Stealth",
+          "Toxin"
+        ],
+        "answer": "Infantry"
+      }
+    },
+    {
+      "id": "hardest-general",
+      "eyebrow": "The general that gave you the most trouble",
+      "headline": "Demolition",
+      "caption": "You went 10–22 when the other side had Demolition.",
+      "general": 11
+    },
+    {
+      "id": "nemesis",
+      "eyebrow": "Your nemesis",
+      "headline": "Tytan",
+      "caption": "You went 12–25 against them, your lowest win rate against any regular opponent.",
+      "guess": {
+        "question": "Who was hardest to beat?",
+        "options": [
+          "Modus",
+          "Skip",
+          "Syn",
+          "Tytan"
+        ],
+        "answer": "Tytan"
+      }
+    },
+    {
+      "id": "kryptonite",
+      "eyebrow": "Your kryptonite",
+      "headline": "Minigunner",
+      "caption": "It hits you 2.1× as hard as everyone else. The unit that cost you most overall was the Quad Cannon: $409K."
+    },
+    {
+      "id": "map",
+      "eyebrow": "Your home map",
+      "headline": "Vendetta",
+      "caption": "You went 6–2 here.",
+      "mapName": "userdata/maps/[rank] vendetta zh v1"
+    },
+    {
+      "id": "partner",
+      "eyebrow": "Your best teammate",
+      "headline": "OneThree111",
+      "caption": "12–7 together. Your most frequent teammate with a winning record."
+    },
+    {
+      "id": "twin",
+      "eyebrow": "Plays most like you",
+      "headline": "Nobody",
+      "caption": "We compared about 30 habits and no one was a steady match. You're one of a kind."
+    },
+    {
+      "id": "comeback",
+      "eyebrow": "Your greatest comeback",
+      "headline": "7.8%",
+      "caption": "That's how low your odds got on November 14. You beat Modus anyway, in 11 minutes."
+    },
+    {
+      "id": "grand-final",
+      "eyebrow": "The grand final",
+      "headline": "Champion",
+      "caption": "In the deciding set of the 1v1 bracket you went up 4–0, Modus tied it 4–4, and you won game 9."
+    },
+    {
+      "id": "trophies",
+      "eyebrow": "Your trophy shelf",
+      "headline": "5",
+      "caption": "Search & Destroy awards",
+      "rows": [
+        {
+          "label": "Longest win streak",
+          "value": "5"
+        },
+        {
+          "label": "Bracket predictions right",
+          "value": "17 of 19"
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "eyebrow": "Your commander type",
+      "headline": "The Oracle",
+      "caption": "You called 17 of 19 bracket matches correctly, then won the bracket yourself."
+    }
+  ],
+  "highlights": [
+    {
+      "label": "Hours at war",
+      "value": "29"
+    },
+    {
+      "label": "Top unit",
+      "value": "Missile Defender"
+    },
+    {
+      "label": "Best general",
+      "value": "Infantry 11–7"
+    },
+    {
+      "label": "Best teammate",
+      "value": "OneThree111"
+    },
+    {
+      "label": "Nemesis",
+      "value": "Tytan"
+    }
+  ]
+}

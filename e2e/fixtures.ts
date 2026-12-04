@@ -2,12 +2,13 @@ import type {
   AuthStatus,
   DurationDistribution,
   GameNightRecap,
-  MapStatsResponse,
   MapsByPlayerCount,
+  MapStatsResponse,
   MapVotePage,
   MatchInfo,
   PlayerProfile,
   PlayerRatingData,
+  PlayerWrapped,
   ScenarioModelSummary,
   ScenarioPrediction,
   Superlatives,
@@ -771,4 +772,30 @@ export const SCENARIO_PREDICTION = wire<ScenarioPrediction>({
     trainedAt: "2026-10-25T21:18:43+00:00",
     replicates: 200,
   },
+})
+
+export const WRAPPED = wire<PlayerWrapped>({
+  player: "Skip",
+  year: 2026,
+  through: "2026-12-02",
+  commanderType: "The Mob Boss",
+  cards: [
+    {
+      id: "year",
+      eyebrow: "You were at war for",
+      headline: "111 hours",
+      caption: "464 games.",
+    },
+    {
+      id: "nemesis",
+      eyebrow: "Your nemesis",
+      headline: "Modus",
+      guess: {
+        question: "Who was hardest to beat?",
+        options: ["Modus", "Neo"],
+        answer: "Modus",
+      },
+    },
+  ],
+  highlights: [{ label: "Nemesis", value: "Modus" }],
 })

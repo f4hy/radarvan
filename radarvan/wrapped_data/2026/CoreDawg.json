@@ -1,0 +1,216 @@
+{
+  "player": "CoreDawg",
+  "year": 2026,
+  "through": "2026-11-21",
+  "commanderType": "The Speedster",
+  "cards": [
+    {
+      "id": "year",
+      "eyebrow": "You were at war for",
+      "headline": "47 hours",
+      "caption": "182 games over 36 nights, with a record of 92–90. Your busiest night was August 28: 10 games."
+    },
+    {
+      "id": "bill",
+      "eyebrow": "You spent",
+      "headline": "$14.0M",
+      "caption": "And destroyed $7.2M of everyone else's army."
+    },
+    {
+      "id": "top-units",
+      "eyebrow": "Your top units",
+      "headline": "Quad Cannon",
+      "rows": [
+        {
+          "label": "Quad Cannon",
+          "value": "1,398",
+          "share": 1.0
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "1,268",
+          "share": 0.907
+        },
+        {
+          "label": "Missile Defender",
+          "value": "990",
+          "share": 0.708
+        },
+        {
+          "label": "Humvee",
+          "value": "837",
+          "share": 0.599
+        },
+        {
+          "label": "Rocket Buggy",
+          "value": "772",
+          "share": 0.552
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "eyebrow": "Your signature build",
+      "headline": "Camo Netting",
+      "caption": "You built 284 of them, 4.3× as many as the others would have with the same generals."
+    },
+    {
+      "id": "damage",
+      "eyebrow": "Your deadliest unit",
+      "headline": "Quad Cannon",
+      "caption": "It destroyed $750K for you this year.",
+      "rows": [
+        {
+          "label": "Quad Cannon",
+          "value": "$750K",
+          "share": 1.0
+        },
+        {
+          "label": "Humvee",
+          "value": "$585K",
+          "share": 0.779
+        },
+        {
+          "label": "Gattling Tank",
+          "value": "$449K",
+          "share": 0.599
+        },
+        {
+          "label": "Missile Defender",
+          "value": "$429K",
+          "share": 0.571
+        },
+        {
+          "label": "Tunnel Defender",
+          "value": "$421K",
+          "share": 0.561
+        }
+      ]
+    },
+    {
+      "id": "power",
+      "eyebrow": "Your signature generals power",
+      "headline": "Tank Paradrop",
+      "caption": "You used it 24 times, 3.9× as often as the others with the same generals."
+    },
+    {
+      "id": "best-general",
+      "eyebrow": "Your best general",
+      "headline": "Infantry",
+      "caption": "9–5 when the draw gave you Infantry.",
+      "general": 7,
+      "guess": {
+        "question": "Which general went best for you?",
+        "options": [
+          "Demolition",
+          "Infantry",
+          "Laser",
+          "Stealth"
+        ],
+        "answer": "Infantry"
+      }
+    },
+    {
+      "id": "hardest-general",
+      "eyebrow": "The general that gave you the most trouble",
+      "headline": "Nuke",
+      "caption": "You went 14–26 when the other side had Nuke.",
+      "general": 5
+    },
+    {
+      "id": "nemesis",
+      "eyebrow": "Your nemesis",
+      "headline": "Tytan",
+      "caption": "You went 16–24 against them, your lowest win rate against any regular opponent.",
+      "guess": {
+        "question": "Who was hardest to beat?",
+        "options": [
+          "Gorn",
+          "Modus",
+          "Syn",
+          "Tytan"
+        ],
+        "answer": "Tytan"
+      }
+    },
+    {
+      "id": "kryptonite",
+      "eyebrow": "Your kryptonite",
+      "headline": "Avenger Laser Turret",
+      "caption": "It hits you 4.0× as hard as everyone else. The unit that cost you most overall was the Missile Defender: $613K."
+    },
+    {
+      "id": "map",
+      "eyebrow": "Your home map",
+      "headline": "Destruction Station",
+      "caption": "You went 5–2 here.",
+      "mapName": "maps/destruction station"
+    },
+    {
+      "id": "partner",
+      "eyebrow": "Your best teammate",
+      "headline": "OneThree111",
+      "caption": "33–28 together. Your most frequent teammate with a winning record."
+    },
+    {
+      "id": "twin",
+      "eyebrow": "Plays most like you",
+      "headline": "Neo",
+      "caption": "Closest match across about 30 habits, from how you make money to where you fight."
+    },
+    {
+      "id": "comeback",
+      "eyebrow": "Your greatest comeback",
+      "headline": "11.9%",
+      "caption": "That's how low your odds got on April 11. You, Pancake and Tytan beat Modus, Skip and WildCard anyway, in 14 minutes."
+    },
+    {
+      "id": "trophies",
+      "eyebrow": "Your trophy shelf",
+      "headline": "6",
+      "caption": "nights as MVP",
+      "rows": [
+        {
+          "label": "Search & Destroy awards",
+          "value": "7"
+        },
+        {
+          "label": "Longest win streak",
+          "value": "6"
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "eyebrow": "Your commander type",
+      "headline": "The Speedster",
+      "caption": "You averaged 51 actions a minute, the fastest hands in the group."
+    }
+  ],
+  "highlights": [
+    {
+      "label": "Hours at war",
+      "value": "47"
+    },
+    {
+      "label": "Top unit",
+      "value": "Quad Cannon"
+    },
+    {
+      "label": "Best general",
+      "value": "Infantry 9–5"
+    },
+    {
+      "label": "Signature power",
+      "value": "Tank Paradrop"
+    },
+    {
+      "label": "Best teammate",
+      "value": "OneThree111"
+    },
+    {
+      "label": "Nemesis",
+      "value": "Tytan"
+    }
+  ]
+}

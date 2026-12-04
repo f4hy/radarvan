@@ -28,6 +28,7 @@ const PAGES: [slug: string, title: string][] = [
   ["powers", "Generals Powers"],
   ["game-length", "Game Length"],
   ["ffa", "Free-For-All"],
+  ["wrapped", "Wrapped"],
   ["player-stats", "Player Stats"],
   ["player-profile", "Player Profile"],
   ["head-to-head", "Head to Head"],

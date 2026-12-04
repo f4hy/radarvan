@@ -1,6 +1,7 @@
 import AccountTreeIcon from "@mui/icons-material/AccountTree"
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings"
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheck"
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome"
 import BadgeIcon from "@mui/icons-material/Badge"
 import BalanceIcon from "@mui/icons-material/Balance"
 import BoltIcon from "@mui/icons-material/Bolt"
@@ -111,6 +112,7 @@ const TeamStats = React.lazy(() => import("./features/players/TeamStats"))
 const Tournaments = React.lazy(
   () => import("./features/competition/Tournaments"),
 )
+const Wrapped = React.lazy(() => import("./features/players/Wrapped"))
 
 // Grouped by the question you arrived with, and ordered by traffic — groups and
 // the pages within them: Games is what happened, Competition the running 1v1
@@ -163,6 +165,14 @@ export const ROUTES: AppRoute[] = [
     Component: Tournaments,
   },
   // Players
+  {
+    slug: "wrapped",
+    title: "Wrapped",
+    icon: <AutoAwesomeIcon />,
+    heading: "Players",
+    gate: "public",
+    Component: Wrapped,
+  },
   {
     slug: "player-stats",
     title: "Player Stats",

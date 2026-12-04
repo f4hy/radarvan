@@ -1,0 +1,227 @@
+{
+  "player": "Syn",
+  "year": 2026,
+  "through": "2026-12-02",
+  "commanderType": "The Gadgeteer",
+  "cards": [
+    {
+      "id": "year",
+      "eyebrow": "You were at war for",
+      "headline": "94 hours",
+      "caption": "349 games over 70 nights, with a record of 169–180. Your busiest night was September 9: 10 games."
+    },
+    {
+      "id": "bill",
+      "eyebrow": "You spent",
+      "headline": "$24.6M",
+      "caption": "And destroyed $10.9M of everyone else's army."
+    },
+    {
+      "id": "top-units",
+      "eyebrow": "Your top units",
+      "headline": "Missile Defender",
+      "rows": [
+        {
+          "label": "Missile Defender",
+          "value": "3,196",
+          "share": 1.0
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "2,290",
+          "share": 0.717
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "1,948",
+          "share": 0.61
+        },
+        {
+          "label": "Tunnel Defender",
+          "value": "1,779",
+          "share": 0.557
+        },
+        {
+          "label": "Humvee",
+          "value": "1,601",
+          "share": 0.501
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "eyebrow": "Your signature build",
+      "headline": "EMP Mines",
+      "caption": "You built 75 of them, 7.5× as many as the others would have with the same generals."
+    },
+    {
+      "id": "damage",
+      "eyebrow": "Your deadliest unit",
+      "headline": "Humvee",
+      "caption": "It destroyed $1.0M for you this year.",
+      "rows": [
+        {
+          "label": "Humvee",
+          "value": "$1.0M",
+          "share": 1.0
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "$1.0M",
+          "share": 0.978
+        },
+        {
+          "label": "Missile Defender",
+          "value": "$847K",
+          "share": 0.817
+        },
+        {
+          "label": "Tunnel Defender",
+          "value": "$773K",
+          "share": 0.746
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "$690K",
+          "share": 0.666
+        }
+      ]
+    },
+    {
+      "id": "power",
+      "eyebrow": "Your signature generals power",
+      "headline": "Rebel Ambush",
+      "caption": "You used it 100 times, 1.5× as often as the others with the same generals."
+    },
+    {
+      "id": "best-general",
+      "eyebrow": "Your best general",
+      "headline": "Superweapon",
+      "caption": "20–12 when the draw gave you Superweapon.",
+      "general": 3,
+      "guess": {
+        "question": "Which general went best for you?",
+        "options": [
+          "Air Force",
+          "Infantry",
+          "Superweapon",
+          "Tank"
+        ],
+        "answer": "Superweapon"
+      }
+    },
+    {
+      "id": "hardest-general",
+      "eyebrow": "The general that gave you the most trouble",
+      "headline": "Air Force",
+      "caption": "You went 35–64 when the other side had Air Force.",
+      "general": 1
+    },
+    {
+      "id": "nemesis",
+      "eyebrow": "Your nemesis",
+      "headline": "Modus",
+      "caption": "You went 49–78 against them, your lowest win rate against any regular opponent.",
+      "guess": {
+        "question": "Who was hardest to beat?",
+        "options": [
+          "Modus",
+          "Pancake",
+          "Tytan",
+          "WildCard"
+        ],
+        "answer": "Modus"
+      }
+    },
+    {
+      "id": "kryptonite",
+      "eyebrow": "Your kryptonite",
+      "headline": "Pathfinder",
+      "caption": "It hits you 2.6× as hard as everyone else. The unit that cost you most overall was the Missile Defender: $1.5M."
+    },
+    {
+      "id": "map",
+      "eyebrow": "Your home map",
+      "headline": "Mt Pinatubo",
+      "caption": "You went 5–0 here.",
+      "mapName": "userdata/maps/[rank] mt pinatubo zh v1"
+    },
+    {
+      "id": "partner",
+      "eyebrow": "Your best teammate",
+      "headline": "Modus",
+      "caption": "85–72 together. About 5 more wins together than the pregame odds expected."
+    },
+    {
+      "id": "twin",
+      "eyebrow": "Plays most like you",
+      "headline": "Nobody",
+      "caption": "We compared about 30 habits and no one was a steady match. You're one of a kind."
+    },
+    {
+      "id": "comeback",
+      "eyebrow": "Your greatest comeback",
+      "headline": "2.6%",
+      "caption": "That's how low your odds got on July 25. You and Modus beat Neo and OneThree111 anyway, in 21 minutes."
+    },
+    {
+      "id": "game-of-the-year",
+      "eyebrow": "You were in the game of the year",
+      "headline": "70 minutes",
+      "caption": "On November 11 your side was down to a 7% chance and won.",
+      "mapName": "userdata/maps/[rank] battle for reach zh v1"
+    },
+    {
+      "id": "trophies",
+      "eyebrow": "Your trophy shelf",
+      "headline": "7",
+      "caption": "nights as MVP",
+      "rows": [
+        {
+          "label": "Search & Destroy awards",
+          "value": "11"
+        },
+        {
+          "label": "Longest win streak",
+          "value": "9"
+        },
+        {
+          "label": "Bracket predictions right",
+          "value": "1 of 4"
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "eyebrow": "Your commander type",
+      "headline": "The Gadgeteer",
+      "caption": "You bought 49% of the group's EMP Mines and 42% of its Hellfire Drones."
+    }
+  ],
+  "highlights": [
+    {
+      "label": "Hours at war",
+      "value": "94"
+    },
+    {
+      "label": "Top unit",
+      "value": "Missile Defender"
+    },
+    {
+      "label": "Best general",
+      "value": "Superweapon 20–12"
+    },
+    {
+      "label": "Signature power",
+      "value": "Rebel Ambush"
+    },
+    {
+      "label": "Best teammate",
+      "value": "Modus"
+    },
+    {
+      "label": "Nemesis",
+      "value": "Modus"
+    }
+  ]
+}

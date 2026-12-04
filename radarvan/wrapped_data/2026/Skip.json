@@ -1,0 +1,227 @@
+{
+  "player": "Skip",
+  "year": 2026,
+  "through": "2026-12-02",
+  "commanderType": "The Mob Boss",
+  "cards": [
+    {
+      "id": "year",
+      "eyebrow": "You were at war for",
+      "headline": "111 hours",
+      "caption": "416 games over 84 nights, with a record of 193–223. Your busiest night was June 13: 9 games."
+    },
+    {
+      "id": "bill",
+      "eyebrow": "You spent",
+      "headline": "$25.8M",
+      "caption": "And destroyed $12.3M of everyone else's army."
+    },
+    {
+      "id": "top-units",
+      "eyebrow": "Your top units",
+      "headline": "Missile Defender",
+      "rows": [
+        {
+          "label": "Missile Defender",
+          "value": "7,413",
+          "share": 1.0
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "3,749",
+          "share": 0.506
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "2,841",
+          "share": 0.383
+        },
+        {
+          "label": "Scorpion",
+          "value": "2,660",
+          "share": 0.359
+        },
+        {
+          "label": "Tunnel Defender",
+          "value": "1,876",
+          "share": 0.253
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "eyebrow": "Your signature build",
+      "headline": "Angry Mobs",
+      "caption": "You built 281 of them, 10.0× as many as the others would have with the same generals."
+    },
+    {
+      "id": "damage",
+      "eyebrow": "Your deadliest unit",
+      "headline": "Missile Defender",
+      "caption": "It destroyed $1.7M for you this year.",
+      "rows": [
+        {
+          "label": "Missile Defender",
+          "value": "$1.7M",
+          "share": 1.0
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "$1.3M",
+          "share": 0.768
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "$926K",
+          "share": 0.558
+        },
+        {
+          "label": "Humvee",
+          "value": "$799K",
+          "share": 0.481
+        },
+        {
+          "label": "Scorpion",
+          "value": "$774K",
+          "share": 0.466
+        }
+      ]
+    },
+    {
+      "id": "power",
+      "eyebrow": "Your signature generals power",
+      "headline": "Emergency Repair",
+      "caption": "You used it 97 times, 2.6× as often as the others with the same generals."
+    },
+    {
+      "id": "best-general",
+      "eyebrow": "Your best general",
+      "headline": "Air Force",
+      "caption": "24–14 when the draw gave you Air Force.",
+      "general": 1,
+      "guess": {
+        "question": "Which general went best for you?",
+        "options": [
+          "Air Force",
+          "China",
+          "Infantry",
+          "Toxin"
+        ],
+        "answer": "Air Force"
+      }
+    },
+    {
+      "id": "hardest-general",
+      "eyebrow": "The general that gave you the most trouble",
+      "headline": "Infantry",
+      "caption": "You went 37–58 when the other side had Infantry.",
+      "general": 7
+    },
+    {
+      "id": "nemesis",
+      "eyebrow": "Your nemesis",
+      "headline": "Modus",
+      "caption": "You went 56–75 against them, your lowest win rate against any regular opponent.",
+      "guess": {
+        "question": "Who was hardest to beat?",
+        "options": [
+          "Modus",
+          "OneThree111",
+          "Pancake",
+          "WildCard"
+        ],
+        "answer": "Modus"
+      }
+    },
+    {
+      "id": "kryptonite",
+      "eyebrow": "Your kryptonite",
+      "headline": "Tunnel Defender",
+      "caption": "It hits you 1.4× as hard as everyone else. The unit that cost you most overall was the Quad Cannon: $1.5M."
+    },
+    {
+      "id": "map",
+      "eyebrow": "Your home map",
+      "headline": "Maguso",
+      "caption": "You went 7–3 here.",
+      "mapName": "userdata/maps/[rank] maguso zh v3"
+    },
+    {
+      "id": "partner",
+      "eyebrow": "Your best teammate",
+      "headline": "Modus",
+      "caption": "104–91 together. About 4 more wins together than the pregame odds expected."
+    },
+    {
+      "id": "twin",
+      "eyebrow": "Plays most like you",
+      "headline": "Pancake",
+      "caption": "Closest match across about 30 habits, from how you make money to where you fight."
+    },
+    {
+      "id": "comeback",
+      "eyebrow": "Your greatest comeback",
+      "headline": "7.2%",
+      "caption": "That's how low your odds got on August 12. You beat Pancake anyway, in 16 minutes."
+    },
+    {
+      "id": "game-of-the-year",
+      "eyebrow": "You were in the game of the year",
+      "headline": "70 minutes",
+      "caption": "On November 11 the other side was down to a 7% chance and somehow got out of it.",
+      "mapName": "userdata/maps/[rank] battle for reach zh v1"
+    },
+    {
+      "id": "trophies",
+      "eyebrow": "Your trophy shelf",
+      "headline": "7",
+      "caption": "nights as MVP",
+      "rows": [
+        {
+          "label": "Search & Destroy awards",
+          "value": "6"
+        },
+        {
+          "label": "Longest win streak",
+          "value": "10"
+        },
+        {
+          "label": "Bracket predictions right",
+          "value": "6 of 12"
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "eyebrow": "Your commander type",
+      "headline": "The Mob Boss",
+      "caption": "You raised 58% of the group's Angry Mobs."
+    }
+  ],
+  "highlights": [
+    {
+      "label": "Hours at war",
+      "value": "111"
+    },
+    {
+      "label": "Top unit",
+      "value": "Missile Defender"
+    },
+    {
+      "label": "Best general",
+      "value": "Air Force 24–14"
+    },
+    {
+      "label": "Signature power",
+      "value": "Emergency Repair"
+    },
+    {
+      "label": "Best teammate",
+      "value": "Modus"
+    },
+    {
+      "label": "Nemesis",
+      "value": "Modus"
+    }
+  ]
+}

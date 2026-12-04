@@ -4312,6 +4312,36 @@ export type PlayerWL = {
 };
 
 /**
+ * PlayerWrapped
+ */
+export type PlayerWrapped = {
+    /**
+     * Player
+     */
+    player: string;
+    /**
+     * Year
+     */
+    year: number;
+    /**
+     * Through
+     */
+    through: Date;
+    /**
+     * Commandertype
+     */
+    commanderType: string;
+    /**
+     * Cards
+     */
+    cards: Array<WrappedCard>;
+    /**
+     * Highlights
+     */
+    highlights: Array<WrappedRow>;
+};
+
+/**
  * PowerPick
  *
  * One `PurchaseScience` order: a generals point spent.
@@ -5709,6 +5739,98 @@ export type WinnerOverride = {
      * Incomplete
      */
     incomplete?: string | null;
+};
+
+/**
+ * WrappedCard
+ *
+ * One screen of the story. Only `id`, `eyebrow` and `headline` are always shown.
+ */
+export type WrappedCard = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Eyebrow
+     */
+    eyebrow: string;
+    /**
+     * Headline
+     */
+    headline: string;
+    /**
+     * Caption
+     */
+    caption?: string;
+    /**
+     * Rows
+     */
+    rows?: Array<WrappedRow>;
+    general?: General | null;
+    /**
+     * Mapname
+     */
+    mapName?: string | null;
+    guess?: WrappedGuess | null;
+};
+
+/**
+ * WrappedGuess
+ */
+export type WrappedGuess = {
+    /**
+     * Question
+     */
+    question: string;
+    /**
+     * Options
+     */
+    options: Array<string>;
+    /**
+     * Answer
+     */
+    answer: string;
+};
+
+/**
+ * WrappedRow
+ */
+export type WrappedRow = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Value
+     */
+    value: string;
+    /**
+     * Share
+     */
+    share?: number | null;
+};
+
+/**
+ * WrappedStatus
+ */
+export type WrappedStatus = {
+    /**
+     * Year
+     */
+    year: number;
+    /**
+     * Players
+     */
+    players: Array<string>;
+    /**
+     * Opensat
+     */
+    opensAt: Date;
+    /**
+     * Canopenothers
+     */
+    canOpenOthers: boolean;
 };
 
 /**
@@ -8512,6 +8634,52 @@ export type chooseMapApiMapVotePlayerCountChoosePostResponses = {
 };
 
 export type chooseMapApiMapVotePlayerCountChoosePostResponse = chooseMapApiMapVotePlayerCountChoosePostResponses[keyof chooseMapApiMapVotePlayerCountChoosePostResponses];
+
+export type getWrappedStatusApiWrappedGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/wrapped';
+};
+
+export type getWrappedStatusApiWrappedGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: WrappedStatus;
+};
+
+export type getWrappedStatusApiWrappedGetResponse = getWrappedStatusApiWrappedGetResponses[keyof getWrappedStatusApiWrappedGetResponses];
+
+export type getWrappedApiWrappedPlayerGetData = {
+    body?: never;
+    path: {
+        /**
+         * Player
+         */
+        player: string;
+    };
+    query?: never;
+    url: '/api/wrapped/{player}';
+};
+
+export type getWrappedApiWrappedPlayerGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type getWrappedApiWrappedPlayerGetError = getWrappedApiWrappedPlayerGetErrors[keyof getWrappedApiWrappedPlayerGetErrors];
+
+export type getWrappedApiWrappedPlayerGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlayerWrapped;
+};
+
+export type getWrappedApiWrappedPlayerGetResponse = getWrappedApiWrappedPlayerGetResponses[keyof getWrappedApiWrappedPlayerGetResponses];
 
 export type uploadMapsApiMapUploadPostData = {
     body?: Body_upload_maps_api_map_upload_post;

@@ -45,6 +45,7 @@ from pydantic import TypeAdapter
 
 from radarvan import derived, dependencies as deps, matches as matches_mod
 from radarvan import missing_maps, replay_files, s3_store
+from radarvan.db import User
 from radarvan.main import app
 from radarvan.repositories.maps import MapRegistryRevision
 
@@ -96,6 +97,7 @@ PATH_VALUES = {
     "tournament_name": "spring-cup",
     "slug": "spring-cup",
     "discord_id": "1234",
+    "player": corpus.A_PLAYER,
 }
 
 QUERY_VALUES = {
@@ -184,6 +186,9 @@ class _StubRepo:
 
     def get_active(self) -> None:
         return None
+
+    def get_choices(self, user_id: int, player_count: int) -> dict[str, str]:
+        return {}
 
     def get_player_profile(self, player: str, version: str) -> None:
         # None is the real "not computed at this PROFILE_VERSION yet" answer;
@@ -278,6 +283,12 @@ def client() -> TestClient:
     app.dependency_overrides[deps.get_cncstats_client] = lambda: _StubCncstats()
     app.dependency_overrides[deps.get_replay_manager] = lambda: stub
     app.dependency_overrides[deps.get_db_session] = lambda: None
+    app.dependency_overrides[deps.get_current_user] = lambda: User(
+        id=1,
+        discord_id="1234",
+        discord_username="tester",
+        player_name=corpus.A_PLAYER,
+    )
     for provider in (
         deps.get_user_repo,
         deps.get_map_vote_repo,

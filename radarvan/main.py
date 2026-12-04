@@ -50,6 +50,7 @@ from .routes import (
     teams,
     tournaments,
     votes,
+    wrapped,
 )
 from .tracing import configure_tracing, record_process_start, record_process_stop
 
@@ -189,6 +190,9 @@ app.include_router(auth.router)
 
 # Map voting - cookie-identified (like auth), so not behind the API key.
 app.include_router(votes.router)
+
+# Wrapped - cookie-identified (like auth), so not behind the API key.
+app.include_router(wrapped.router)
 
 # Map upload - login-gated (like auth), so not behind the API key.
 app.include_router(map_upload.router)

@@ -309,6 +309,13 @@ from .votes import (
     MapVotePage,
     SetMapVoteRequest,
 )
+from .wrapped import (
+    PlayerWrapped,
+    WrappedCard,
+    WrappedGuess,
+    WrappedRow,
+    WrappedStatus,
+)
 
 __all__ = [
     "APM",
@@ -482,6 +489,7 @@ __all__ = [
     "PlayerSummary",
     "PlayerSynergy",
     "PlayerWL",
+    "PlayerWrapped",
     "PowerPick",
     "PowerRow",
     "PowerStats",
@@ -556,4 +564,8 @@ __all__ = [
     "WinProbPoint",
     "WinnerOfSource",
     "WinnerOverride",
+    "WrappedCard",
+    "WrappedGuess",
+    "WrappedRow",
+    "WrappedStatus",
 ]

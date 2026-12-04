@@ -1,0 +1,227 @@
+{
+  "player": "OneThree111",
+  "year": 2026,
+  "through": "2026-12-02",
+  "commanderType": "The Demolitionist",
+  "cards": [
+    {
+      "id": "year",
+      "eyebrow": "You were at war for",
+      "headline": "128 hours",
+      "caption": "498 games over 92 nights, with a record of 248–250. Your busiest night was September 5: 18 games."
+    },
+    {
+      "id": "bill",
+      "eyebrow": "You spent",
+      "headline": "$34.0M",
+      "caption": "And destroyed $17.5M of everyone else's army."
+    },
+    {
+      "id": "top-units",
+      "eyebrow": "Your top units",
+      "headline": "Missile Defender",
+      "rows": [
+        {
+          "label": "Missile Defender",
+          "value": "4,742",
+          "share": 1.0
+        },
+        {
+          "label": "Humvee",
+          "value": "3,056",
+          "share": 0.644
+        },
+        {
+          "label": "Terrorist",
+          "value": "2,263",
+          "share": 0.477
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "2,055",
+          "share": 0.433
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "1,804",
+          "share": 0.38
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "eyebrow": "Your signature build",
+      "headline": "Terrorists",
+      "caption": "You built 2,263 of them, 10.0× as many as the others would have with the same generals."
+    },
+    {
+      "id": "damage",
+      "eyebrow": "Your deadliest unit",
+      "headline": "Missile Defender",
+      "caption": "It destroyed $2.0M for you this year.",
+      "rows": [
+        {
+          "label": "Missile Defender",
+          "value": "$2.0M",
+          "share": 1.0
+        },
+        {
+          "label": "Humvee",
+          "value": "$1.5M",
+          "share": 0.792
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "$1.4M",
+          "share": 0.697
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "$1.1M",
+          "share": 0.546
+        },
+        {
+          "label": "Tunnel Defender",
+          "value": "$974K",
+          "share": 0.499
+        }
+      ]
+    },
+    {
+      "id": "power",
+      "eyebrow": "Your signature generals power",
+      "headline": "Cluster Mines",
+      "caption": "You used it 66 times, 1.5× as often as the others with the same generals."
+    },
+    {
+      "id": "best-general",
+      "eyebrow": "Your best general",
+      "headline": "Air Force",
+      "caption": "27–19 when the draw gave you Air Force.",
+      "general": 1,
+      "guess": {
+        "question": "Which general went best for you?",
+        "options": [
+          "Air Force",
+          "Laser",
+          "Stealth",
+          "USA"
+        ],
+        "answer": "Air Force"
+      }
+    },
+    {
+      "id": "hardest-general",
+      "eyebrow": "The general that gave you the most trouble",
+      "headline": "Infantry",
+      "caption": "You went 43–65 when the other side had Infantry.",
+      "general": 7
+    },
+    {
+      "id": "nemesis",
+      "eyebrow": "Your nemesis",
+      "headline": "Modus",
+      "caption": "You went 122–154 against them, your lowest win rate against any regular opponent.",
+      "guess": {
+        "question": "Who was hardest to beat?",
+        "options": [
+          "CoreDawg",
+          "Modus",
+          "Syn",
+          "WildCard"
+        ],
+        "answer": "Modus"
+      }
+    },
+    {
+      "id": "kryptonite",
+      "eyebrow": "Your kryptonite",
+      "headline": "Nuclear Missile",
+      "caption": "It hits you 1.8× as hard as everyone else. The unit that cost you most overall was the Quad Cannon: $1.6M."
+    },
+    {
+      "id": "map",
+      "eyebrow": "Your home map",
+      "headline": "Dusty Rampage",
+      "caption": "You went 13–4 here.",
+      "mapName": "userdata/maps/[rank] dusty rampage zh v1"
+    },
+    {
+      "id": "partner",
+      "eyebrow": "Your best teammate",
+      "headline": "Neo",
+      "caption": "48–40 together. About 6 more wins together than the pregame odds expected."
+    },
+    {
+      "id": "twin",
+      "eyebrow": "Plays most like you",
+      "headline": "Modus",
+      "caption": "Closest match across about 30 habits, from how you make money to where you fight."
+    },
+    {
+      "id": "comeback",
+      "eyebrow": "Your greatest comeback",
+      "headline": "9.2%",
+      "caption": "That's how low your odds got on November 4. You, Modus and Pancake beat Skip, Tytan and WildCard anyway, in 35 minutes."
+    },
+    {
+      "id": "game-of-the-year",
+      "eyebrow": "You were in the game of the year",
+      "headline": "70 minutes",
+      "caption": "On November 11 your side was down to a 7% chance and won.",
+      "mapName": "userdata/maps/[rank] battle for reach zh v1"
+    },
+    {
+      "id": "trophies",
+      "eyebrow": "Your trophy shelf",
+      "headline": "9",
+      "caption": "nights as MVP",
+      "rows": [
+        {
+          "label": "Hold the Line awards",
+          "value": "19"
+        },
+        {
+          "label": "Longest win streak",
+          "value": "9"
+        },
+        {
+          "label": "Bracket predictions right",
+          "value": "10 of 17"
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "eyebrow": "Your commander type",
+      "headline": "The Demolitionist",
+      "caption": "You built 2,263 Terrorists, 61% of the group's total."
+    }
+  ],
+  "highlights": [
+    {
+      "label": "Hours at war",
+      "value": "128"
+    },
+    {
+      "label": "Top unit",
+      "value": "Missile Defender"
+    },
+    {
+      "label": "Best general",
+      "value": "Air Force 27–19"
+    },
+    {
+      "label": "Signature power",
+      "value": "Cluster Mines"
+    },
+    {
+      "label": "Best teammate",
+      "value": "Neo"
+    },
+    {
+      "label": "Nemesis",
+      "value": "Modus"
+    }
+  ]
+}

@@ -73,6 +73,11 @@ PAGES: dict[str, StaticPage] = {
         "teams, generals, maps, winners, replay stats and build orders.",
         priority=0.8,
     ),
+    "wrapped": StaticPage(
+        "Wrapped",
+        "Your year of Command & Conquer Generals Zero Hour, retold as a story.",
+        indexable=False,
+    ),
     "game-night": StaticPage(
         "Game Night",
         "Recaps of each Command & Conquer Generals Zero Hour game night: "

@@ -1,0 +1,233 @@
+{
+  "player": "Modus",
+  "year": 2026,
+  "through": "2026-12-02",
+  "commanderType": "The Micromanager",
+  "cards": [
+    {
+      "id": "year",
+      "eyebrow": "You were at war for",
+      "headline": "135 hours",
+      "caption": "560 games over 100 nights, with a record of 319–241. Your busiest night was September 5: 14 games."
+    },
+    {
+      "id": "bill",
+      "eyebrow": "You spent",
+      "headline": "$39.8M",
+      "caption": "And destroyed $21.1M of everyone else's army."
+    },
+    {
+      "id": "top-units",
+      "eyebrow": "Your top units",
+      "headline": "Missile Defender",
+      "rows": [
+        {
+          "label": "Missile Defender",
+          "value": "3,899",
+          "share": 1.0
+        },
+        {
+          "label": "Humvee",
+          "value": "3,740",
+          "share": 0.959
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "3,172",
+          "share": 0.814
+        },
+        {
+          "label": "Rocket Buggy",
+          "value": "2,835",
+          "share": 0.727
+        },
+        {
+          "label": "Gattling Tank",
+          "value": "1,488",
+          "share": 0.382
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "eyebrow": "Your signature build",
+      "headline": "Fake Black Markets",
+      "caption": "You built 86 of them, 12.2× as many as the others would have with the same generals."
+    },
+    {
+      "id": "damage",
+      "eyebrow": "Your deadliest unit",
+      "headline": "Humvee",
+      "caption": "It destroyed $2.4M for you this year.",
+      "rows": [
+        {
+          "label": "Humvee",
+          "value": "$2.4M",
+          "share": 1.0
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "$2.1M",
+          "share": 0.856
+        },
+        {
+          "label": "Missile Defender",
+          "value": "$1.6M",
+          "share": 0.666
+        },
+        {
+          "label": "Rocket Buggy",
+          "value": "$1.5M",
+          "share": 0.632
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "$1.2M",
+          "share": 0.503
+        }
+      ]
+    },
+    {
+      "id": "power",
+      "eyebrow": "Your signature generals power",
+      "headline": "Leaflet Drop",
+      "caption": "You used it 15 times, 2.3× as often as the others with the same generals."
+    },
+    {
+      "id": "best-general",
+      "eyebrow": "Your best general",
+      "headline": "Stealth",
+      "caption": "29–12 when the draw gave you Stealth.",
+      "general": 10,
+      "guess": {
+        "question": "Which general went best for you?",
+        "options": [
+          "GLA",
+          "Nuke",
+          "Stealth",
+          "Tank"
+        ],
+        "answer": "Stealth"
+      }
+    },
+    {
+      "id": "hardest-general",
+      "eyebrow": "The general that gave you the most trouble",
+      "headline": "Air Force",
+      "caption": "You went 60–74 when the other side had Air Force.",
+      "general": 1
+    },
+    {
+      "id": "nemesis",
+      "eyebrow": "Your nemesis",
+      "headline": "Tytan",
+      "caption": "You went 85–79 against them, your lowest win rate against any regular opponent.",
+      "guess": {
+        "question": "Who was hardest to beat?",
+        "options": [
+          "Gorn",
+          "Neo",
+          "Tytan",
+          "WildCard"
+        ],
+        "answer": "Tytan"
+      }
+    },
+    {
+      "id": "kryptonite",
+      "eyebrow": "Your kryptonite",
+      "headline": "Raptor",
+      "caption": "It hits you 1.4× as hard as everyone else. The unit that cost you most overall was the Humvee: $2.3M."
+    },
+    {
+      "id": "map",
+      "eyebrow": "Your home map",
+      "headline": "TD NoBugsCars",
+      "caption": "You went 6–0 here.",
+      "mapName": "userdata/maps/[rank] td nobugscars zh v1"
+    },
+    {
+      "id": "partner",
+      "eyebrow": "Your best teammate",
+      "headline": "Tytan",
+      "caption": "27–6 together. About 5 more wins together than the pregame odds expected."
+    },
+    {
+      "id": "twin",
+      "eyebrow": "Plays most like you",
+      "headline": "OneThree111",
+      "caption": "Closest match across about 30 habits, from how you make money to where you fight."
+    },
+    {
+      "id": "comeback",
+      "eyebrow": "Your greatest comeback",
+      "headline": "2.6%",
+      "caption": "That's how low your odds got on July 25. You and Syn beat Neo and OneThree111 anyway, in 21 minutes."
+    },
+    {
+      "id": "game-of-the-year",
+      "eyebrow": "You were in the game of the year",
+      "headline": "70 minutes",
+      "caption": "On November 11 your side was down to a 7% chance and won.",
+      "mapName": "userdata/maps/[rank] battle for reach zh v1"
+    },
+    {
+      "id": "grand-final",
+      "eyebrow": "The grand final",
+      "headline": "So close",
+      "caption": "In the deciding set of the 1v1 bracket you were down 4–0, won four straight, and lost game 9 to Gorn."
+    },
+    {
+      "id": "trophies",
+      "eyebrow": "Your trophy shelf",
+      "headline": "4",
+      "caption": "nights as MVP",
+      "rows": [
+        {
+          "label": "Bombardment awards",
+          "value": "22"
+        },
+        {
+          "label": "Longest win streak",
+          "value": "14"
+        },
+        {
+          "label": "Bracket predictions right",
+          "value": "10 of 19"
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "eyebrow": "Your commander type",
+      "headline": "The Micromanager",
+      "caption": "You gave 49,296 guard orders and used control groups 28,767 times. Both are the most in the group."
+    }
+  ],
+  "highlights": [
+    {
+      "label": "Hours at war",
+      "value": "135"
+    },
+    {
+      "label": "Top unit",
+      "value": "Missile Defender"
+    },
+    {
+      "label": "Best general",
+      "value": "Stealth 29–12"
+    },
+    {
+      "label": "Signature power",
+      "value": "Leaflet Drop"
+    },
+    {
+      "label": "Best teammate",
+      "value": "Tytan"
+    },
+    {
+      "label": "Nemesis",
+      "value": "Tytan"
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+{
+  "player": "Tytan",
+  "year": 2026,
+  "through": "2026-12-02",
+  "commanderType": "The Scavenger",
+  "cards": [
+    {
+      "id": "year",
+      "eyebrow": "You were at war for",
+      "headline": "62 hours",
+      "caption": "242 games over 54 nights, with a record of 128–114. Your busiest night was September 5: 10 games."
+    },
+    {
+      "id": "bill",
+      "eyebrow": "You spent",
+      "headline": "$20.3M",
+      "caption": "And destroyed $11.7M of everyone else's army."
+    },
+    {
+      "id": "top-units",
+      "eyebrow": "Your top units",
+      "headline": "Humvee",
+      "rows": [
+        {
+          "label": "Humvee",
+          "value": "2,845",
+          "share": 1.0
+        },
+        {
+          "label": "Quad Cannon",
+          "value": "2,367",
+          "share": 0.832
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "1,780",
+          "share": 0.626
+        },
+        {
+          "label": "Scorpion",
+          "value": "1,421",
+          "share": 0.499
+        },
+        {
+          "label": "Rocket Buggy",
+          "value": "1,309",
+          "share": 0.46
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "eyebrow": "Your signature build",
+      "headline": "Tomahawks",
+      "caption": "You built 47 of them, 2.5× as many as the others would have with the same generals."
+    },
+    {
+      "id": "damage",
+      "eyebrow": "Your deadliest unit",
+      "headline": "Quad Cannon",
+      "caption": "It destroyed $1.8M for you this year.",
+      "rows": [
+        {
+          "label": "Quad Cannon",
+          "value": "$1.8M",
+          "share": 1.0
+        },
+        {
+          "label": "Humvee",
+          "value": "$1.7M",
+          "share": 0.947
+        },
+        {
+          "label": "Tank Hunter",
+          "value": "$847K",
+          "share": 0.475
+        },
+        {
+          "label": "Scorpion",
+          "value": "$743K",
+          "share": 0.416
+        },
+        {
+          "label": "Rocket Buggy",
+          "value": "$617K",
+          "share": 0.346
+        }
+      ]
+    },
+    {
+      "id": "power",
+      "eyebrow": "Your signature generals power",
+      "headline": "GPS Scrambler",
+      "caption": "You used it 29 times, 4.8× as often as the others with the same generals."
+    },
+    {
+      "id": "best-general",
+      "eyebrow": "Your best general",
+      "headline": "Tank",
+      "caption": "15–6 when the draw gave you Tank.",
+      "general": 6,
+      "guess": {
+        "question": "Which general went best for you?",
+        "options": [
+          "Demolition",
+          "Infantry",
+          "Tank",
+          "Toxin"
+        ],
+        "answer": "Tank"
+      }
+    },
+    {
+      "id": "hardest-general",
+      "eyebrow": "The general that gave you the most trouble",
+      "headline": "Stealth",
+      "caption": "You went 17–26 when the other side had Stealth.",
+      "general": 10
+    },
+    {
+      "id": "nemesis",
+      "eyebrow": "Your nemesis",
+      "headline": "OneThree111",
+      "caption": "You went 42–53 against them, your lowest win rate against any regular opponent.",
+      "guess": {
+        "question": "Who was hardest to beat?",
+        "options": [
+          "Modus",
+          "OneThree111",
+          "Skip",
+          "WildCard"
+        ],
+        "answer": "OneThree111"
+      }
+    },
+    {
+      "id": "kryptonite",
+      "eyebrow": "Your kryptonite",
+      "headline": "Rocket Buggy",
+      "caption": "It hits you 1.7× as hard as everyone else. The unit that cost you most overall was the Quad Cannon: $994K."
+    },
+    {
+      "id": "map",
+      "eyebrow": "Your home map",
+      "headline": "Coastline Wold",
+      "caption": "You went 5–0 here.",
+      "mapName": "userdata/maps/[rank] [nmc 2x2] coastline wold"
+    },
+    {
+      "id": "partner",
+      "eyebrow": "Your best teammate",
+      "headline": "Modus",
+      "caption": "27–6 together. About 5 more wins together than the pregame odds expected."
+    },
+    {
+      "id": "twin",
+      "eyebrow": "Plays most like you",
+      "headline": "Neo",
+      "caption": "Closest match across about 30 habits, from how you make money to where you fight."
+    },
+    {
+      "id": "comeback",
+      "eyebrow": "Your greatest comeback",
+      "headline": "9.1%",
+      "caption": "That's how low your odds got on June 6. You, Modus and Skip beat Gorn, OneThree111 and WildCard anyway, in 21 minutes."
+    },
+    {
+      "id": "game-of-the-year",
+      "eyebrow": "You were in the game of the year",
+      "headline": "70 minutes",
+      "caption": "On November 11 the other side was down to a 7% chance and somehow got out of it.",
+      "mapName": "userdata/maps/[rank] battle for reach zh v1"
+    },
+    {
+      "id": "trophies",
+      "eyebrow": "Your trophy shelf",
+      "headline": "2",
+      "caption": "nights as MVP",
+      "rows": [
+        {
+          "label": "Bombardment awards",
+          "value": "11"
+        },
+        {
+          "label": "Longest win streak",
+          "value": "20"
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "eyebrow": "Your commander type",
+      "headline": "The Scavenger",
+      "caption": "You pick up 6.1 pieces of salvage a game; everyone else averages 3.1."
+    }
+  ],
+  "highlights": [
+    {
+      "label": "Hours at war",
+      "value": "62"
+    },
+    {
+      "label": "Top unit",
+      "value": "Humvee"
+    },
+    {
+      "label": "Best general",
+      "value": "Tank 15–6"
+    },
+    {
+      "label": "Signature power",
+      "value": "GPS Scrambler"
+    },
+    {
+      "label": "Best teammate",
+      "value": "Modus"
+    },
+    {
+      "label": "Nemesis",
+      "value": "OneThree111"
+    }
+  ]
+}

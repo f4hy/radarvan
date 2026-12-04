@@ -10,6 +10,7 @@ import type {
   PlayerGameCount,
   PlayerStats,
   PowerStats,
+  WrappedStatus,
 } from "../src/api/types.gen"
 import * as fx from "./fixtures"
 import { wire } from "./fixtures"
@@ -144,6 +145,16 @@ const ROUTES: [pattern: string, body: Body][] = [
       ],
     }).body,
   ],
+  [
+    "/api/wrapped",
+    wire<WrappedStatus>({
+      year: 2026,
+      players: ["Neo", "Skip"],
+      opensAt: "2099-12-25T05:00:00Z",
+      canOpenOthers: false,
+    }).body,
+  ],
+  ["/api/wrapped/", fx.WRAPPED.body],
   ["/api/bracket_eligible_players", ["Skip", "CoreDawg"]],
   ["/api/bracket_faction_games", []],
   ["/api/bracket_general_records", []],
