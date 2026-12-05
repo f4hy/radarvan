@@ -24,6 +24,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
 import ErrorBoundary from "./components/ErrorBoundary"
 import Loading from "./components/Loading"
 import SiteSearch from "./components/SiteSearch"
+import ZuluDownloadButton from "./components/ZuluDownloadButton"
 import radarvanLogo from "./img/radarvan_logo.webp"
 import radarvanLogoDark from "./img/radarvan_logo_dark.webp"
 import { useAuth } from "./lib/AuthContext"
@@ -178,6 +179,7 @@ export default function Menu() {
             {current?.title ?? "Radarvan"}
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
+          <ZuluDownloadButton />
           <SiteSearch groups={groups} />
           <ColorModeToggle />
           {/* Icon-only on phones: a long player name here squeezed the page
