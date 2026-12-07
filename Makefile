@@ -34,8 +34,8 @@ lint-fix: ## Lint and auto-fix Python issues with ruff
 typecheck: ## Type-check Python code with mypy
 	uv run mypy radarvan/
 
-# Trial alongside mypy, not a gate: ty is pre-1.0 and still reports false
-# positives mypy doesn't (no pydantic plugin, weak SQLAlchemy/onnxruntime types).
+# Trial alongside mypy, not a gate: ty (1.x) still reports false
+# positives mypy doesn't (weak SQLAlchemy/onnxruntime types).
 ty: ## Type-check Python code with ty (advisory; mypy is the gate)
 	uv run ty check radarvan/
 

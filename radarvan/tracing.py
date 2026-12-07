@@ -116,10 +116,12 @@ def configure_tracing() -> None:
         "request_hook": _redact_span_url,
         "async_request_hook": _redact_span_url_async,
     }
-    HTTPX2ClientInstrumentor().instrument(**hooks)
-    HTTPXClientInstrumentor().instrument(**hooks)
+    # BaseInstrumentor.__new__ is unannotated; mypy has seen it since otel
+    # 0.67b1 dropped that module's file-level `# type: ignore`.
+    HTTPX2ClientInstrumentor().instrument(**hooks)  # type: ignore[no-untyped-call]
+    HTTPXClientInstrumentor().instrument(**hooks)  # type: ignore[no-untyped-call]
     # Wraps psycopg2.connect, so it must run before the pool opens a connection
     # (main.py calls this at import time).
-    Psycopg2Instrumentor().instrument()
+    Psycopg2Instrumentor().instrument()  # type: ignore[no-untyped-call]
     BotocoreInstrumentor().instrument()  # type: ignore[no-untyped-call]
     logger.info("tracing configured", endpoint=endpoint)
