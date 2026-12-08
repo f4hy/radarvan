@@ -30,6 +30,7 @@ from ..game_composition import GameComposition, compute_match_composition
 from ..notify import notify
 
 from .base import BaseRepo
+from .replays import canonical_replay_sort_key
 
 logger = structlog.get_logger(__name__)
 
@@ -89,6 +90,25 @@ class MatchRepo(BaseRepo):
         if self.notify:
             notify(f"Registered Match {db_match}")
         return RegisteredMatch(match=db_match, created=True)
+
+    def json_supersedes_match(self, match_id: int, json_s3_uri: str) -> bool:
+        """True if `json_s3_uri` is a strictly better recording (by
+        `canonical_replay_sort_key`) than the one the match row was built from."""
+        # The row lock serializes every upload of one game, so each decides
+        # after the previous one's update; a shorter recording can't overwrite
+        # a longer one that committed first. Held until the caller commits.
+        match = self.session.get(
+            Match, match_id, with_for_update=True, populate_existing=True
+        )
+        if match is None or match.json_s3_uri == json_s3_uri:
+            return False
+        new = self.session.get(ParsedReplayJson, json_s3_uri)
+        if new is None:
+            return False
+        current = self.session.get(ParsedReplayJson, match.json_s3_uri)
+        return current is None or canonical_replay_sort_key(
+            new
+        ) > canonical_replay_sort_key(current)
 
     def update_match(self, new_match: Match) -> Match | None:
         """Replace the existing match record with data from new_match."""

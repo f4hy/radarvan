@@ -388,6 +388,15 @@ def register_parsed_replay(
         return RegisteredReplay(match_info=None, created=False)
     db_match = replay_to_db_match(replay, json_s3_uri, is_dev=is_dev)
     registered = replay_manager.register_match(db_match)
+    # The first upload wins the insert, but it can be a leaver's cut-short
+    # recording with the wrong winner (403646949); a longer one replaces it.
+    if not registered.created and replay_manager.json_supersedes_match(
+        db_match.match_id, json_s3_uri
+    ):
+        replay_manager.update_match(
+            replay_to_db_match(replay, json_s3_uri, is_dev=is_dev)
+        )
+        replay_manager.delete_cached_details(db_match.match_id)
     replay_manager.compute_and_save_composition(db_match.match_id)
     return RegisteredReplay(match_info=match_info, created=registered.created)
 
