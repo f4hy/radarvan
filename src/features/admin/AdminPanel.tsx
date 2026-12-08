@@ -292,6 +292,60 @@ const SECTIONS: readonly TaskSection[] = [
         method: "POST",
         path: () => "/api/backfill/tournament_games",
       },
+      {
+        id: "backfill_win_method",
+        title: "Recording win methods",
+        description:
+          'Record how cncstats decided each stored recording\'s winner, for matches since the date with more than one recording. Reads S3 only and runs in the background. Run this before "Decided winners".',
+        method: "POST",
+        path: () => "/api/backfill/win_method",
+        query: ["since", "max_to_update"],
+        fields: [
+          {
+            name: "since",
+            label: "Since",
+            type: "date",
+            defaultValue: "",
+            width: 170,
+          },
+          num("max_to_update", "Max", "5000"),
+        ],
+      },
+      {
+        id: "backfill_decided_winners",
+        title: "Decided winners",
+        description:
+          "Rebuild matches whose winner was estimated (a leaver's recording, or one that ran past the end) from a recording decided by eliminations. Dry run by default, and the report lists the changes and skips. Applying posts to Discord for each match. Page through history with Since/Until and keep an eye on remaining; recordings_missing_win_method must be 0 first.",
+        method: "POST",
+        path: () => "/api/backfill/decided_winners",
+        query: ["since", "until", "max_to_update", "dry_run"],
+        fields: [
+          {
+            name: "since",
+            label: "Since",
+            type: "date",
+            defaultValue: "",
+            width: 170,
+          },
+          {
+            name: "until",
+            label: "Until",
+            type: "date",
+            defaultValue: "",
+            width: 170,
+            optional: true,
+          },
+          num("max_to_update", "Max", "25"),
+          {
+            name: "dry_run",
+            label: "Dry run",
+            type: "text",
+            defaultValue: "true",
+            options: BOOL_OPTIONS,
+            width: 130,
+          },
+        ],
+      },
     ],
   },
   {

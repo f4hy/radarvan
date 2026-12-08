@@ -8,11 +8,12 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, date
+from typing import Any
 import structlog
 
 from pydantic import BaseModel
 
-from sqlalchemy import and_, desc, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, desc, func, or_, select, update
 from sqlalchemy.orm import contains_eager, joinedload
 
 from ..cncstats_model.zhreplay import EnhancedReplayV2
@@ -44,14 +45,43 @@ class FileListing(BaseModel):
     match_id: int
 
 
-def canonical_replay_sort_key(row: ParsedReplayJson) -> tuple[bool, int]:
-    """Preference order for picking the canonical row when a match_id has more
-    than one ParsedReplayJson (e.g. the same game captured independently by
-    several players' clients): prefer an uploaded replay, then the one with
-    the most timestamps. Mirrors ``get_replay_json_by_match_id``'s SQL
-    ordering below - keep the two in sync.
-    """
-    return ("upload" in row.json_s3_uri, row.num_time_stamps or 0)
+# cncstats' `winMethod` when the winner came from players' elimination events
+# rather than an estimate; such a recording's result is the trustworthy one.
+DECIDED_BY_ELIMINATION = "deathEvents"
+
+
+def canonical_replay_sort_key(row: ParsedReplayJson) -> tuple[bool, bool, int]:
+    """Preference order among one match's recordings: an upload, then one whose
+    winner was decided by eliminations, then the longest. Mirrors
+    ``_canonical_order`` - keep the two in sync."""
+    return (
+        "upload" in row.json_s3_uri,
+        row.win_method == DECIDED_BY_ELIMINATION,
+        row.num_time_stamps or 0,
+    )
+
+
+def _canonical_order() -> tuple[ColumnElement[Any], ...]:
+    return (
+        desc(ParsedReplayJson.json_s3_uri.like("%upload%")),
+        desc(
+            func.coalesce(ParsedReplayJson.win_method == DECIDED_BY_ELIMINATION, False)
+        ),
+        ParsedReplayJson.num_time_stamps.desc().nulls_last(),
+    )
+
+
+def _missing_win_method(since: date) -> Select[str]:
+    multi = (
+        select(ParsedReplayJson.match_id)
+        .group_by(ParsedReplayJson.match_id)
+        .having(func.count() > 1)
+    )
+    return select(ParsedReplayJson.json_s3_uri).where(
+        ParsedReplayJson.win_method.is_(None),
+        ParsedReplayJson.game_date >= since,
+        ParsedReplayJson.match_id.in_(multi),
+    )
 
 
 class ReplayRepo(BaseRepo):
@@ -75,19 +105,35 @@ class ReplayRepo(BaseRepo):
         return AllFilesForId(replay_files=replay_files, parsed_files=parsed_files)
 
     def get_replay_json_by_match_id(self, match_id: int) -> ParsedReplayJson | None:
-        """Same preference order as ``canonical_replay_sort_key`` above,
-        expressed in SQL so a single match_id's rows don't need to be pulled
-        into Python."""
         statement = (
             select(ParsedReplayJson)
             .where(ParsedReplayJson.match_id == match_id)
-            .order_by(
-                desc(ParsedReplayJson.json_s3_uri.like("%upload%")),
-                ParsedReplayJson.num_time_stamps.desc().nulls_last(),
-            )
+            .order_by(*_canonical_order())
             .limit(1)
         )
         return self.session.scalar(statement)
+
+    def list_uris_missing_win_method(self, since: date, limit: int) -> list[str]:
+        """Recordings with no stored `win_method`, newest first, among matches
+        that have more than one (a lone recording has nothing to be ranked against)."""
+        stmt = (
+            _missing_win_method(since)
+            .order_by(ParsedReplayJson.game_timestamp.desc())
+            .limit(limit)
+        )
+        return list(self.session.scalars(stmt).all())
+
+    def count_uris_missing_win_method(self, since: date) -> int:
+        stmt = select(func.count()).select_from(_missing_win_method(since).subquery())
+        return self.session.scalar(stmt) or 0
+
+    def set_win_method(self, json_s3_uri: str, win_method: str) -> None:
+        self.session.execute(
+            update(ParsedReplayJson)
+            .where(ParsedReplayJson.json_s3_uri == json_s3_uri)
+            .values(win_method=win_method)
+        )
+        self._commit_if_auto()
 
     def get_replay_by_hash(self, file_hash: str) -> ReplayFile | None:
         """Look up a replay file by its SHA-256 hash."""
@@ -202,6 +248,7 @@ class ReplayRepo(BaseRepo):
             num_time_stamps=(hdr.frame_count if hdr else None) or 0,
             has_enhanced_stats=has_enhanced_stats,
             is_v2=(parsed_replay.version == 2),
+            win_method=parsed_replay.win_method,
             updated_at=datetime.now(UTC),
         )
         self.session.merge(parsed_json)
@@ -308,6 +355,9 @@ class ReplayRepo(BaseRepo):
                 ParsedReplayJson.match_id.not_in(select(Match.match_id)),
                 ReplayFile.status != ProcessingStatus.SKIPPED,
             )
+            # Best recording of each match first: `register_matches` registers
+            # the first one it meets and skips the rest of that match.
+            .order_by(ParsedReplayJson.match_id, *_canonical_order())
         )
         return list(self.session.scalars(stmt).all())
 

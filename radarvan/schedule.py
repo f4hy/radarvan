@@ -12,10 +12,10 @@ from .matches import get_match_infos, register_matches
 from .repositories import BracketRepo, GameNightSummaryRepo, MatchBlurbRepo
 from . import computed_stats, match_details, queries
 from . import tournament_membership
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 import asyncio
 from . import scrape_games
-from . import s3_store
+from . import replay_files, s3_store
 from .cncstats_client import cncstats_client
 from .netstats_sync import refetch_netstats as _refetch_netstats
 from .netstats_sync import sync_netstats as _sync_netstats
@@ -81,6 +81,15 @@ async def sync_netstats(db_manager: DatabaseManager) -> None:
             NetstatsRepo(replay_manager.session),
             cncstats_client(),
             s3_store.get_store(),
+        )
+
+
+async def backfill_win_methods(
+    db_manager: DatabaseManager, since: date, limit: int
+) -> None:
+    with db_manager.get_replay_manager() as replay_manager:
+        await asyncio.to_thread(
+            replay_files.backfill_win_methods, replay_manager, since, limit
         )
 
 

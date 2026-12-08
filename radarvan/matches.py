@@ -12,7 +12,14 @@ from . import db
 from . import ml_inference
 from . import replay_files
 from . import utils
-from .api_types import MatchInfo, Player, Team, TournamentTag
+from .api_types import (
+    DecidedWinnerChange,
+    DecidedWinnersResult,
+    MatchInfo,
+    Player,
+    Team,
+    TournamentTag,
+)
 from .cncstats_model.header import GeneralsHeader
 from .cncstats_model.zhreplay import EnhancedReplayV2, WinEstimation
 from .db_utils import DatabaseManager, ReplayManager
@@ -388,15 +395,16 @@ def register_parsed_replay(
         return RegisteredReplay(match_info=None, created=False)
     db_match = replay_to_db_match(replay, json_s3_uri, is_dev=is_dev)
     registered = replay_manager.register_match(db_match)
-    # The first upload wins the insert, but it can be a leaver's cut-short
-    # recording with the wrong winner (403646949); a longer one replaces it.
-    if not registered.created and replay_manager.json_supersedes_match(
+    # The first upload wins the insert, but its result may be cncstats' estimate
+    # (a leaver's recording names the leaver's team, 403646949); a recording
+    # whose winner came from eliminations replaces it.
+    if not registered.created and replay_manager.decided_recording_supersedes(
         db_match.match_id, json_s3_uri
     ):
-        replay_manager.update_match(
-            replay_to_db_match(replay, json_s3_uri, is_dev=is_dev)
-        )
-        replay_manager.delete_cached_details(db_match.match_id)
+        existing = replay_manager.get_match(db_match.match_id)
+        rebuilt = replay_to_db_match(replay, json_s3_uri, is_dev=is_dev)
+        if existing is not None and decided_skip_reason(existing, rebuilt) is None:
+            rebuild_match(rebuilt, replay_manager)
     replay_manager.compute_and_save_composition(db_match.match_id)
     return RegisteredReplay(match_info=match_info, created=registered.created)
 
@@ -457,6 +465,88 @@ def register_matches(
         except Exception as e:
             logger.info("post-register prediction skipped", error=repr(e))
     return RegisterOutcome(registered=registered, examined=examined)
+
+
+def rebuild_match(rebuilt: db.Match, replay_manager: ReplayManager) -> None:
+    """Replace an existing match row with `rebuilt` (fresh from `replay_to_db_match`)."""
+    replay_manager.update_match(rebuilt)
+    # The source recording changed but DETAILS_VERSION did not.
+    replay_manager.delete_cached_details(rebuilt.match_id)
+
+
+def decided_skip_reason(existing: db.Match, rebuilt: db.Match) -> str | None:
+    """Why the decided recording's row should not replace `existing`, or None."""
+    # Recordings of one game can list different rosters (a gentool copy missing
+    # the AI slots); rebuilding from one would drop players from the match.
+    if Counter(p.player_name for p in existing.players) != Counter(
+        p.player_name for p in rebuilt.players
+    ):
+        return "different roster"
+    before, after = existing.incomplete or "", rebuilt.incomplete or ""
+    if after and not before:
+        return f"would newly mark it {after!r}"
+    if _winner_names(existing) == _winner_names(rebuilt) and before == after:
+        return "no change"
+    return None
+
+
+def _winner_names(match: db.Match) -> list[str]:
+    return sorted(p.player_name for p in match.players if p.is_winner)
+
+
+def promote_decided_recordings(
+    replay_manager: ReplayManager,
+    since: date,
+    until: date | None,
+    max_to_update: int,
+    dry_run: bool,
+) -> DecidedWinnersResult:
+    """Rebuild matches whose row came from an undecided result from the
+    recording whose winner was decided by eliminations."""
+    candidates = replay_manager.list_decided_recordings(since, until)
+    changes, skipped, unchanged = [], [], 0
+    for candidate in candidates[:max_to_update]:
+        if not replay_manager.decided_recording_supersedes(*candidate):
+            continue
+        existing = replay_manager.get_match(candidate.match_id)
+        if existing is None:  # unreachable: the check above locked it
+            continue
+        rebuilt = replay_to_db_match(
+            replay_files.parse_json(candidate.json_s3_uri), candidate.json_s3_uri
+        )
+        reason = decided_skip_reason(existing, rebuilt)
+        change = DecidedWinnerChange(
+            match_id=candidate.match_id,
+            game_date=utils.game_night_date(int(existing.timestamp.timestamp())),
+            from_recording=existing.json_s3_uri,
+            to_recording=candidate.json_s3_uri,
+            winners_before=_winner_names(existing),
+            winners_after=_winner_names(rebuilt),
+            incomplete_before=existing.incomplete or "",
+            incomplete_after=rebuilt.incomplete or "",
+            skip_reason=reason,
+        )
+        if reason == "no change":
+            unchanged += 1
+        elif reason is not None:
+            skipped.append(change)
+        else:
+            changes.append(change)
+        if dry_run or reason is not None:
+            replay_manager.session.rollback()  # release the row lock
+        else:
+            rebuild_match(rebuilt, replay_manager)
+    return DecidedWinnersResult(
+        updated=0 if dry_run else len(changes),
+        dry_run=dry_run,
+        remaining=max(len(candidates) - max_to_update, 0),
+        recordings_missing_win_method=replay_manager.count_uris_missing_win_method(
+            since
+        ),
+        unchanged=unchanged,
+        changes=changes,
+        skipped=skipped,
+    )
 
 
 def reparse_replay(match_id: int, replay_manager: ReplayManager) -> MatchInfo | None:

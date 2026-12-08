@@ -135,6 +135,8 @@ class ParsedReplayJson(Base):
     game_version: Mapped[str | None] = mapped_column(String(10))
     has_enhanced_stats: Mapped[bool | None] = mapped_column()
     is_v2: Mapped[bool | None] = mapped_column()
+    # cncstats' `winMethod`; NULL for rows parsed before it was stored.
+    win_method: Mapped[str | None] = mapped_column(String(32))
 
     replay_file: Mapped[ReplayFile] = relationship(back_populates="parsed_replay_json")
     match: Mapped[Match | None] = relationship(

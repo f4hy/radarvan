@@ -208,6 +208,8 @@ from .matches import (
     ReplayWithoutPlayerStats,
     TournamentTag,
     WinnerOverride,
+    DecidedWinnerChange,
+    DecidedWinnersResult,
 )
 from .narrative import (
     MatchNarrative,
@@ -343,6 +345,8 @@ __all__ = [
     "CreateBracketRequest",
     "CurrentUser",
     "DateMessage",
+    "DecidedWinnerChange",
+    "DecidedWinnersResult",
     "DiscordPlayer",
     "DraftAssignment",
     "DraftPlayerRequest",

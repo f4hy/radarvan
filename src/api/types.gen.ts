@@ -720,6 +720,85 @@ export type DateMessage = {
 };
 
 /**
+ * DecidedWinnerChange
+ *
+ * One match rebuilt (or, in a dry run, that would be) from its
+ * elimination-decided recording.
+ */
+export type DecidedWinnerChange = {
+    /**
+     * Match Id
+     */
+    match_id: number;
+    /**
+     * Game Date
+     */
+    game_date: Date;
+    /**
+     * From Recording
+     */
+    from_recording: string;
+    /**
+     * To Recording
+     */
+    to_recording: string;
+    /**
+     * Winners Before
+     */
+    winners_before: Array<string>;
+    /**
+     * Winners After
+     */
+    winners_after: Array<string>;
+    /**
+     * Incomplete Before
+     */
+    incomplete_before: string;
+    /**
+     * Incomplete After
+     */
+    incomplete_after: string;
+    /**
+     * Skip Reason
+     */
+    skip_reason?: string | null;
+};
+
+/**
+ * DecidedWinnersResult
+ */
+export type DecidedWinnersResult = {
+    /**
+     * Updated
+     */
+    updated: number;
+    /**
+     * Dry Run
+     */
+    dry_run: boolean;
+    /**
+     * Remaining
+     */
+    remaining: number;
+    /**
+     * Recordings Missing Win Method
+     */
+    recordings_missing_win_method: number;
+    /**
+     * Unchanged
+     */
+    unchanged: number;
+    /**
+     * Changes
+     */
+    changes: Array<DecidedWinnerChange>;
+    /**
+     * Skipped
+     */
+    skipped: Array<DecidedWinnerChange>;
+};
+
+/**
  * DiscordPlayer
  */
 export type DiscordPlayer = {
@@ -3638,6 +3717,10 @@ export type ParsedReplayJsonSchema = {
      * Has Enhanced Stats
      */
     has_enhanced_stats?: boolean | null;
+    /**
+     * Win Method
+     */
+    win_method?: string | null;
 };
 
 /**
@@ -9233,6 +9316,86 @@ export type clearDetailsCacheApiClearDetailsCachePostResponses = {
 };
 
 export type clearDetailsCacheApiClearDetailsCachePostResponse = clearDetailsCacheApiClearDetailsCachePostResponses[keyof clearDetailsCacheApiClearDetailsCachePostResponses];
+
+export type backfillWinMethodApiBackfillWinMethodPostData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Since
+         */
+        since: Date;
+        /**
+         * Max To Update
+         */
+        max_to_update?: number;
+    };
+    url: '/api/backfill/win_method';
+};
+
+export type backfillWinMethodApiBackfillWinMethodPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type backfillWinMethodApiBackfillWinMethodPostError = backfillWinMethodApiBackfillWinMethodPostErrors[keyof backfillWinMethodApiBackfillWinMethodPostErrors];
+
+export type backfillWinMethodApiBackfillWinMethodPostResponses = {
+    /**
+     * Response Backfill Win Method Api Backfill Win Method Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: number;
+    };
+};
+
+export type backfillWinMethodApiBackfillWinMethodPostResponse = backfillWinMethodApiBackfillWinMethodPostResponses[keyof backfillWinMethodApiBackfillWinMethodPostResponses];
+
+export type backfillDecidedWinnersApiBackfillDecidedWinnersPostData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Since
+         */
+        since: Date;
+        /**
+         * Until
+         */
+        until?: Date | null;
+        /**
+         * Max To Update
+         */
+        max_to_update?: number;
+        /**
+         * Dry Run
+         */
+        dry_run?: boolean;
+    };
+    url: '/api/backfill/decided_winners';
+};
+
+export type backfillDecidedWinnersApiBackfillDecidedWinnersPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type backfillDecidedWinnersApiBackfillDecidedWinnersPostError = backfillDecidedWinnersApiBackfillDecidedWinnersPostErrors[keyof backfillDecidedWinnersApiBackfillDecidedWinnersPostErrors];
+
+export type backfillDecidedWinnersApiBackfillDecidedWinnersPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: DecidedWinnersResult;
+};
+
+export type backfillDecidedWinnersApiBackfillDecidedWinnersPostResponse = backfillDecidedWinnersApiBackfillDecidedWinnersPostResponses[keyof backfillDecidedWinnersApiBackfillDecidedWinnersPostResponses];
 
 export type backfillMatchDetailsApiBackfillMatchDetailsPostData = {
     body?: never;

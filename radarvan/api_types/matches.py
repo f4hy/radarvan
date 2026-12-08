@@ -114,6 +114,37 @@ class WinnerOverride(BaseModel):
     incomplete: str | None = None
 
 
+class DecidedWinnerChange(BaseModel):
+    """One match rebuilt (or, in a dry run, that would be) from its
+    elimination-decided recording."""
+
+    match_id: int
+    game_date: date
+    from_recording: str
+    to_recording: str
+    winners_before: list[str]
+    winners_after: list[str]
+    incomplete_before: str
+    incomplete_after: str
+    # Set when the row was left alone: "different roster" or "would newly mark it ...".
+    skip_reason: str | None = None
+
+
+class DecidedWinnersResult(BaseModel):
+    updated: int
+    dry_run: bool
+    # Candidates past `max_to_update`; run again until 0.
+    remaining: int
+    # Recordings the win-method backfill hasn't read yet; candidates among
+    # them can't be seen until it has.
+    recordings_missing_win_method: int
+    # Candidates whose decided recording gives the same winners and flags.
+    unchanged: int
+    changes: list[DecidedWinnerChange]
+    # Left alone for review; fix by hand with an override if needed.
+    skipped: list[DecidedWinnerChange]
+
+
 class ReplayFileSchema(BaseModel):
     """Public API representation of ReplayFile"""
 
@@ -141,6 +172,7 @@ class ParsedReplayJsonSchema(BaseModel):
     game_date: date
     updated_at: datetime | None = None
     has_enhanced_stats: bool | None = None
+    win_method: str | None = None
 
 
 class ReplayWithoutPlayerStats(BaseModel):

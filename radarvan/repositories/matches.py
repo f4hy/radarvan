@@ -7,7 +7,7 @@ fields; reset_match deletes across all four.
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import NamedTuple
 import structlog
 
@@ -30,7 +30,7 @@ from ..game_composition import GameComposition, compute_match_composition
 from ..notify import notify
 
 from .base import BaseRepo
-from .replays import canonical_replay_sort_key
+from .replays import DECIDED_BY_ELIMINATION, canonical_replay_sort_key
 
 logger = structlog.get_logger(__name__)
 
@@ -40,6 +40,14 @@ class RegisteredMatch(NamedTuple):
 
     match: Match
     created: bool
+
+
+class DecidedRecording(NamedTuple):
+    """A match whose row came from an estimated result, and the recording of it
+    whose winner was decided by eliminations."""
+
+    match_id: int
+    json_s3_uri: str
 
 
 @dataclass(frozen=True)
@@ -91,24 +99,56 @@ class MatchRepo(BaseRepo):
             notify(f"Registered Match {db_match}")
         return RegisteredMatch(match=db_match, created=True)
 
-    def json_supersedes_match(self, match_id: int, json_s3_uri: str) -> bool:
-        """True if `json_s3_uri` is a strictly better recording (by
-        `canonical_replay_sort_key`) than the one the match row was built from."""
-        # The row lock serializes every upload of one game, so each decides
-        # after the previous one's update; a shorter recording can't overwrite
-        # a longer one that committed first. Held until the caller commits.
+    def decided_recording_supersedes(self, match_id: int, json_s3_uri: str) -> bool:
+        """True if `json_s3_uri`'s winner was decided by eliminations and the
+        recording the match row was built from has a known, different win method."""
+        # The row lock serializes every upload of one game, so each decides after
+        # the previous one's update. Held until the caller commits or rolls back.
         match = self.session.get(
             Match, match_id, with_for_update=True, populate_existing=True
         )
         if match is None or match.json_s3_uri == json_s3_uri:
             return False
         new = self.session.get(ParsedReplayJson, json_s3_uri)
-        if new is None:
-            return False
         current = self.session.get(ParsedReplayJson, match.json_s3_uri)
-        return current is None or canonical_replay_sort_key(
-            new
-        ) > canonical_replay_sort_key(current)
+        return (
+            new is not None
+            and new.win_method == DECIDED_BY_ELIMINATION
+            and current is not None
+            and current.win_method is not None
+            and current.win_method != DECIDED_BY_ELIMINATION
+        )
+
+    def list_decided_recordings(
+        self, since: date, until: date | None = None
+    ) -> list[DecidedRecording]:
+        """Matches in [since, until] that `decided_recording_supersedes` would
+        rebuild, newest first, each with its best decided recording."""
+        stmt = (
+            select(ParsedReplayJson, Match.json_s3_uri)
+            .join(Match, Match.match_id == ParsedReplayJson.match_id)
+            .where(ParsedReplayJson.game_date >= since)
+            .order_by(ParsedReplayJson.game_timestamp.desc())
+        )
+        if until is not None:
+            stmt = stmt.where(ParsedReplayJson.game_date <= until)
+        by_match: dict[int, list[ParsedReplayJson]] = {}
+        row_uri: dict[int, str] = {}
+        for parsed, match_uri in self.session.execute(stmt):
+            by_match.setdefault(parsed.match_id, []).append(parsed)
+            row_uri[parsed.match_id] = match_uri
+        found = []
+        for match_id, rows in by_match.items():
+            current = next(
+                (r for r in rows if r.json_s3_uri == row_uri[match_id]), None
+            )
+            if current is None or current.win_method in (None, DECIDED_BY_ELIMINATION):
+                continue
+            decided = [r for r in rows if r.win_method == DECIDED_BY_ELIMINATION]
+            if decided:
+                best = max(decided, key=canonical_replay_sort_key)
+                found.append(DecidedRecording(match_id, best.json_s3_uri))
+        return found
 
     def update_match(self, new_match: Match) -> Match | None:
         """Replace the existing match record with data from new_match."""

@@ -1,11 +1,12 @@
 """Manual paths for now."""
 
 import hashlib
+import json
 import re
 import httpx2
 import structlog
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import NamedTuple
 from .api_types import MatchInfo
 from .cncstats_model.zhreplay import EnhancedReplayV2
@@ -202,6 +203,41 @@ def reparse_paths(
     )
     store.write_text(json_path, parsed_replay.model_dump_json(by_alias=True))
     return ParsedReplayResult(replay=parsed_replay, json_path=json_path)
+
+
+class BackfillWinMethods(NamedTuple):
+    filled: int
+    failed: int
+    remaining: int
+
+
+def backfill_win_methods(
+    replay_manager: ReplayManager, since: date, limit: int
+) -> BackfillWinMethods:
+    """Store cncstats' `winMethod` for recordings parsed before the column existed.
+
+    Reads only that key from the stored JSON; a recording that has none (parsed
+    by a cncstats too old to emit it) is stored as "unknown" so it isn't re-read.
+    Serial on purpose: each read is a multi-MB JSON on a one-core dyno.
+    """
+    store = s3_store.get_store()
+    filled = failed = 0
+    for uri in replay_manager.list_uris_missing_win_method(since, limit):
+        try:
+            win_method = json.loads(store.read_bytes(uri)).get("winMethod")
+        except Exception:
+            logger.exception("win_method backfill failed", json_s3_uri=uri)
+            failed += 1
+            continue
+        replay_manager.set_win_method(uri, win_method or "unknown")
+        filled += 1
+    result = BackfillWinMethods(
+        filled=filled,
+        failed=failed,
+        remaining=replay_manager.count_uris_missing_win_method(since),
+    )
+    logger.info("win_method backfill done", **result._asdict())
+    return result
 
 
 def compute_hash(data: bytes) -> str:

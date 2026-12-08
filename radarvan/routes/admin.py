@@ -35,6 +35,7 @@ from .. import (
 )
 from ..api_types import (
     AdminUser,
+    DecidedWinnersResult,
     MatchNetstats,
     MatchInfo,
     Team,
@@ -242,6 +243,45 @@ def clear_details_cache(
     invalidate_match_caches()
     logger.info("cleared details cache", deleted=deleted)
     return {"deleted": deleted}
+
+
+@session_router.post("/api/backfill/win_method", dependencies=OPS_ADMIN)
+def backfill_win_method(
+    background_tasks: BackgroundTasks,
+    since: date,
+    max_to_update: int = 5000,
+    replay_manager: ReplayManager = Depends(get_replay_manager),
+) -> dict[str, int]:
+    """Queue reading cncstats' `winMethod` into recordings stored before it was
+    kept. Runs in the background (one S3 read each); progress is logged, and
+    `/api/backfill/decided_winners` reports what is still missing."""
+    missing = replay_manager.count_uris_missing_win_method(since)
+    background_tasks.add_task(
+        schedule.backfill_win_methods, db_manager, since, max_to_update
+    )
+    return {"queued": min(missing, max_to_update), "missing": missing}
+
+
+@session_router.post("/api/backfill/decided_winners", dependencies=OPS_ADMIN)
+def backfill_decided_winners(
+    since: date,
+    until: date | None = None,
+    max_to_update: int = 25,
+    dry_run: bool = True,
+    replay_manager: ReplayManager = Depends(get_replay_manager),
+) -> DecidedWinnersResult:
+    """Rebuild matches whose result was an estimate from a recording of the same
+    game whose winner was decided by eliminations. Dry run by default; run
+    `/api/backfill/win_method` first so every recording's method is known.
+
+    Skipped and unchanged candidates stay candidates, so a rerun examines them
+    again: page through history with `since`/`until` rather than rerunning."""
+    result = matches.promote_decided_recordings(
+        replay_manager, since, until, max_to_update, dry_run
+    )
+    if result.updated:
+        invalidate_match_caches()
+    return result
 
 
 @session_router.post("/api/backfill/match_details", dependencies=OPS_ADMIN)
