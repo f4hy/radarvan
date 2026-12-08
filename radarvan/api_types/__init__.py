@@ -201,7 +201,10 @@ from .maps import (
 from .matches import (
     MatchInfo,
     Matches,
+    GameRecord,
+    MatchListing,
     ParsedReplayJsonSchema,
+    PlayerListing,
     Player,
     ReplayDownload,
     ReplayFileSchema,
@@ -294,11 +297,8 @@ from .teams import (
     TeamStatsResponse,
 )
 from .tournaments import (
-    GameRecord,
-    MatchListing,
     Matchup,
     MatchupResult,
-    PlayerListing,
     Statistic,
     Tournament,
     TournamentInfo,

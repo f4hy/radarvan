@@ -204,6 +204,22 @@ function DownloadButton(props: {
   )
 }
 
+// The match row should be built from the canonical recording; a split means a
+// reparse would change what the match shows.
+function UsedForCell({ row }: { row: GameRecord }) {
+  const builtFrom = row.match != null
+  const uses = [builtFrom && "match row", row.canonical && "details"].filter(
+    Boolean,
+  )
+  return (
+    <TableCell
+      sx={{ color: builtFrom !== row.canonical ? "warning.main" : undefined }}
+    >
+      {uses.join(", ")}
+    </TableCell>
+  )
+}
+
 function DisplayDataTable(props: {
   data: GameRecord[]
   onError?: (e: unknown) => void
@@ -225,7 +241,11 @@ function DisplayDataTable(props: {
               <TableCell>reparse</TableCell>
               <TableCell>gameDate</TableCell>
               <TableCell>replayFileUrl</TableCell>
-              <TableCell>Prased Json</TableCell>
+              <TableCell>Parsed JSON</TableCell>
+              <TableCell>Source</TableCell>
+              <TableCell>Frames</TableCell>
+              <TableCell>Win method</TableCell>
+              <TableCell>Used for</TableCell>
               <TableCell>Duration minutes</TableCell>
               <TableCell>Map</TableCell>
               <TableCell>Winner</TableCell>
@@ -235,7 +255,7 @@ function DisplayDataTable(props: {
           </TableHead>
           <TableBody>
             {data.map((row) => (
-              <TableRow key={row.match_id}>
+              <TableRow key={row.json_s3_uri}>
                 <TableCell>
                   <Link>{row.match_id}</Link>
                 </TableCell>
@@ -268,6 +288,10 @@ function DisplayDataTable(props: {
                     text="parsed json"
                   />
                 </TableCell>
+                <TableCell>{row.is_upload ? "upload" : "gentool"}</TableCell>
+                <TableCell>{row.num_time_stamps}</TableCell>
+                <TableCell>{row.win_method ?? "not recorded"}</TableCell>
+                <UsedForCell row={row} />
                 <TableCell>{row.match?.duration_minutes.toFixed(1)}</TableCell>
                 <TableCell>{row.match?.map}</TableCell>
                 <TableCell>{row.match?.winning_team_id}</TableCell>

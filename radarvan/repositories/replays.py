@@ -50,12 +50,16 @@ class FileListing(BaseModel):
 DECIDED_BY_ELIMINATION = "deathEvents"
 
 
+def is_upload(json_s3_uri: str) -> bool:
+    return "upload" in json_s3_uri
+
+
 def canonical_replay_sort_key(row: ParsedReplayJson) -> tuple[bool, bool, int]:
     """Preference order among one match's recordings: an upload, then one whose
     winner was decided by eliminations, then the longest. Mirrors
     ``_canonical_order`` - keep the two in sync."""
     return (
-        "upload" in row.json_s3_uri,
+        is_upload(row.json_s3_uri),
         row.win_method == DECIDED_BY_ELIMINATION,
         row.num_time_stamps or 0,
     )

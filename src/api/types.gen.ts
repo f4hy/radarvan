@@ -1724,6 +1724,22 @@ export type GameRecord = {
      * Game Version
      */
     game_version?: string | null;
+    /**
+     * Num Time Stamps
+     */
+    num_time_stamps?: number | null;
+    /**
+     * Win Method
+     */
+    win_method?: string | null;
+    /**
+     * Is Upload
+     */
+    is_upload?: boolean;
+    /**
+     * Canonical
+     */
+    canonical?: boolean;
     match?: MatchListing | null;
 };
 

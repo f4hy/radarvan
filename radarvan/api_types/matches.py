@@ -175,6 +175,55 @@ class ParsedReplayJsonSchema(BaseModel):
     win_method: str | None = None
 
 
+class PlayerListing(BaseModel):
+    model_config = _FROM_ATTRIBUTES
+
+    id: int
+    player_name: str
+    team_id: int
+    is_winner: bool
+    general_id: int
+    match_id: int
+    color: str
+
+
+class MatchListing(BaseModel):
+    model_config = _FROM_ATTRIBUTES
+
+    match_id: int
+    map: str
+    duration_minutes: float
+    incomplete: str | None = None
+    created_at: datetime
+    json_s3_uri: str
+    timestamp: datetime
+    winning_team_id: int
+    filename: str
+    notes: str | None = None
+    players: list[PlayerListing]
+
+
+class GameRecord(BaseModel):
+    model_config = _FROM_ATTRIBUTES
+
+    json_s3_uri: str
+    file_size_bytes: int | None = None
+    game_timestamp: datetime
+    match_id: int
+    replay_file_url: str
+    replay_presigned_url: str | None = None
+    json_presigned_url: str | None = None
+    created_at: datetime
+    game_date: date
+    game_version: str | None = None
+    num_time_stamps: int | None = None
+    win_method: str | None = None
+    is_upload: bool = False
+    # The recording details and reparse read; `match` is set on the one the match row was built from.
+    canonical: bool = False
+    match: MatchListing | None = None
+
+
 class ReplayWithoutPlayerStats(BaseModel):
     """A parsed replay still missing player stats (backfill work item)."""
 

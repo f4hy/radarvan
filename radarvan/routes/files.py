@@ -1,6 +1,8 @@
 """Replay file listing, upload, and URL endpoints."""
 
 from datetime import date
+from itertools import groupby
+from operator import attrgetter
 import structlog
 
 from pydantic import BaseModel
@@ -28,6 +30,7 @@ from ..api_types import (
 )
 from ..cache import invalidate_match_caches
 from ..db_utils import ReplayManager
+from ..repositories.replays import canonical_replay_sort_key, is_upload
 from ..dependencies import OPS_ADMIN, db_manager, get_replay_manager
 
 logger = structlog.get_logger(__name__)
@@ -74,9 +77,17 @@ def list_replays(
         match_id=filters.match_id, game_date=filters.game_date
     )
     logger.info("found files", count=len(listed))
+    canonical = {
+        max(rows, key=canonical_replay_sort_key).json_s3_uri
+        for _, rows in groupby(
+            sorted(listed, key=attrgetter("match_id")), key=attrgetter("match_id")
+        )
+    }
     converted = []
     for ls in listed:
         record = GameRecord.model_validate(ls, from_attributes=True)
+        record.is_upload = is_upload(ls.json_s3_uri)
+        record.canonical = ls.json_s3_uri in canonical
         record.json_presigned_url = replay_files.presigned_url(ls.json_s3_uri)
         if ls.replay_file is not None:
             record.replay_presigned_url = replay_files.presigned_url(
