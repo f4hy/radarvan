@@ -43,8 +43,6 @@ def empty_match_details(match_id: int) -> MatchDetails:
         costs=[],
         apms=[],
         upgrade_events={},
-        money_values={},
-        money_collected_values={},
         stats_data={},
         player_summary=[],
     )
