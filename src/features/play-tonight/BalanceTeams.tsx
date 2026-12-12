@@ -182,18 +182,25 @@ function BalanceTeams(props: { selectedPlayers: PlayerEnum[] }) {
   )
 }
 
+function partitionProblem(count: number, teamSize: number): string | null {
+  if (count < 6) {
+    return "Pick at least 6 players to build tournament teams."
+  }
+  if (count % teamSize !== 0) {
+    return `${count} players can't be split into teams of ${teamSize}.`
+  }
+  return null
+}
+
 function PartitionTeams(props: { selectedPlayers: PlayerEnum[] }) {
   const [teamPartition, setTeamPartition] = React.useState<string[][]>([])
   const [teamSize, setTeamSize] = React.useState<number>(2)
   const [loading, setLoading] = React.useState(false)
   const { showError, errorSnackbar } = useErrorSnackbar()
+  const problem = partitionProblem(props.selectedPlayers.length, teamSize)
 
   React.useEffect(() => {
-    const eligible =
-      props.selectedPlayers.length >= 6 &&
-      props.selectedPlayers.length % 2 === 0 &&
-      props.selectedPlayers.length % teamSize === 0
-    if (!eligible) {
+    if (partitionProblem(props.selectedPlayers.length, teamSize)) {
       setTeamPartition([])
       setLoading(false)
       return
@@ -218,23 +225,6 @@ function PartitionTeams(props: { selectedPlayers: PlayerEnum[] }) {
     }
   }, [props.selectedPlayers, teamSize, showError])
 
-  if (props.selectedPlayers.length % 2 !== 0) {
-    return (
-      <Alert severity="warning">
-        An odd number of players can&apos;t be split into even teams.
-      </Alert>
-    )
-  }
-  if (loading && teamPartition.length === 0) {
-    return <Loading />
-  }
-  if (!loading && teamPartition.length === 0) {
-    return (
-      <Alert severity="warning">
-        Pick at least 6 players to build tournament teams.
-      </Alert>
-    )
-  }
   // Team cards are neutral surfaces with a colored top rule, matching how the
   // rest of the app separates groups — the old hardcoded pastels carrying blue
   // "primary" chips were the one place that ignored the theme entirely.
@@ -245,9 +235,11 @@ function PartitionTeams(props: { selectedPlayers: PlayerEnum[] }) {
   ) => {
     setTeamSize(parseInt(value, 10))
   }
+  // The size picker stays visible whatever the roster, so a size that doesn't
+  // divide it can be changed from here.
   return (
     <Stack>
-      {loading && <LinearProgress />}
+      {loading && teamPartition.length > 0 && <LinearProgress />}
       <RadioGroup
         row
         value={teamSize}
@@ -258,6 +250,8 @@ function PartitionTeams(props: { selectedPlayers: PlayerEnum[] }) {
         <FormControlLabel value={3} control={<Radio />} label="Teams of 3" />
         <FormControlLabel value={4} control={<Radio />} label="Teams of 4" />
       </RadioGroup>
+      {problem && <Alert severity="warning">{problem}</Alert>}
+      {!problem && loading && teamPartition.length === 0 && <Loading />}
       <Grid container spacing={2}>
         {teamPartition.map((team, i) => (
           // A team is its roster; the partition is re-randomized in place, so
@@ -365,14 +359,6 @@ export default function DisplayBalanceTeams() {
   }
   const players = Object.values(PlayerEnum).sort()
 
-  const handleTabChange = (_event: React.SyntheticEvent, newValue: string) => {
-    setSelectedTab(newValue)
-    if (newValue === "partitionTeams" && selectedPlayers.length < 6) {
-      const allPlayers = players.filter((p) => p !== "HardArmy")
-      setSelectedPlayers(allPlayers)
-    }
-  }
-
   return (
     <Page
       title="Balance Teams"
@@ -386,7 +372,7 @@ export default function DisplayBalanceTeams() {
       <Tabs
         sx={{ width: "100%" }}
         value={selectedTab}
-        onChange={handleTabChange}
+        onChange={(_event, value: string) => setSelectedTab(value)}
       >
         <Tab
           sx={{ width: "50%", whiteSpace: "normal", lineHeight: 1.3, py: 1 }}
