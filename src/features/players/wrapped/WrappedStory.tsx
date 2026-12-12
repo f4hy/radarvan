@@ -145,12 +145,13 @@ export default function WrappedStory(props: {
     }
   }
 
-  // On the window: answering a guess removes the focused button, and focus is
-  // briefly outside the dialog.
+  // On the window: answering a guess removes the focused button, leaving focus
+  // outside the dialog, where MUI's own Escape handler never sees the key.
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") next()
       if (e.key === "ArrowLeft") back()
+      if (e.key === "Escape") onClose()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
