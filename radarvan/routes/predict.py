@@ -7,7 +7,7 @@ from typing import NamedTuple
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import ml_inference, replay_files, winprob_inference
+from .. import ml_inference, winprob_inference
 from ..api_types import (
     FactionMatchupOption,
     FactionMatchupPrediction,
@@ -19,7 +19,7 @@ from ..api_types import (
     PredictRequest,
     WinProbOverTime,
 )
-from ..cache import sorted_deduped_matches
+from ..cache import details_from_id, sorted_deduped_matches
 from ..db_utils import ReplayManager
 from ..dependencies import get_replay_manager
 from ..derived import MODEL, derived
@@ -146,21 +146,16 @@ def predict_over_time(
     match_id: int,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> WinProbOverTime:
-    """Win-probability-over-time curve for an existing match.
-
-    Streams the match's parsed replay JSON from S3 and runs the sequence ONNX
-    model, returning P(team A wins) at each 30-second window.
-    """
+    """P(team A wins) per 30-second window, served from the cached MatchDetails."""
     if not winprob_inference.model_available():
         raise HTTPException(
             status_code=503,
             detail="win-probability model is not available on this server",
         )
-    rep = replay_manager.get_replay_json_by_match_id(match_id)
-    if rep is None:
+    details = details_from_id(match_id, replay_manager)
+    if details is None:
         raise HTTPException(status_code=404, detail=f"match {match_id} not found")
-    replay = replay_files.parse_json(rep.json_s3_uri)
-    result = winprob_inference.predict_over_time(replay)
+    result = details.win_prob_over_time
     if result is None:
         raise HTTPException(
             status_code=422,

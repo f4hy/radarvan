@@ -137,7 +137,7 @@ NOT_EXERCISED = {
     "/api/debug/match/{match_id}": "returns raw parsed JSON read from S3",
     "/api/map_data/{map_name}": "needs stored map geometry, not match data",
     "/api/predict/match/{match_id}": "ONNX inference over details loaded from S3",
-    "/api/predict/over_time/{match_id}": "ONNX inference over details loaded from S3",
+    "/api/predict/over_time/{match_id}": "needs MatchDetails loaded from S3",
     "/api/bracket_summary/{match_id}": "LLM-backed summary",
     "/api/bracket_summary_preview/{match_id}": "LLM-backed summary",
     "/api/bracket_games/{match_id}": "needs a persisted bracket tournament",

@@ -64,23 +64,11 @@ async def _fetch_text(url: str) -> str:
     return response.text
 
 
-def generate_directories(n_days: int, base_path: str = ".") -> Any:
-    """The last ``n_days`` date-path strings (``YYYY_MM_Month/DD_Day``), oldest first."""
-    current_date = datetime.now(UTC)
-
-    base = Path(base_path)
-    base.mkdir(exist_ok=True)
-
-    created_dirs = []
-
-    for i in range(-1, n_days):
-        date = current_date - timedelta(days=i)
-        year_month = date.strftime("%Y_%m_%B")
-        day_name = date.strftime("%d_%A")
-        full_path = base / year_month / day_name
-        created_dirs.append(str(full_path))
-
-    return reversed(created_dirs)
+def generate_directories(n_days: int) -> list[str]:
+    """gentool date-path segments (``YYYY_MM_Month/DD_Day``), oldest first, ending tomorrow (UTC)."""
+    now = datetime.now(UTC)
+    dates = [now - timedelta(days=i) for i in range(n_days - 1, -2, -1)]
+    return [d.strftime("%Y_%m_%B/%d_%A") for d in dates]
 
 
 async def matching_links(base_url: str, patterns: list[str]) -> list[str]:
