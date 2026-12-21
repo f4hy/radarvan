@@ -286,6 +286,8 @@ from .superlatives import (
     SuperweaponLaunch,
 )
 from .teams import (
+    RosterHistory,
+    SplitRecord,
     PairFactionWinLoss,
     PairFactionWinLosses,
     PairWinLoss,
@@ -512,6 +514,7 @@ __all__ = [
     "ReplayDownload",
     "ReplayFileSchema",
     "ReplayWithoutPlayerStats",
+    "RosterHistory",
     "RosterSlot",
     "SaveResponse",
     "ScenarioContributions",
@@ -541,6 +544,7 @@ __all__ = [
     "ShortPlayerRating",
     "SmallRate",
     "Spent",
+    "SplitRecord",
     "Statistic",
     "SuperlativeData",
     "SuperlativePlayerSummary",
