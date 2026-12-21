@@ -855,10 +855,7 @@ export const predictMatchApiPredictMatchMatchIdGet = <ThrowOnError extends boole
 /**
  * Predict Over Time
  *
- * Win-probability-over-time curve for an existing match.
- *
- * Streams the match's parsed replay JSON from S3 and runs the sequence ONNX
- * model, returning P(team A wins) at each 30-second window.
+ * P(team A wins) per 30-second window, served from the cached MatchDetails.
  */
 export const predictOverTimeApiPredictOverTimeMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<predictOverTimeApiPredictOverTimeMatchIdGetData, ThrowOnError>): RequestResult<predictOverTimeApiPredictOverTimeMatchIdGetResponses, predictOverTimeApiPredictOverTimeMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<predictOverTimeApiPredictOverTimeMatchIdGetResponses, predictOverTimeApiPredictOverTimeMatchIdGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
