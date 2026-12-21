@@ -4869,6 +4869,20 @@ export type ReplayWithoutPlayerStats = {
 };
 
 /**
+ * RosterHistory
+ */
+export type RosterHistory = {
+    /**
+     * Pairs
+     */
+    pairs: Array<TeamRecord>;
+    /**
+     * Splits
+     */
+    splits: Array<SplitRecord>;
+};
+
+/**
  * RosterSlot
  *
  * Median wait on one slot over the other players' logs; `freezes` are NETSTALLs (~0.5 s+).
@@ -5363,6 +5377,30 @@ export type ShortPlayerRating = {
      * At
      */
     at: Date;
+};
+
+/**
+ * SplitRecord
+ *
+ * Results between two exact teams.
+ */
+export type SplitRecord = {
+    /**
+     * Team1
+     */
+    team1: Array<string>;
+    /**
+     * Team2
+     */
+    team2: Array<string>;
+    /**
+     * Team1 Wins
+     */
+    team1_wins: number;
+    /**
+     * Team2 Wins
+     */
+    team2_wins: number;
 };
 
 /**
@@ -7453,6 +7491,36 @@ export type getTeamStatsApiTeamStatsGetResponses = {
 };
 
 export type getTeamStatsApiTeamStatsGetResponse = getTeamStatsApiTeamStatsGetResponses[keyof getTeamStatsApiTeamStatsGetResponses];
+
+export type getRosterHistoryApiRosterHistoryGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Players
+         */
+        players?: Array<string>;
+    };
+    url: '/api/roster_history/';
+};
+
+export type getRosterHistoryApiRosterHistoryGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type getRosterHistoryApiRosterHistoryGetError = getRosterHistoryApiRosterHistoryGetErrors[keyof getRosterHistoryApiRosterHistoryGetErrors];
+
+export type getRosterHistoryApiRosterHistoryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RosterHistory;
+};
+
+export type getRosterHistoryApiRosterHistoryGetResponse = getRosterHistoryApiRosterHistoryGetResponses[keyof getRosterHistoryApiRosterHistoryGetResponses];
 
 export type getMapStatsApiMapStatsGetData = {
     body?: never;

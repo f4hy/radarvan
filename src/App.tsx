@@ -14,7 +14,13 @@ import Menu from "./Menu"
 import { PlayerColorsProvider } from "./lib/PlayerColorsContext"
 import NotFound from "./components/NotFound"
 import { queryClient } from "./lib/queryClient"
-import { DEFAULT_ROUTE, LEGACY_PAGE_PARAM, ROUTES, routeBySlug } from "./routes"
+import {
+  DEFAULT_ROUTE,
+  LEGACY_PAGE_PARAM,
+  RETIRED_SLUGS,
+  ROUTES,
+  routeBySlug,
+} from "./routes"
 import theme from "./lib/theme"
 
 // Preserves whatever preference was stored under the pre-MUI-cssVariables
@@ -76,6 +82,13 @@ export default function App() {
                           key={route.slug}
                           path={route.path ?? route.slug}
                           element={<route.Component />}
+                        />
+                      ))}
+                      {Object.entries(RETIRED_SLUGS).map(([old, slug]) => (
+                        <Route
+                          key={old}
+                          path={old}
+                          element={<Navigate to={`/${slug}`} replace />}
                         />
                       ))}
                       <Route path="*" element={<NotFound />} />
