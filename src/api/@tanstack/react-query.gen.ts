@@ -1320,26 +1320,6 @@ export const testTournamentReportApiTestTournamentReportTournamentNamePostMutati
     return mutationOptions;
 };
 
-export const debugMatchApiDebugMatchMatchIdGetQueryKey = (options: Options<debugMatchApiDebugMatchMatchIdGetData>) => createQueryKey('debugMatchApiDebugMatchMatchIdGet', options);
-
-/**
- * Debug Match
- *
- * Return every row related to a match_id across all tables, keyed by table name.
- */
-export const debugMatchApiDebugMatchMatchIdGetOptions = (options: Options<debugMatchApiDebugMatchMatchIdGetData>) => queryOptions<debugMatchApiDebugMatchMatchIdGetResponse, debugMatchApiDebugMatchMatchIdGetError, debugMatchApiDebugMatchMatchIdGetResponse, ReturnType<typeof debugMatchApiDebugMatchMatchIdGetQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await debugMatchApiDebugMatchMatchIdGet({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: debugMatchApiDebugMatchMatchIdGetQueryKey(options)
-});
-
 export const getMatchJsonUrlApiDebugJsonUrlMatchIdGetQueryKey = (options: Options<getMatchJsonUrlApiDebugJsonUrlMatchIdGetData>) => createQueryKey('getMatchJsonUrlApiDebugJsonUrlMatchIdGet', options);
 
 /**
@@ -2406,6 +2386,26 @@ export const scrapeApiScrapeDaysPostMutation = (options?: Partial<Options<scrape
     };
     return mutationOptions;
 };
+
+export const debugMatchApiDebugMatchMatchIdGetQueryKey = (options: Options<debugMatchApiDebugMatchMatchIdGetData>) => createQueryKey('debugMatchApiDebugMatchMatchIdGet', options);
+
+/**
+ * Debug Match
+ *
+ * Return every row related to a match_id across all tables, keyed by table name.
+ */
+export const debugMatchApiDebugMatchMatchIdGetOptions = (options: Options<debugMatchApiDebugMatchMatchIdGetData>) => queryOptions<debugMatchApiDebugMatchMatchIdGetResponse, debugMatchApiDebugMatchMatchIdGetError, debugMatchApiDebugMatchMatchIdGetResponse, ReturnType<typeof debugMatchApiDebugMatchMatchIdGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await debugMatchApiDebugMatchMatchIdGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: debugMatchApiDebugMatchMatchIdGetQueryKey(options)
+});
 
 export const matchNetstatsApiAdminMatchMatchIdNetstatsGetQueryKey = (options: Options<matchNetstatsApiAdminMatchMatchIdNetstatsGetData>) => createQueryKey('matchNetstatsApiAdminMatchMatchIdNetstatsGet', options);
 
