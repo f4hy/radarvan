@@ -11,6 +11,8 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from radarvan import game_night, match_narrative, queries, utils
 from radarvan.api_types import APM, FirstBlood, MatchDetails, Team, TimelineEvent
 from radarvan.commentary import night_summary
@@ -230,6 +232,25 @@ def test_highlights_report_no_rating_level_only_probabilities() -> None:
     rendered = " ".join(h.detail for h in recap.highlights).lower()
     for banned in ("ordinal", "rating", "mu", "rank #"):
         assert banned not in rendered
+
+
+@pytest.mark.parametrize(
+    ("winner_probs", "detail"),
+    [
+        ([0.05] * 4 + [0.4, 0.2, 0.6, 0.9], "fell to 20% to win"),
+        ([0.05] * 4 + [0.6, 0.7, 0.8, 0.9], None),
+    ],
+)
+def test_wildest_swing_ignores_the_pre_game_prior(
+    winner_probs: list[float], detail: str | None
+) -> None:
+    """A low start that only ever rises is an underdog win, not a swing."""
+    curve = corpus.win_prob_over_time(winner_probs)
+    recap = _recap(
+        [corpus.match(1, day=5)], details={1: _details(1, win_prob_over_time=curve)}
+    )
+    swings = [h.detail for h in recap.highlights if h.kind == "momentum"]
+    assert [detail in s for s in swings] == ([True] if detail else [])
 
 
 def test_detail_highlights_come_from_the_parsed_replay() -> None:
