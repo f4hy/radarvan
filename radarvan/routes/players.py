@@ -9,7 +9,7 @@ from typing import Literal
 from cachetools import TTLCache
 from pydantic import BaseModel
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from .. import (
     create_teams,
@@ -46,16 +46,13 @@ from ..queries import (
 from ..db_utils import ReplayManager
 from ..dependencies import cache_short, get_replay_manager, get_user_repo
 from ..notify import notify
+from ..rate_limit import InMemoryRateLimitStore
 from ..repositories import UserRepo
 
 router = APIRouter(tags=["players"])
 
 
 _TEAM_FORMATS = {"2v2", "3v3", "4v4"}
-
-# Cap on how many (most recent) shared games get scanned for head-to-head
-# value destroyed - see get_player_head_to_head's docstring.
-_H2H_VALUE_WINDOW = 150
 
 
 # Sorted so the OpenAPI spec (and the generated client) is stable across runs.
@@ -317,36 +314,32 @@ _balance_cache: TTLCache[frozenset[str], dict[tuple[str, ...], float]] = TTLCach
 _balance_cache_lock = threading.Lock()
 
 
-def _balance_notice(
-    roster: frozenset[str], team_scores: dict[tuple[str, ...], float]
-) -> str | None:
-    """Discord line for the most even split; keys are the favoured side."""
-    if not team_scores:
-        return None
-    team, win_prob = min(team_scores.items(), key=lambda kv: kv[1])
-    other = sorted(roster - set(team))
-    lines = [
-        f"⚖️ Balanced {len(roster)} players: {', '.join(team)} vs {', '.join(other)}"
-    ]
-    if abs(win_prob - 0.5) < 0.0005:
-        lines.append("Advantage: none, dead even")
-    else:
-        lines.append(f"Advantage: {', '.join(team)} ({win_prob:.1%})")
-    return "\n".join(lines)
+def _held_scores(
+    roster: frozenset[str], replay_manager: ReplayManager
+) -> dict[tuple[str, ...], float]:
+    """The favoured side of every split of `roster`, frozen for the evening."""
+    # One lookup, not `in` + `[]`: an entry can expire between the two, which
+    # would raise KeyError on a cache that just reported a hit.
+    with _balance_cache_lock:
+        held = _balance_cache.get(roster)
+    if held is not None:
+        return held
+    games = competitive_matches(replay_manager)
+    scores = create_teams.balance_teams(list(games.values()), player_list=roster)
+    with _balance_cache_lock:
+        _balance_cache[roster] = scores
+    return scores
 
 
 @router.get("/api/balance_teams/")
 def balance_teams(
-    background_tasks: BackgroundTasks,
     players: list[str] = Query(default=[]),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, float]:
     """Win probability for every way of splitting `players` into two teams.
 
-    Held for six hours per roster: ask again with the same players and you get
-    the same numbers back, even if games have landed in between. Change the
-    roster and you get a fresh computation, which posts the most even split and
-    its favoured side to the notify webhook.
+    Held for six hours per roster: the same players get the same numbers back
+    even if games have landed in between.
     """
     if len(players) < 4:
         return {}
@@ -354,25 +347,48 @@ def balance_teams(
     # than two. The raw spellings stay out of the cache and are re-applied per
     # request below, so the caller still sees the names they sent.
     resolved_to_raw = {player_ids.resolve_player_name(n): n for n in players}
-    roster = frozenset(resolved_to_raw)
-
-    # One lookup, not `in` + `[]`: an entry can expire between the two, which
-    # would raise KeyError on a cache that just reported a hit.
-    with _balance_cache_lock:
-        team_scores = _balance_cache.get(roster)
-    if team_scores is None:
-        games = competitive_matches(replay_manager)
-        team_scores = create_teams.balance_teams(
-            list(games.values()), player_list=frozenset(players)
-        )
-        with _balance_cache_lock:
-            _balance_cache[roster] = team_scores
-        if notice := _balance_notice(roster, team_scores):
-            background_tasks.add_task(notify, notice)
+    team_scores = _held_scores(frozenset(resolved_to_raw), replay_manager)
     return {
         ",".join(resolved_to_raw.get(p, p) for p in team): score
         for team, score in team_scores.items()
     }
+
+
+class TeamSplit(BaseModel):
+    team1: list[PlayerEnum]
+    team2: list[PlayerEnum]
+
+
+# One post per split per evening, however many people press the button.
+_announced = InMemoryRateLimitStore()
+
+
+def _split_notice(favored: list[str], other: list[str], win_prob: float) -> str:
+    teams = f"{', '.join(favored)} vs {', '.join(other)}"
+    advantage = (
+        "none, dead even"
+        if abs(win_prob - 0.5) < 0.0005
+        else f"{', '.join(favored)} ({win_prob:.1%})"
+    )
+    return f"⚖️ Teams for tonight: {teams}\nAdvantage: {advantage}"
+
+
+@router.post("/api/balance_teams/announce", status_code=204)
+def announce_teams(
+    split: TeamSplit, replay_manager: ReplayManager = Depends(get_replay_manager)
+) -> None:
+    """Post one split, with the odds `/api/balance_teams/` gave it, to the webhook."""
+    team1 = sorted({p.value for p in split.team1})
+    team2 = sorted({p.value for p in split.team2})
+    if not team1 or len(team1) != len(team2) or set(team1) & set(team2):
+        raise HTTPException(
+            status_code=422, detail="Two even teams with no shared players are needed"
+        )
+    scores = _held_scores(frozenset(team1 + team2), replay_manager)
+    favored, other = (team1, team2) if tuple(team1) in scores else (team2, team1)
+    key = f"{favored} vs {other}"
+    if _announced.check(key, 1, _BALANCE_HOLD.total_seconds()).allowed:
+        notify(_split_notice(favored, other, scores[tuple(favored)]))
 
 
 @router.get("/api/partition_teams/{team_size}")
