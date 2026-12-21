@@ -1,6 +1,7 @@
 import { Typography } from "@mui/material"
 import Alert from "@mui/material/Alert"
 import Box from "@mui/material/Box"
+import Button from "@mui/material/Button"
 import Checkbox from "@mui/material/Checkbox"
 import Divider from "@mui/material/Divider"
 import FormControlLabel from "@mui/material/FormControlLabel"
@@ -17,8 +18,10 @@ import RadioGroup from "@mui/material/RadioGroup"
 import Stack from "@mui/material/Stack"
 import Tab from "@mui/material/Tab"
 import Tabs from "@mui/material/Tabs"
+import { useMutation } from "@tanstack/react-query"
 import * as React from "react"
 import {
+  announceTeamsApiBalanceTeamsAnnouncePost,
   balanceTeamsApiBalanceTeamsGet,
   partitionTeamsApiPartitionTeamsTeamSizeGet,
 } from "../../api/sdk.gen"
@@ -69,6 +72,7 @@ export function ScoreBar(props: {
   team: string
   score: number
   selectedPlayers: string[]
+  action?: React.ReactNode
 }) {
   const team1 = props.team.split(",")
   const team2 = props.selectedPlayers.filter((p) => !team1.includes(p))
@@ -109,8 +113,32 @@ export function ScoreBar(props: {
         >
           {`${Math.round(props.score)}% Balanced`}
         </Typography>
+        {props.action}
       </Box>
     </Paper>
+  )
+}
+
+function AnnounceButton(props: {
+  team1: PlayerEnum[]
+  team2: PlayerEnum[]
+  onError: (e: unknown) => void
+}) {
+  const announce = useMutation({
+    mutationFn: () =>
+      announceTeamsApiBalanceTeamsAnnouncePost({
+        body: { team1: props.team1, team2: props.team2 },
+      }),
+    onError: props.onError,
+  })
+  return (
+    <Button
+      size="small"
+      onClick={() => announce.mutate()}
+      disabled={announce.isPending || announce.isSuccess}
+    >
+      {announce.isSuccess ? "Posted" : "Post to Discord"}
+    </Button>
   )
 }
 
@@ -172,6 +200,15 @@ function BalanceTeams(props: { selectedPlayers: PlayerEnum[] }) {
           team={team}
           score={(1.0 - Math.abs(winRate - 0.5) * 2.0) * 100}
           selectedPlayers={props.selectedPlayers}
+          action={
+            <AnnounceButton
+              team1={team.split(",") as PlayerEnum[]}
+              team2={props.selectedPlayers.filter(
+                (p) => !team.split(",").includes(p),
+              )}
+              onError={showError}
+            />
+          }
         />
       ))}
       {errorSnackbar}
