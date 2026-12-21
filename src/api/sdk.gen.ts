@@ -822,17 +822,6 @@ export const testTournamentReportApiTestTournamentReportTournamentNamePost = <Th
 });
 
 /**
- * Debug Match
- *
- * Return every row related to a match_id across all tables, keyed by table name.
- */
-export const debugMatchApiDebugMatchMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<debugMatchApiDebugMatchMatchIdGetData, ThrowOnError>): RequestResult<debugMatchApiDebugMatchMatchIdGetResponses, debugMatchApiDebugMatchMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<debugMatchApiDebugMatchMatchIdGetResponses, debugMatchApiDebugMatchMatchIdGetErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }],
-    url: '/api/debug/match/{match_id}',
-    ...options
-});
-
-/**
  * Get Match Json Url
  *
  * Return a presigned S3 URL for the parsed JSON of a match.
@@ -1464,6 +1453,13 @@ export const listUsersApiAdminUsersGet = <ThrowOnError extends boolean = true>(o
  * Scrape
  */
 export const scrapeApiScrapeDaysPost = <ThrowOnError extends boolean = true>(options: Options<scrapeApiScrapeDaysPostData, ThrowOnError>): RequestResult<scrapeApiScrapeDaysPostResponses, scrapeApiScrapeDaysPostErrors, ThrowOnError> => (options.client ?? client).post<scrapeApiScrapeDaysPostResponses, scrapeApiScrapeDaysPostErrors, ThrowOnError>({ url: '/api/scrape/{days}', ...options });
+
+/**
+ * Debug Match
+ *
+ * Return every row related to a match_id across all tables, keyed by table name.
+ */
+export const debugMatchApiDebugMatchMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<debugMatchApiDebugMatchMatchIdGetData, ThrowOnError>): RequestResult<debugMatchApiDebugMatchMatchIdGetResponses, debugMatchApiDebugMatchMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<debugMatchApiDebugMatchMatchIdGetResponses, debugMatchApiDebugMatchMatchIdGetErrors, ThrowOnError>({ url: '/api/debug/match/{match_id}', ...options });
 
 /**
  * Match Netstats

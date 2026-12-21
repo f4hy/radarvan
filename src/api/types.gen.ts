@@ -7894,40 +7894,6 @@ export type testTournamentReportApiTestTournamentReportTournamentNamePostRespons
 
 export type testTournamentReportApiTestTournamentReportTournamentNamePostResponse = testTournamentReportApiTestTournamentReportTournamentNamePostResponses[keyof testTournamentReportApiTestTournamentReportTournamentNamePostResponses];
 
-export type debugMatchApiDebugMatchMatchIdGetData = {
-    body?: never;
-    path: {
-        /**
-         * Match Id
-         */
-        match_id: number;
-    };
-    query?: never;
-    url: '/api/debug/match/{match_id}';
-};
-
-export type debugMatchApiDebugMatchMatchIdGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type debugMatchApiDebugMatchMatchIdGetError = debugMatchApiDebugMatchMatchIdGetErrors[keyof debugMatchApiDebugMatchMatchIdGetErrors];
-
-export type debugMatchApiDebugMatchMatchIdGetResponses = {
-    /**
-     * Response Debug Match Api Debug Match  Match Id  Get
-     *
-     * Successful Response
-     */
-    200: {
-        [key: string]: unknown;
-    };
-};
-
-export type debugMatchApiDebugMatchMatchIdGetResponse = debugMatchApiDebugMatchMatchIdGetResponses[keyof debugMatchApiDebugMatchMatchIdGetResponses];
-
 export type getMatchJsonUrlApiDebugJsonUrlMatchIdGetData = {
     body?: never;
     path: {
@@ -9205,6 +9171,40 @@ export type scrapeApiScrapeDaysPostResponses = {
 };
 
 export type scrapeApiScrapeDaysPostResponse = scrapeApiScrapeDaysPostResponses[keyof scrapeApiScrapeDaysPostResponses];
+
+export type debugMatchApiDebugMatchMatchIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Match Id
+         */
+        match_id: number;
+    };
+    query?: never;
+    url: '/api/debug/match/{match_id}';
+};
+
+export type debugMatchApiDebugMatchMatchIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type debugMatchApiDebugMatchMatchIdGetError = debugMatchApiDebugMatchMatchIdGetErrors[keyof debugMatchApiDebugMatchMatchIdGetErrors];
+
+export type debugMatchApiDebugMatchMatchIdGetResponses = {
+    /**
+     * Response Debug Match Api Debug Match  Match Id  Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type debugMatchApiDebugMatchMatchIdGetResponse = debugMatchApiDebugMatchMatchIdGetResponses[keyof debugMatchApiDebugMatchMatchIdGetResponses];
 
 export type matchNetstatsApiAdminMatchMatchIdNetstatsGetData = {
     body?: never;
