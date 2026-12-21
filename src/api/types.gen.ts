@@ -5433,6 +5433,20 @@ export type TeamSizeGroup = {
 };
 
 /**
+ * TeamSplit
+ */
+export type TeamSplit = {
+    /**
+     * Team1
+     */
+    team1: Array<PlayerEnum>;
+    /**
+     * Team2
+     */
+    team2: Array<PlayerEnum>;
+};
+
+/**
  * TeamStatsResponse
  */
 export type TeamStatsResponse = {
@@ -7150,6 +7164,31 @@ export type balanceTeamsApiBalanceTeamsGetResponses = {
 
 export type balanceTeamsApiBalanceTeamsGetResponse = balanceTeamsApiBalanceTeamsGetResponses[keyof balanceTeamsApiBalanceTeamsGetResponses];
 
+export type announceTeamsApiBalanceTeamsAnnouncePostData = {
+    body: TeamSplit;
+    path?: never;
+    query?: never;
+    url: '/api/balance_teams/announce';
+};
+
+export type announceTeamsApiBalanceTeamsAnnouncePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type announceTeamsApiBalanceTeamsAnnouncePostError = announceTeamsApiBalanceTeamsAnnouncePostErrors[keyof announceTeamsApiBalanceTeamsAnnouncePostErrors];
+
+export type announceTeamsApiBalanceTeamsAnnouncePostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type announceTeamsApiBalanceTeamsAnnouncePostResponse = announceTeamsApiBalanceTeamsAnnouncePostResponses[keyof announceTeamsApiBalanceTeamsAnnouncePostResponses];
+
 export type partitionTeamsApiPartitionTeamsTeamSizeGetData = {
     body?: never;
     path: {
@@ -7854,40 +7893,6 @@ export type testTournamentReportApiTestTournamentReportTournamentNamePostRespons
 };
 
 export type testTournamentReportApiTestTournamentReportTournamentNamePostResponse = testTournamentReportApiTestTournamentReportTournamentNamePostResponses[keyof testTournamentReportApiTestTournamentReportTournamentNamePostResponses];
-
-export type debugMatchApiDebugMatchMatchIdGetData = {
-    body?: never;
-    path: {
-        /**
-         * Match Id
-         */
-        match_id: number;
-    };
-    query?: never;
-    url: '/api/debug/match/{match_id}';
-};
-
-export type debugMatchApiDebugMatchMatchIdGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type debugMatchApiDebugMatchMatchIdGetError = debugMatchApiDebugMatchMatchIdGetErrors[keyof debugMatchApiDebugMatchMatchIdGetErrors];
-
-export type debugMatchApiDebugMatchMatchIdGetResponses = {
-    /**
-     * Response Debug Match Api Debug Match  Match Id  Get
-     *
-     * Successful Response
-     */
-    200: {
-        [key: string]: unknown;
-    };
-};
-
-export type debugMatchApiDebugMatchMatchIdGetResponse = debugMatchApiDebugMatchMatchIdGetResponses[keyof debugMatchApiDebugMatchMatchIdGetResponses];
 
 export type getMatchJsonUrlApiDebugJsonUrlMatchIdGetData = {
     body?: never;
@@ -9166,6 +9171,40 @@ export type scrapeApiScrapeDaysPostResponses = {
 };
 
 export type scrapeApiScrapeDaysPostResponse = scrapeApiScrapeDaysPostResponses[keyof scrapeApiScrapeDaysPostResponses];
+
+export type debugMatchApiDebugMatchMatchIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Match Id
+         */
+        match_id: number;
+    };
+    query?: never;
+    url: '/api/debug/match/{match_id}';
+};
+
+export type debugMatchApiDebugMatchMatchIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type debugMatchApiDebugMatchMatchIdGetError = debugMatchApiDebugMatchMatchIdGetErrors[keyof debugMatchApiDebugMatchMatchIdGetErrors];
+
+export type debugMatchApiDebugMatchMatchIdGetResponses = {
+    /**
+     * Response Debug Match Api Debug Match  Match Id  Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type debugMatchApiDebugMatchMatchIdGetResponse = debugMatchApiDebugMatchMatchIdGetResponses[keyof debugMatchApiDebugMatchMatchIdGetResponses];
 
 export type matchNetstatsApiAdminMatchMatchIdNetstatsGetData = {
     body?: never;
