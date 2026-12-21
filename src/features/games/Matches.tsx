@@ -21,7 +21,12 @@ import {
   getPlayerRatingDailyChangesApiPlayerRatingsDailyChangesGetOptions,
 } from "../../api/@tanstack/react-query.gen"
 
-import type { MatchInfo, PlayerRatingDailyChange } from "../../api/types.gen"
+import type {
+  MatchInfo,
+  Matches,
+  PlayerRatingDailyChange,
+  PlayerRecord,
+} from "../../api/types.gen"
 import FormatToggle, { ALL_FORMATS } from "../../components/FormatToggle"
 import { MatchesLoading } from "../../components/Loading"
 import { MatchCard, normalizePlayerName } from "../../components/MatchCard"
@@ -32,12 +37,7 @@ import { gameNightHref } from "../../lib/links"
 import { staggerSx } from "../../lib/motion"
 import { usePlayerColors } from "../../lib/PlayerColorsContext"
 import { useUrlPatch } from "../../lib/useUrlState"
-import {
-  displayMapName,
-  isObserver,
-  localDate,
-  winRateTone,
-} from "../../lib/utils"
+import { displayMapName, localDate, winRateTone } from "../../lib/utils"
 
 type GameFormat = (typeof ALL_FORMATS)[number]
 
@@ -71,12 +71,13 @@ function filterParams(filters: MatchFilters) {
   }
 }
 
-const empty = { matches: [] }
+const empty: Matches = { matches: [] }
 
 function MatchDateSummary(props: {
   date: string
   count: number
   matches: MatchInfo[]
+  records: PlayerRecord[]
   ratingChanges?: PlayerRatingDailyChange[]
 }) {
   const date = localDate(props.date)
@@ -96,31 +97,19 @@ function MatchDateSummary(props: {
         ))
       : []
 
-  const wlChips = (() => {
-    if (props.matches.length === 0) return []
-    const wl: Record<string, { w: number; l: number }> = {}
-    for (const m of props.matches) {
-      if (m.incomplete) continue
-      for (const p of m.players) {
-        if (isObserver(p)) continue
-        if (!wl[p.name]) wl[p.name] = { w: 0, l: 0 }
-        if (p.won) wl[p.name].w++
-        else wl[p.name].l++
-      }
-    }
-    return Object.entries(wl).map(([name, { w, l }]) => (
+  const wlChips = props.records.map(({ player, wins, losses }) => (
+    <Tooltip key={player} title="Decided team games only, as on Game Night">
       <Chip
-        key={name}
-        label={`${normalizePlayerName(name)}: ${w}-${l}`}
+        label={`${player}: ${wins}-${losses}`}
         size="small"
         variant="outlined"
         // Shared verdict (utils.winRateTone) rather than a local red-to-green
         // ramp: one night is a small sample, so most chips read neutral and the
         // ones that don't actually mean something.
-        sx={{ borderColor: winRateTone(w, l).hex, borderWidth: 2 }}
+        sx={{ borderColor: winRateTone(wins, losses).hex, borderWidth: 2 }}
       />
-    ))
-  })()
+    </Tooltip>
+  ))
 
   const ratingItems = (props.ratingChanges ?? []).map((r) => {
     const scaled = Math.round(r.delta * 10)
@@ -266,6 +255,7 @@ function DisplayMatchesForDate(props: {
           date={props.dateStr}
           count={props.count}
           matches={matchList.matches}
+          records={matchList.records ?? []}
           ratingChanges={ratingChanges}
         />
       </AccordionSummary>
