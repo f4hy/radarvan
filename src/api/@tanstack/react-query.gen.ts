@@ -251,7 +251,7 @@ export const getMatchesByDateApiMatchesByDateDateGetQueryKey = (options: Options
 /**
  * Get Matches By Date
  *
- * Get all matches for a specific date.
+ * A night's matches, newest first, and each player's record over the ones that count.
  *
  * When exclude_dev is set, matches sourced from a "dev-" zulu build are omitted.
  * The player/map/format filters match ``/api/dates`` - see the note there.
