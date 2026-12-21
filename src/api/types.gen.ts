@@ -5433,6 +5433,20 @@ export type TeamSizeGroup = {
 };
 
 /**
+ * TeamSplit
+ */
+export type TeamSplit = {
+    /**
+     * Team1
+     */
+    team1: Array<PlayerEnum>;
+    /**
+     * Team2
+     */
+    team2: Array<PlayerEnum>;
+};
+
+/**
  * TeamStatsResponse
  */
 export type TeamStatsResponse = {
@@ -7149,6 +7163,31 @@ export type balanceTeamsApiBalanceTeamsGetResponses = {
 };
 
 export type balanceTeamsApiBalanceTeamsGetResponse = balanceTeamsApiBalanceTeamsGetResponses[keyof balanceTeamsApiBalanceTeamsGetResponses];
+
+export type announceTeamsApiBalanceTeamsAnnouncePostData = {
+    body: TeamSplit;
+    path?: never;
+    query?: never;
+    url: '/api/balance_teams/announce';
+};
+
+export type announceTeamsApiBalanceTeamsAnnouncePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type announceTeamsApiBalanceTeamsAnnouncePostError = announceTeamsApiBalanceTeamsAnnouncePostErrors[keyof announceTeamsApiBalanceTeamsAnnouncePostErrors];
+
+export type announceTeamsApiBalanceTeamsAnnouncePostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type announceTeamsApiBalanceTeamsAnnouncePostResponse = announceTeamsApiBalanceTeamsAnnouncePostResponses[keyof announceTeamsApiBalanceTeamsAnnouncePostResponses];
 
 export type partitionTeamsApiPartitionTeamsTeamSizeGetData = {
     body?: never;

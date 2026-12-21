@@ -171,6 +171,7 @@ NORMAL_TIER_MUTATIONS = {
     ("POST", "/api/upload_replay"),  # the game client's ingestion path
     ("POST", "/api/map_summary/"),  # pre-game summary for a hypothetical matchup
     ("POST", "/api/draft/randomize"),  # draft randomization
+    ("POST", "/api/balance_teams/announce"),  # posts the chosen teams to Discord
     ("POST", "/api/predict"),  # win prediction from raw features
 }
 
