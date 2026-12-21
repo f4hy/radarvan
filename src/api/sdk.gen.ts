@@ -809,17 +809,6 @@ export const testTournamentReportApiTestTournamentReportTournamentNamePost = <Th
 });
 
 /**
- * Debug Match
- *
- * Return every row related to a match_id across all tables, keyed by table name.
- */
-export const debugMatchApiDebugMatchMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<debugMatchApiDebugMatchMatchIdGetData, ThrowOnError>): RequestResult<debugMatchApiDebugMatchMatchIdGetResponses, debugMatchApiDebugMatchMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<debugMatchApiDebugMatchMatchIdGetResponses, debugMatchApiDebugMatchMatchIdGetErrors, ThrowOnError>({
-    security: [{ name: 'X-API-Key', type: 'apiKey' }],
-    url: '/api/debug/match/{match_id}',
-    ...options
-});
-
-/**
  * Get Match Json Url
  *
  * Return a presigned S3 URL for the parsed JSON of a match.
@@ -855,10 +844,7 @@ export const predictMatchApiPredictMatchMatchIdGet = <ThrowOnError extends boole
 /**
  * Predict Over Time
  *
- * Win-probability-over-time curve for an existing match.
- *
- * Streams the match's parsed replay JSON from S3 and runs the sequence ONNX
- * model, returning P(team A wins) at each 30-second window.
+ * P(team A wins) per 30-second window, served from the cached MatchDetails.
  */
 export const predictOverTimeApiPredictOverTimeMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<predictOverTimeApiPredictOverTimeMatchIdGetData, ThrowOnError>): RequestResult<predictOverTimeApiPredictOverTimeMatchIdGetResponses, predictOverTimeApiPredictOverTimeMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<predictOverTimeApiPredictOverTimeMatchIdGetResponses, predictOverTimeApiPredictOverTimeMatchIdGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -1454,6 +1440,13 @@ export const listUsersApiAdminUsersGet = <ThrowOnError extends boolean = true>(o
  * Scrape
  */
 export const scrapeApiScrapeDaysPost = <ThrowOnError extends boolean = true>(options: Options<scrapeApiScrapeDaysPostData, ThrowOnError>): RequestResult<scrapeApiScrapeDaysPostResponses, scrapeApiScrapeDaysPostErrors, ThrowOnError> => (options.client ?? client).post<scrapeApiScrapeDaysPostResponses, scrapeApiScrapeDaysPostErrors, ThrowOnError>({ url: '/api/scrape/{days}', ...options });
+
+/**
+ * Debug Match
+ *
+ * Return every row related to a match_id across all tables, keyed by table name.
+ */
+export const debugMatchApiDebugMatchMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<debugMatchApiDebugMatchMatchIdGetData, ThrowOnError>): RequestResult<debugMatchApiDebugMatchMatchIdGetResponses, debugMatchApiDebugMatchMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<debugMatchApiDebugMatchMatchIdGetResponses, debugMatchApiDebugMatchMatchIdGetErrors, ThrowOnError>({ url: '/api/debug/match/{match_id}', ...options });
 
 /**
  * Match Netstats
