@@ -1320,26 +1320,6 @@ export const testTournamentReportApiTestTournamentReportTournamentNamePostMutati
     return mutationOptions;
 };
 
-export const debugMatchApiDebugMatchMatchIdGetQueryKey = (options: Options<debugMatchApiDebugMatchMatchIdGetData>) => createQueryKey('debugMatchApiDebugMatchMatchIdGet', options);
-
-/**
- * Debug Match
- *
- * Return every row related to a match_id across all tables, keyed by table name.
- */
-export const debugMatchApiDebugMatchMatchIdGetOptions = (options: Options<debugMatchApiDebugMatchMatchIdGetData>) => queryOptions<debugMatchApiDebugMatchMatchIdGetResponse, debugMatchApiDebugMatchMatchIdGetError, debugMatchApiDebugMatchMatchIdGetResponse, ReturnType<typeof debugMatchApiDebugMatchMatchIdGetQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await debugMatchApiDebugMatchMatchIdGet({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: debugMatchApiDebugMatchMatchIdGetQueryKey(options)
-});
-
 export const getMatchJsonUrlApiDebugJsonUrlMatchIdGetQueryKey = (options: Options<getMatchJsonUrlApiDebugJsonUrlMatchIdGetData>) => createQueryKey('getMatchJsonUrlApiDebugJsonUrlMatchIdGet', options);
 
 /**
@@ -1405,10 +1385,7 @@ export const predictOverTimeApiPredictOverTimeMatchIdGetQueryKey = (options: Opt
 /**
  * Predict Over Time
  *
- * Win-probability-over-time curve for an existing match.
- *
- * Streams the match's parsed replay JSON from S3 and runs the sequence ONNX
- * model, returning P(team A wins) at each 30-second window.
+ * P(team A wins) per 30-second window, served from the cached MatchDetails.
  */
 export const predictOverTimeApiPredictOverTimeMatchIdGetOptions = (options: Options<predictOverTimeApiPredictOverTimeMatchIdGetData>) => queryOptions<predictOverTimeApiPredictOverTimeMatchIdGetResponse, predictOverTimeApiPredictOverTimeMatchIdGetError, predictOverTimeApiPredictOverTimeMatchIdGetResponse, ReturnType<typeof predictOverTimeApiPredictOverTimeMatchIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2409,6 +2386,26 @@ export const scrapeApiScrapeDaysPostMutation = (options?: Partial<Options<scrape
     };
     return mutationOptions;
 };
+
+export const debugMatchApiDebugMatchMatchIdGetQueryKey = (options: Options<debugMatchApiDebugMatchMatchIdGetData>) => createQueryKey('debugMatchApiDebugMatchMatchIdGet', options);
+
+/**
+ * Debug Match
+ *
+ * Return every row related to a match_id across all tables, keyed by table name.
+ */
+export const debugMatchApiDebugMatchMatchIdGetOptions = (options: Options<debugMatchApiDebugMatchMatchIdGetData>) => queryOptions<debugMatchApiDebugMatchMatchIdGetResponse, debugMatchApiDebugMatchMatchIdGetError, debugMatchApiDebugMatchMatchIdGetResponse, ReturnType<typeof debugMatchApiDebugMatchMatchIdGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await debugMatchApiDebugMatchMatchIdGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: debugMatchApiDebugMatchMatchIdGetQueryKey(options)
+});
 
 export const matchNetstatsApiAdminMatchMatchIdNetstatsGetQueryKey = (options: Options<matchNetstatsApiAdminMatchMatchIdNetstatsGetData>) => createQueryKey('matchNetstatsApiAdminMatchMatchIdNetstatsGet', options);
 
