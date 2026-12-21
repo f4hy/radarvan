@@ -267,7 +267,7 @@ export default function ChooseMap() {
     <Page
       surface={false}
       title={`Choose Map — ${selected} players`}
-      description="More votes means better odds. A single veto takes a map out of the draw entirely."
+      description="More votes means better odds. Each veto cancels three votes, and a map with nothing left is out of the draw."
       actions={
         <>
           <Button
@@ -305,8 +305,9 @@ export default function ChooseMap() {
           <Stack spacing={1.5}>
             <Alert severity="info">
               Pick who’s playing — only their votes count. Then hit “Reveal
-              votes &amp; draw” to spin for a winner (weighted by votes; any
-              veto knocks a map out).
+              votes &amp; draw” to spin for a winner, weighted by votes. Each
+              veto cancels three votes, and a map played in the last day loses
+              eight.
             </Alert>
             <Stack
               direction="row"
@@ -388,8 +389,8 @@ export default function ChooseMap() {
         )}
         {phase === "done" && eligible.length === 0 && (
           <Alert severity="warning">
-            No maps were eligible — every voted map was vetoed, or nobody has
-            voted yet for {selected} players.
+            No maps were eligible: vetoes and recent games cancelled every vote,
+            or nobody has voted yet for {selected} players.
           </Alert>
         )}
         {revealed.length > 0 && (
