@@ -31,6 +31,10 @@ interface TeamWinRating {
   [key: string]: number
 }
 
+// Visitors only see splits whose favourite wins at most this often (or the
+// closest split, if none qualifies): lopsided ones give away who is rated what.
+const MAX_SHOWN_FAVORITE = 0.56
+
 const getScoreStyle = (score: number) => {
   if (score >= 90) {
     return "success"
@@ -139,17 +143,10 @@ function BalanceTeams(props: { selectedPlayers: PlayerEnum[] }) {
 
   const filtered = React.useMemo(() => {
     const entries = Object.entries(teamRating)
-    const threshold = Math.min(
-      0.7,
-      Math.max(
-        ...entries.map(([, winRate]) => 1.0 - Math.abs(winRate - 0.5) * 2),
-      ),
-    )
-    return isAdmin
-      ? entries
-      : entries.filter(
-          ([, winRate]) => 1.0 - Math.abs(winRate - 0.5) * 2 >= threshold,
-        )
+    if (isAdmin) return entries
+    const closest = Math.min(...entries.map(([, winRate]) => winRate))
+    const limit = Math.max(MAX_SHOWN_FAVORITE, closest)
+    return entries.filter(([, winRate]) => winRate <= limit)
   }, [teamRating, isAdmin])
 
   if (props.selectedPlayers.length % 2 !== 0) {
