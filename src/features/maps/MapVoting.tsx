@@ -216,7 +216,7 @@ export default function MapVoting() {
     <Page
       surface={false}
       title={`Map Voting — ${page.player_count} players`}
-      description="Vote for the maps you want in the rotation and veto the ones you don't. A veto takes a map out of the draw entirely."
+      description="Vote for the maps you want in the rotation and veto the ones you don't. In the draw, each veto cancels three votes."
       actions={
         <>
           <Button
