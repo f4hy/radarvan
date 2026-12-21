@@ -40,6 +40,7 @@ import type {
   GameNightHighlight,
   GameNightMvp,
   GameNightRecap,
+  Matches,
   NightNetstats,
 } from "../../api/types.gen"
 import { AiBlurb, renderAiText } from "../../components/aiText"
@@ -75,6 +76,9 @@ const HIGHLIGHT_ICONS: { [key: string]: string } = {
   momentum: "🎢",
   match_of_the_night: "🍿",
 }
+
+// The API lists newest first; a night is told, and numbered, from its first game.
+const inPlayOrder = (night: Matches) => night.matches.toReversed()
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/
 const NO_DATES: Record<string, number> = {}
@@ -341,7 +345,7 @@ function GameByGame(props: {
       path: { date: new Date(props.date) },
       query: { exclude_dev: true },
     }),
-    select: (result) => result.matches,
+    select: inPlayOrder,
     enabled: expanded,
   })
   const matches = query.data ?? null
