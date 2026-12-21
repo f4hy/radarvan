@@ -3146,6 +3146,10 @@ export type Matches = {
      * Matches
      */
     matches: Array<MatchInfo>;
+    /**
+     * Records
+     */
+    records?: Array<PlayerRecord>;
 };
 
 /**
@@ -4172,6 +4176,24 @@ export type PlayerRatings = {
      * Low Ordinal
      */
     low_ordinal?: number | null;
+};
+
+/**
+ * PlayerRecord
+ */
+export type PlayerRecord = {
+    /**
+     * Player
+     */
+    player: string;
+    /**
+     * Wins
+     */
+    wins: number;
+    /**
+     * Losses
+     */
+    losses: number;
 };
 
 /**
@@ -6069,6 +6091,10 @@ export type MatchesWritable = {
      * Matches
      */
     matches: Array<MatchInfoWritable>;
+    /**
+     * Records
+     */
+    records?: Array<PlayerRecord>;
 };
 
 /**

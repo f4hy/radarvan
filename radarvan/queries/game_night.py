@@ -81,6 +81,15 @@ def on_night(games: list[MatchInfo], night: date) -> list[MatchInfo]:
     )
 
 
+def counted_on_night(competitive: list[MatchInfo], night: date) -> list[MatchInfo]:
+    """The night's games that count: competitive and decided, in play order."""
+    return [
+        match
+        for match in on_night(competitive, night)
+        if match.winning_team > Team.NONE
+    ]
+
+
 async def details_for(
     matches: list[MatchInfo], db_manager: DatabaseManager
 ) -> dict[int, MatchDetails]:
@@ -106,16 +115,7 @@ async def build_night_recap(
 ) -> NightGames:
     """The deterministic recap for one night, plus what it was built from."""
     tonight = on_night(all_games, night)
-    # The decided subset is what the standings and the highlight cards are
-    # computed over, so it is what `counted` has to mean everywhere downstream.
-    # `build_recap` applies the same filter to whatever it is handed, so
-    # narrowing here changes nothing it produces - it just stops the prompt
-    # from having to re-derive the set the page was built from.
-    counted = [
-        match
-        for match in on_night(competitive, night)
-        if match.winning_team > Team.NONE
-    ]
+    counted = counted_on_night(competitive, night)
     # Details for every game, not just the counted ones: an uncounted game is
     # still an hour of somebody's evening and still has a story worth telling
     # (a free-for-all is usually the most memorable game of the night). The
