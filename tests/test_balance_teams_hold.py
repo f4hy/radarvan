@@ -18,8 +18,10 @@ the wrong reason.
 """
 
 import pytest
-from fastapi import BackgroundTasks
+from fastapi import HTTPException
+from pydantic import ValidationError
 
+from radarvan.rate_limit import InMemoryRateLimitStore
 from radarvan.routes import players
 
 
@@ -42,7 +44,7 @@ class _Scores:
     def __call__(self, games, player_list):
         self.calls += 1
         # Keyed by a real team tuple so the route's name-remapping still runs.
-        return {("Skip", "CoreDawg"): float(self.calls)}
+        return {("CoreDawg", "Skip"): 0.5 + self.calls / 4}
 
 
 @pytest.fixture
@@ -57,14 +59,21 @@ def scores(monkeypatch: pytest.MonkeyPatch) -> _Scores:
 ROSTER = ["Skip", "CoreDawg", "Syn", "Pancake"]
 
 
-def _call(
-    roster: list[str], background_tasks: BackgroundTasks | None = None
-) -> dict[str, float]:
-    return players.balance_teams(
-        background_tasks=background_tasks or BackgroundTasks(),
-        players=roster,
-        replay_manager=object(),
-    )
+def _call(roster: list[str]) -> dict[str, float]:
+    return players.balance_teams(players=roster, replay_manager=object())
+
+
+def _announce(team1: list[str], team2: list[str]) -> None:
+    split = players.TeamSplit(team1=team1, team2=team2)
+    players.announce_teams(split, replay_manager=object())
+
+
+@pytest.fixture
+def sent(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    messages: list[str] = []
+    monkeypatch.setattr(players, "notify", messages.append)
+    monkeypatch.setattr(players, "_announced", InMemoryRateLimitStore())
+    return messages
 
 
 def test_the_same_roster_gets_the_same_numbers_back(scores: _Scores) -> None:
@@ -110,7 +119,7 @@ def test_the_caller_sees_the_names_they_sent(scores: _Scores) -> None:
     """The raw spelling is re-applied per request, so it must not be frozen too."""
     _call(ROSTER)
     aliased = _call(["skp", "CoreDawg", "Syn", "Pancake"])
-    assert "skp,CoreDawg" in aliased, (
+    assert "CoreDawg,skp" in aliased, (
         f"the second caller got the first caller's spelling back: {aliased}"
     )
 
@@ -130,25 +139,44 @@ def test_the_window_is_six_hours() -> None:
     assert players._balance_cache.ttl == 6 * 60 * 60
 
 
-def test_a_fresh_roster_posts_the_favoured_side_once(
-    scores: _Scores, monkeypatch: pytest.MonkeyPatch
+def test_looking_at_splits_posts_nothing(scores: _Scores, sent: list[str]) -> None:
+    """Ticking boxes re-asks for every roster on the way to the real one."""
+    _call(ROSTER)
+    assert sent == []
+
+
+def test_announcing_posts_the_held_odds_once(scores: _Scores, sent: list[str]) -> None:
+    _call(ROSTER)
+    _announce(["Pancake", "Syn"], ["Skip", "CoreDawg"])
+    _announce(["CoreDawg", "Skip"], ["Syn", "Pancake"])
+    assert scores.calls == 1, "the announcement was not the split people looked at"
+    assert len(sent) == 1, "the same split was posted twice"
+    assert "CoreDawg, Skip vs Pancake, Syn" in sent[0]
+    assert "Advantage: CoreDawg, Skip (75.0%)" in sent[0]
+
+
+def test_a_dead_even_split_says_so() -> None:
+    assert "dead even" in players._split_notice(["A", "B"], ["C", "D"], 0.5)
+
+
+@pytest.mark.parametrize(
+    ("team1", "team2"),
+    [
+        ([], []),
+        (["Skip", "Syn"], ["CoreDawg"]),
+        (["Skip", "Syn"], ["Skip", "CoreDawg"]),
+    ],
+)
+def test_a_lopsided_split_is_refused(
+    scores: _Scores, sent: list[str], team1: list[str], team2: list[str]
 ) -> None:
-    sent: list[str] = []
-    monkeypatch.setattr(players, "notify", sent.append)
-
-    for _ in range(2):
-        tasks = BackgroundTasks()
-        _call(ROSTER, tasks)
-        for task in tasks.tasks:
-            task.func(*task.args, **task.kwargs)
-
-    assert len(sent) == 1, "a held answer was announced again"
-    assert "Advantage: Skip, CoreDawg (100.0%)" in sent[0]
-    assert "Skip, CoreDawg vs Pancake, Syn" in sent[0]
+    with pytest.raises(HTTPException) as exc:
+        _announce(team1, team2)
+    assert exc.value.status_code == 422
+    assert sent == []
 
 
-def test_the_notice_names_the_other_side_and_handles_dead_even() -> None:
-    roster = frozenset({"A", "B", "C", "D"})
-    assert players._balance_notice(roster, {}) is None
-    even = players._balance_notice(roster, {("A", "B"): 0.5})
-    assert even is not None and "dead even" in even
+def test_only_known_players_can_be_announced() -> None:
+    """The names go straight to Discord, so free text must not get through."""
+    with pytest.raises(ValidationError):
+        players.TeamSplit(team1=["Skip"], team2=["@everyone"])
