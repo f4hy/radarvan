@@ -1405,10 +1405,7 @@ export const predictOverTimeApiPredictOverTimeMatchIdGetQueryKey = (options: Opt
 /**
  * Predict Over Time
  *
- * Win-probability-over-time curve for an existing match.
- *
- * Streams the match's parsed replay JSON from S3 and runs the sequence ONNX
- * model, returning P(team A wins) at each 30-second window.
+ * P(team A wins) per 30-second window, served from the cached MatchDetails.
  */
 export const predictOverTimeApiPredictOverTimeMatchIdGetOptions = (options: Options<predictOverTimeApiPredictOverTimeMatchIdGetData>) => queryOptions<predictOverTimeApiPredictOverTimeMatchIdGetResponse, predictOverTimeApiPredictOverTimeMatchIdGetError, predictOverTimeApiPredictOverTimeMatchIdGetResponse, ReturnType<typeof predictOverTimeApiPredictOverTimeMatchIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
