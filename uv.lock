@@ -2635,7 +2635,7 @@ requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.15.0" },
     { name = "boto3", specifier = ">=1.43.123" },
     { name = "cachetools", specifier = ">=8.0.0" },
-    { name = "fastapi", extras = ["standard"], specifier = ">=0.164.0" },
+    { name = "fastapi", extras = ["standard"], specifier = ">=0.168.0" },
     { name = "google-genai", specifier = ">=3.6.1,<4" },
     { name = "httpx2", specifier = ">=2.13.1" },
     { name = "itsdangerous", specifier = ">=2.2.0" },
