@@ -23,7 +23,7 @@ import { errorMessage } from "../../lib/apiError"
 import { useAuth } from "../../lib/AuthContext"
 import { startDiscordLogin } from "../../lib/auth"
 import { useUrlParam } from "../../lib/useUrlState"
-import { displayMapName } from "../../lib/utils"
+import { mapFullName, mapLabeler } from "../../lib/mapName"
 import { downloadMapFile, fetchMapOptions, type MapOption } from "./mapDownload"
 import {
   type MapUploadFiles,
@@ -47,6 +47,8 @@ function MapSearch() {
 
   const selected = options.find((o) => o.name === mapName) ?? null
 
+  const mapLabel = mapLabeler(options.map((o) => o.name))
+
   const handleDownload = async () => {
     if (!mapName) return
     setDownloading(true)
@@ -66,7 +68,8 @@ function MapSearch() {
         options={options}
         value={selected}
         loading={isLoading}
-        getOptionLabel={(o: MapOption) => displayMapName(o.name)}
+        getOptionLabel={(o: MapOption) => mapLabel(o.name)}
+        getOptionKey={(o) => o.name}
         isOptionEqualToValue={(o, v) => o.name === v.name}
         onChange={(_, next) => setMapName(next?.name ?? null)}
         size="small"
@@ -82,7 +85,7 @@ function MapSearch() {
               sx={{ alignItems: "center", flexWrap: "wrap" }}
             >
               <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>
-                {displayMapName(mapName)}
+                {mapFullName(mapName)}
               </Typography>
               {selected && (
                 <Chip size="small" label={`${selected.playerCount} players`} />

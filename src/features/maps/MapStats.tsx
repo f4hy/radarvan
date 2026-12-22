@@ -36,7 +36,8 @@ import {
 } from "../../lib/mapGeneralStats"
 import { STAGGER_CAP, staggerSx } from "../../lib/motion"
 import { useUrlChoice, useUrlParam } from "../../lib/useUrlState"
-import { displayMapName, winRate } from "../../lib/utils"
+import { mapFullName, mapLabeler } from "../../lib/mapName"
+import { winRate } from "../../lib/utils"
 
 function mapId(mapName: string): string {
   return `map-${mapName.replace(/[^a-zA-Z0-9]/g, "-")}`
@@ -279,6 +280,7 @@ function GeneralLabel(props: { general: General }) {
 
 const MapCard = React.memo(function MapCard(props: {
   map: MapData
+  label: string
   index: number
   expanded: boolean
   onToggle: (mapName: string, expanded: boolean) => void
@@ -317,11 +319,12 @@ const MapCard = React.memo(function MapCard(props: {
               picture is how anyone actually recognises a map. */}
           <MapThumbnail mapname={map.mapName} />
           <Typography
+            title={mapFullName(map.mapName)}
             sx={{
               fontWeight: "bold",
             }}
           >
-            {displayMapName(map.mapName)}
+            {props.label}
           </Typography>
           <Chip
             label={`${map.totalGames} games`}
@@ -443,11 +446,16 @@ export default function DisplayMapStats() {
     const maps = mapStats?.maps ?? []
     if (query !== "") {
       return maps.filter((m) =>
-        displayMapName(m.mapName).toLowerCase().includes(query),
+        mapFullName(m.mapName).toLowerCase().includes(query),
       )
     }
     return maps.filter((m) => m.totalGames >= minGames || pinned.has(m.mapName))
   }, [mapStats, query, minGames, pinned])
+
+  const mapLabel = React.useMemo(
+    () => mapLabeler((mapStats?.maps ?? []).map((m) => m.mapName)),
+    [mapStats],
+  )
 
   const generalBestWorst = React.useMemo(
     () => (mapStats ? computeGeneralBestWorst(mapStats.maps) : []),
@@ -539,6 +547,7 @@ export default function DisplayMapStats() {
             // Clamped so filtering the list leaves most cards' props unchanged.
             index={Math.min(index, STAGGER_CAP)}
             map={m}
+            label={mapLabel(m.mapName)}
             expanded={expandedMaps.has(m.mapName)}
             onToggle={handleToggle}
           />
