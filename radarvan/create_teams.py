@@ -8,7 +8,12 @@ from openskill.models import PlackettLuceRating
 from radarvan.api_types import MatchInfo
 import structlog
 from .derived import CORPUS, derived
-from .player_rating import RatingsAndCounts, compute_player_ratings, get_model
+from .player_rating import (
+    RatingsAndCounts,
+    compute_player_ratings,
+    displayed_win_probs,
+    get_model,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -65,7 +70,6 @@ def balance_teams(
     corpus like every other derivation. The hold is a product decision and lives
     where it is visible - `routes/players.balance_teams`, six hours per roster.
     """
-    model = get_model()
     # Sorted, and de-duplicated after resolution. Sorted because the team tuples
     # below take their element order from this list, and iterating the frozenset
     # directly made that order depend on PYTHONHASHSEED - so the same roster came
@@ -92,7 +96,8 @@ def balance_teams(
 
         team1_ratings = [rated[p] for p in team1]
         team2_ratings = [rated[p] for p in team2]
-        win1_prop, win2_prop = model.predict_win([team1_ratings, team2_ratings])
+        # Not predict_win: its overconfidence grows with team size.
+        win1_prop, win2_prop = displayed_win_probs([team1_ratings, team2_ratings])
         win1_prop = _apply_fudge(win1_prop, team1, team2)
         win2_prop = 1 - win1_prop
         logger.debug(
@@ -177,13 +182,12 @@ def rate_team_partition(
     `rated` must cover every name in `teams`; build it with `rate_roster`, which
     is what guarantees that.
     """
-    model = get_model()
     loss = 0.0
     for matchup in combinations(teams, 2):
         team1, team2 = matchup
         ratings1 = [rated[p] for p in team1]
         ratings2 = [rated[p] for p in team2]
-        win1_prob, _win2_prob = model.predict_win([ratings1, ratings2])
+        win1_prob, _win2_prob = displayed_win_probs([ratings1, ratings2])
         win1_prob = _apply_fudge(win1_prob, team1, team2)
         loss += (0.5 - win1_prob) ** 2
     return loss

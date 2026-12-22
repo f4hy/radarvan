@@ -19,8 +19,7 @@ const PAGES: [slug: string, title: string][] = [
   ["game-night", "Game Night"],
   ["tournaments", "Tournaments"],
   ["bracket", "1v1 Bracket"],
-  ["balance-teams", "Balance Teams"],
-  ["draft", "Map Draft"],
+  ["tonight", "Tonight"],
   ["superlatives", "Records"],
   ["team-stats", "Team Stats"],
   ["general-stats", "General Stats"],
@@ -35,7 +34,6 @@ const PAGES: [slug: string, title: string][] = [
   ["player-rating-trend", "Rating Trend"],
   ["map-stats", "Map Stats"],
   ["map-voting", "Map Voting"],
-  ["choose-map", "Choose Map"],
   ["manage-maps", "Manage Maps"],
   ["account", "Account"],
 ]

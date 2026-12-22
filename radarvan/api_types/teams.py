@@ -39,6 +39,22 @@ class TeamStatsResponse(BaseModel):
     groups: list[TeamSizeGroup]
 
 
+class SplitRecord(BaseModel):
+    """Results between two exact teams."""
+
+    team1: list[str]
+    team2: list[str]
+    team1_wins: int
+    team2_wins: int
+
+
+class RosterHistory(BaseModel):
+    # Teammate pairs within the roster, most games first.
+    pairs: list[TeamRecord]
+    # Every way exactly this roster has been split into two teams.
+    splits: list[SplitRecord]
+
+
 class PairWinLoss(BaseModel):
     general1: General
     general2: General

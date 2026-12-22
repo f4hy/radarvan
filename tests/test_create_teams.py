@@ -159,6 +159,17 @@ def test_balance_teams_only_reports_the_favoured_side(rated_games) -> None:
     assert all(set(team) <= FOUR for team in scores)
 
 
+def test_balance_teams_reports_calibrated_odds(rated_games) -> None:
+    """These numbers are shown to people, and predict_win's are not fit for that."""
+    scores = create_teams.balance_teams(rated_games, player_list=FOUR)
+    rated = create_teams.rate_roster(
+        FOUR, player_rating.compute_player_ratings(rated_games)
+    )
+    for team, score in scores.items():
+        sides = [[rated[p] for p in team], [rated[p] for p in FOUR - set(team)]]
+        assert score == pytest.approx(player_rating.displayed_win_probs(sides)[0])
+
+
 def test_balance_teams_covers_every_distinct_split(rated_games) -> None:
     """Four players make three distinct 2v2 splits; each must be represented.
 

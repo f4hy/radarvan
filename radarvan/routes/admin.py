@@ -2,11 +2,12 @@
 
 Two routers, because there are two kinds of caller:
 
-- ``router`` - the read-only debug/override *listings*, at the normal tier so
-  the DebugData page can reach them with the key the browser ships.
-- ``session_router`` - every mutating operation, included in main.py *without*
-  the API-key dependency because the credential is a signed session cookie.
-  The reparse button on the DebugData page carries ``ADMIN_LOGIN``; everything
+- ``router`` - read-only listings, at the normal tier: any visitor can call
+  them with the key the browser ships.
+- ``session_router`` - every mutating operation, plus reads that expose
+  uploader identifiers. Included in main.py *without* the API-key dependency
+  because the credential is a signed session cookie. The DebugData page's
+  row dump and reparse button carry ``ADMIN_LOGIN``; everything
   else - scrape, backfill, bulk reparse, override, delete - carries
   ``OPS_ADMIN``, which is what the
   admin control panel drives.
@@ -66,8 +67,8 @@ router = APIRouter(tags=["admin"])
 
 # Admin actions driven from the UI. Included in main.py *without* the API-key
 # dependency: the browser sends a session cookie, not an admin key. Every route
-# here must carry `dependencies=OPS_ADMIN` (or `ADMIN_LOGIN` for the DebugData
-# reparse button) - the router itself has no gate of its own.
+# here must carry `dependencies=OPS_ADMIN` (or `ADMIN_LOGIN` for what the
+# DebugData page uses) - the router itself has no gate of its own.
 session_router = APIRouter(tags=["admin"])
 
 
@@ -111,7 +112,8 @@ def scrape(
     return {"scheduled": "ok"}
 
 
-@router.get("/api/debug/match/{match_id}")
+# Admin-only: replay_files rows carry the uploader's mac_id and board_id.
+@session_router.get("/api/debug/match/{match_id}", dependencies=ADMIN_LOGIN)
 def debug_match(
     match_id: int,
     replay_manager: ReplayManager = Depends(get_replay_manager),
