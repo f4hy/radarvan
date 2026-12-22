@@ -5,9 +5,12 @@ Limits are enforced here (not in the schema): a user may cast at most
 voted or vetoed but not both - setting one replaces the other on that map.
 """
 
+from datetime import UTC, datetime
+from typing import NamedTuple
+
 from sqlalchemy import func, select
 
-from ..db import MapVote
+from ..db import MapVote, User
 
 from .base import BaseRepo
 
@@ -23,6 +26,12 @@ class VoteLimitExceeded(Exception):
         self.choice = choice
         self.limit = limit
         super().__init__(f"You can {choice} at most {limit} maps for this player count")
+
+
+class LastVote(NamedTuple):
+    player_name: str
+    discord_id: str
+    voted_at: datetime | None
 
 
 class MapVoteRepo(BaseRepo):
@@ -59,6 +68,21 @@ class MapVoteRepo(BaseRepo):
             votes, vetoes = result.get(map_name, (0, 0))
             result[map_name] = (count, vetoes) if choice == "vote" else (votes, count)
         return result
+
+    def last_votes(self) -> list[LastVote]:
+        """When each claimed player last cast a vote or veto they still hold."""
+        rows = self.session.execute(
+            select(User.player_name, User.discord_id, func.max(MapVote.created_at))
+            .outerjoin(MapVote, MapVote.user_id == User.id)
+            .where(User.player_name.is_not(None))
+            .group_by(User.id)
+            .order_by(User.player_name)
+        ).all()
+        return [
+            LastVote(name, discord_id, voted_at)
+            for name, discord_id, voted_at in rows
+            if name
+        ]
 
     def _count(self, user_id: int, player_count: int, choice: str) -> int:
         return (
@@ -107,6 +131,8 @@ class MapVoteRepo(BaseRepo):
                 raise VoteLimitExceeded(choice, limit)
             if row is not None:
                 row.choice = choice
+                # created_at dates the current choice, so a flip is a fresh vote.
+                row.created_at = datetime.now(UTC)
             else:
                 self.session.add(
                     MapVote(
