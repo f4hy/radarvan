@@ -27,6 +27,11 @@ MAP_NAME_CASES = [
     "Dust Devil",
     "[RANK] Barren Badlands Balanced ZH v2",
     "Oxygen 1",
+    # Publisher tags: stacked, unspaced, trailing, and nothing but a tag.
+    "[rank] [nmc 2x2] coastline wold",
+    "[go][rank] arctic lagoon zh v2",
+    "coral islands [wbc2020]",
+    "[rank]",
     # ".map" mid-name.
     "maps/the.mapper zh v1",
     "the.map.map",
@@ -71,6 +76,12 @@ def test_display_keeps_case_and_interior_whitespace() -> None:
     assert map_display_name("userdata/maps/Green   Pastures") == "Green   Pastures"
     assert map_display_name("maps/Tournament Desert.map") == "Tournament Desert"
     assert map_display_name("a/b/c/Foo.MAP") == "Foo"
+
+
+def test_display_drops_leading_tags_but_the_key_keeps_them() -> None:
+    assert map_display_name("maps/[rank] [nmc 2x2] maguso") == "maguso"
+    assert map_display_name("arizona [wbc2020]") == "arizona [wbc2020]"
+    assert map_key("[rank] icy frontier zh v1") != map_key("icy frontier zh v1")
 
 
 def test_only_a_trailing_map_suffix_is_stripped() -> None:

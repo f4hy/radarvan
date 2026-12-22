@@ -339,7 +339,7 @@ def download_filename(match: MatchInfo) -> str:
         if match.composition is not None
         else "v".join(str(len(names)) for names in side_names)
     )
-    map_name = _safe_part(map_display_name(match.map))
+    map_name = _safe_part(map_full_name(match.map))
     return f"{match.date.isoformat()}-{game_format}-{matchup}-{map_name}-{match.id}.rep"
 
 
@@ -347,12 +347,21 @@ def download_filename(match: MatchInfo) -> str:
 _MAP_SUFFIX = re.compile(r"\.map$", re.IGNORECASE)
 
 
-def map_display_name(name: str) -> str:
-    """The map as a human reads it: path and ``.map`` suffix off, case kept."""
+# "[rank] ", "[go][rank] ", "[rank] [nmc 2x2] ": who published the map, not its name.
+_MAP_TAGS = re.compile(r"^(\s*\[[^\]]*\])+\s*(?=\S)")
+
+
+def map_full_name(name: str) -> str:
+    """The map's own name, path and ``.map`` suffix off. Use it for links and lookups."""
     return _MAP_SUFFIX.sub("", map_basename(name))
+
+
+def map_display_name(name: str) -> str:
+    """The full name without its leading ``[tags]``. Not unique: only for showing."""
+    return _MAP_TAGS.sub("", map_full_name(name))
 
 
 def map_key(name: str) -> str:
     """Join key between a Match.map path and a MapData.map_name."""
     # Mirrored in src/lib/mapName.ts; tests/test_map_key_parity.py pins the pair.
-    return normalize_map_name(map_display_name(name))
+    return normalize_map_name(map_full_name(name))

@@ -9,7 +9,7 @@
     {
       "input": "userdata/maps/[rank] territorial dispute zh v1",
       "key": "[rank]territorialdisputezhv1",
-      "display": "[rank] territorial dispute zh v1"
+      "display": "territorial dispute zh v1"
     },
     {
       "input": "maps/tournament island",
@@ -44,12 +44,32 @@
     {
       "input": "[RANK] Barren Badlands Balanced ZH v2",
       "key": "[rank]barrenbadlandsbalancedzhv2",
-      "display": "[RANK] Barren Badlands Balanced ZH v2"
+      "display": "Barren Badlands Balanced ZH v2"
     },
     {
       "input": "Oxygen 1",
       "key": "oxygen1",
       "display": "Oxygen 1"
+    },
+    {
+      "input": "[rank] [nmc 2x2] coastline wold",
+      "key": "[rank][nmc2x2]coastlinewold",
+      "display": "coastline wold"
+    },
+    {
+      "input": "[go][rank] arctic lagoon zh v2",
+      "key": "[go][rank]arcticlagoonzhv2",
+      "display": "arctic lagoon zh v2"
+    },
+    {
+      "input": "coral islands [wbc2020]",
+      "key": "coralislands[wbc2020]",
+      "display": "coral islands [wbc2020]"
+    },
+    {
+      "input": "[rank]",
+      "key": "[rank]",
+      "display": "[rank]"
     },
     {
       "input": "maps/the.mapper zh v1",

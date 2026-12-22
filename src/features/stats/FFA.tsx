@@ -30,6 +30,7 @@ import { GeneralAvatar } from "../../components/Generals"
 import { toGeneralName } from "../../lib/general_utils"
 import type { FFAStats, FFAPlayerStat } from "../../api/types.gen"
 import { getFfaStatsApiFfastatsGetOptions } from "../../api/@tanstack/react-query.gen"
+import { mapFullName, mapLabeler } from "../../lib/mapName"
 import { formatPercent } from "../../lib/utils"
 
 function InfoTip(props: { title: string }) {
@@ -305,13 +306,9 @@ function GeneralWinRates(props: { stats: FFAStats }) {
 
 // --- Maps -----------------------------------------------------------------
 
-function mapBasename(map: string): string {
-  const parts = map.split("/")
-  return parts[parts.length - 1] || map
-}
-
 function MapBreakdown(props: { stats: FFAStats }) {
   if (props.stats.mapStats.length === 0) return null
+  const mapLabel = mapLabeler(props.stats.mapStats.map((m) => m.map))
   return (
     <Box sx={{ mb: 2 }}>
       <Stack
@@ -342,7 +339,9 @@ function MapBreakdown(props: { stats: FFAStats }) {
           <TableBody>
             {props.stats.mapStats.map((m) => (
               <TableRow key={m.map} hover>
-                <TableCell>{mapBasename(m.map)}</TableCell>
+                <TableCell title={mapFullName(m.map)}>
+                  {mapLabel(m.map)}
+                </TableCell>
                 <TableCell align="right">{m.games}</TableCell>
                 <TableCell align="right">{m.avgPlayers.toFixed(1)}</TableCell>
               </TableRow>
