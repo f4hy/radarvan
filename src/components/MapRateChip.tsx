@@ -3,6 +3,7 @@ import Chip from "@mui/material/Chip"
 import Tooltip from "@mui/material/Tooltip"
 import { Link } from "react-router"
 import type { MapEntry } from "../lib/mapGeneralStats"
+import { mapFullName } from "../lib/mapName"
 import { displayMapName, winRate } from "../lib/utils"
 
 // A best/worst-map chip that truncates the map name and never the percentage,
@@ -44,7 +45,7 @@ export default function MapRateChip(props: {
   } as const
   return (
     <Tooltip
-      title={`${name}: ${entry.wins}W–${entry.losses}L (${total} games)${props.hint ? ` — ${props.hint}` : ""}`}
+      title={`${mapFullName(entry.mapName)}: ${entry.wins}W–${entry.losses}L (${total} games)${props.hint ? ` — ${props.hint}` : ""}`}
     >
       {props.to !== undefined ? (
         <Chip {...common} component={Link} to={props.to} clickable />

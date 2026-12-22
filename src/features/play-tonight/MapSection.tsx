@@ -19,10 +19,9 @@ import { Link as RouterLink } from "react-router"
 import { getVotePageApiMapVotePlayerCountGetOptions } from "../../api/@tanstack/react-query.gen"
 import type { MapVoteOption, PlayerEnum } from "../../api/types.gen"
 import { MapThumbnail } from "../../components/Map"
-import { mapKey } from "../../lib/mapName"
+import { mapKey, mapLabeler } from "../../lib/mapName"
 import { prefersReducedMotion } from "../../lib/motion"
 import { useErrorSnackbar } from "../../lib/useErrorSnackbar"
-import { displayMapName } from "../../lib/utils"
 import {
   type ChooseMapCandidate,
   type ChooseMapResult,
@@ -47,6 +46,7 @@ function revealProgress(i: number, count: number): number {
 
 function CandidateRow(props: {
   candidate: ChooseMapCandidate
+  label: string
   highlighted: boolean
   winner: boolean
 }) {
@@ -84,7 +84,7 @@ function CandidateRow(props: {
           textDecoration: candidate.eligible ? undefined : "line-through",
         }}
       >
-        {displayMapName(candidate.map_name)}
+        {props.label}
       </Typography>
       {candidate.recently_played && (
         <Chip
@@ -193,6 +193,7 @@ function MapDraw(props: {
   }
 
   const running = phase === "reveal" || phase === "spin"
+  const mapLabel = mapLabeler(candidates.map((c) => c.map_name))
   const listed =
     phase === "reveal"
       ? candidates.slice(0, revealed)
@@ -256,6 +257,7 @@ function MapDraw(props: {
             <CandidateRow
               key={c.map_name}
               candidate={c}
+              label={mapLabel(c.map_name)}
               highlighted={spotlight === c.map_name}
               winner={phase === "done" && result?.chosen_map === c.map_name}
             />
@@ -287,6 +289,7 @@ export default function MapSection(props: {
     }),
   )
   const options = data?.maps ?? []
+  const mapLabel = mapLabeler(options.map((o) => o.map_name))
   const picked = options.find((o) => map && mapKey(o.map_name) === mapKey(map))
   return (
     <Section title="Map" hint={`Maps for ${roster.length} players.`}>
@@ -294,9 +297,7 @@ export default function MapSection(props: {
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
           <MapThumbnail mapname={map} size={72} />
           <Box>
-            <Typography sx={{ fontWeight: 700 }}>
-              {displayMapName(map)}
-            </Typography>
+            <Typography sx={{ fontWeight: 700 }}>{mapLabel(map)}</Typography>
             {picked && (
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 {playedLabel(picked)}
@@ -316,7 +317,7 @@ export default function MapSection(props: {
         options={options}
         value={picked ?? null}
         onChange={(_e, option) => onChange(option?.map_name ?? null)}
-        getOptionLabel={(o) => displayMapName(o.map_name)}
+        getOptionLabel={(o) => mapLabel(o.map_name)}
         getOptionKey={(o) => o.map_name}
         isOptionEqualToValue={(a, b) => a.map_name === b.map_name}
         renderOption={({ key, ...optionProps }, o) => (
@@ -326,7 +327,7 @@ export default function MapSection(props: {
             {...optionProps}
             sx={{ display: "flex", gap: 1 }}
           >
-            <span>{displayMapName(o.map_name)}</span>
+            <span>{mapLabel(o.map_name)}</span>
             <Typography
               variant="caption"
               sx={{ color: "text.secondary", ml: "auto" }}

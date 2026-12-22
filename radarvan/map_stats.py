@@ -22,7 +22,7 @@ from .api_types import (
 )
 from . import game_composition
 from .player_records import decided_games, player_records_by
-from .replay_files import map_display_name, map_key
+from .replay_files import map_full_name, map_key
 from . import general_stats as general_stats_module
 from .player_ids import resolve_player_name
 import structlog
@@ -55,7 +55,7 @@ def get_map_stats(games: list[MatchInfo]) -> MapStatsResponse:
             continue
         if game.winning_team < 1:
             continue
-        map_name = map_display_name(game.map)
+        map_name = map_full_name(game.map)
         map_games[map_name] += 1
 
         for player in game.roster().participants:
@@ -110,7 +110,7 @@ def map_player_records(games: Iterable[MatchInfo]) -> list[MapPlayerRecords]:
     games_by_key: dict[str, int] = defaultdict(int)
     for game in games:
         key = map_key(game.map)
-        names_by_key.setdefault(key, map_display_name(game.map))
+        names_by_key.setdefault(key, map_full_name(game.map))
         games_by_key[key] += 1
 
     by_map = [

@@ -162,7 +162,8 @@ def _generate_with_anthropic(prompt: Prompt, kind: str, label: str) -> str:
 
     # A mid-stream refusal leaves partial text behind; never publish it.
     if response.stop_reason == "refusal":
-        category = response.stop_details.category if response.stop_details else None
+        details = response.stop_details
+        category = details.category if details and details.type == "refusal" else None
         raise CommentaryGenerationError(f"model declined (category={category!r})")
 
     text = "".join(block.text for block in response.content if block.type == "text")

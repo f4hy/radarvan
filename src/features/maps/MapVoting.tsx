@@ -23,7 +23,7 @@ import { queryFallback } from "../../components/QueryState"
 import PlayerCountPicker from "../../components/PlayerCountPicker"
 import { errorMessage } from "../../lib/apiError"
 import { startDiscordLogin } from "../../lib/auth"
-import { displayMapName } from "../../lib/utils"
+import { mapFullName, mapLabeler } from "../../lib/mapName"
 import {
   getVotePageApiMapVotePlayerCountGetOptions,
   getVotePageApiMapVotePlayerCountGetQueryKey,
@@ -52,10 +52,12 @@ function lastPlayedLabel(days: number | null | undefined): string {
 
 function MapCard({
   option,
+  label,
   disabled,
   onChoose,
 }: {
   option: MapVoteOption
+  label: string
   disabled: boolean
   onChoose: (choice: MapVoteChoice | null) => void
 }) {
@@ -69,9 +71,9 @@ function MapCard({
       <Typography
         variant="subtitle1"
         noWrap
-        title={displayMapName(option.map_name)}
+        title={mapFullName(option.map_name)}
       >
-        {displayMapName(option.map_name)}
+        {label}
       </Typography>
       <Stack
         direction="row"
@@ -207,8 +209,9 @@ export default function MapVoting() {
 
   // Filter over all maps (search reaches everything), then cap how many render.
   const filtered = (page.maps ?? []).filter((option) =>
-    searchKey(displayMapName(option.map_name)).includes(searchKey(query)),
+    searchKey(mapFullName(option.map_name)).includes(searchKey(query)),
   )
+  const mapLabel = mapLabeler((page.maps ?? []).map((m) => m.map_name))
   const visible = showAll ? filtered : filtered.slice(0, MAP_RENDER_CAP)
   const hidden = filtered.length - visible.length
 
@@ -290,6 +293,7 @@ export default function MapVoting() {
             <MapCard
               key={option.map_name}
               option={option}
+              label={mapLabel(option.map_name)}
               disabled={!page.logged_in || pending}
               onChoose={(choice) => choose(option.map_name, choice)}
             />

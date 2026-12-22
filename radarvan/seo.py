@@ -25,7 +25,7 @@ from .dependencies import db_manager
 from .derived import CORPUS, derived
 from .map_stats import MIN_GAMES as MAP_MIN_GAMES
 from .player_ids import PLAYER_NAMES, resolve_player_name
-from .replay_files import map_display_name, map_key
+from .replay_files import map_display_name, map_full_name, map_key
 
 logger = structlog.get_logger(__name__)
 
@@ -237,7 +237,7 @@ def build_index(matches: Mapping[int, MatchInfo]) -> SiteIndex:
         map_games.setdefault(map_key(m.map), []).append(m)
     maps = {
         key: MapEntry(
-            name=map_display_name(games[0].map),
+            name=map_full_name(games[0].map),
             games=len(games),
             last_played=max(g.date for g in games),
         )
@@ -425,15 +425,16 @@ def _map_meta(raw: str, index: SiteIndex) -> PageMeta:
     entry = index.maps.get(map_key(raw))
     if entry is None:
         return _not_found(f"/map-stats?map={raw}")
+    shown = map_display_name(entry.name)
     return PageMeta(
-        title=full_title(f"{entry.name} · Map Stats"),
+        title=full_title(f"{shown} · Map Stats"),
         description=(
-            f"{entry.name} in Command & Conquer Generals Zero Hour: {entry.games} "
+            f"{shown} in Command & Conquer Generals Zero Hour: {entry.games} "
             f"games played, win rates by general and by player."
         ),
         canonical=_href("/map-stats", map=entry.name),
         indexable=entry.games >= MAP_MIN_GAMES,
-        heading=f"{entry.name} - Zero Hour map stats",
+        heading=f"{shown} - Zero Hour map stats",
     )
 
 

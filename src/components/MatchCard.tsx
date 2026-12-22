@@ -32,7 +32,7 @@ import type { MatchInfo, MatchLagFlags, Player } from "../api/types.gen"
 import { useColorMode } from "../lib/ColorModeContext"
 import { toGeneralName } from "../lib/general_utils"
 import { mapStatsHref, matchHref } from "../lib/links"
-import { mapDisplayName } from "../lib/mapName"
+import { mapDisplayName, mapFullName } from "../lib/mapName"
 import type { SxProps, Theme } from "@mui/material/styles"
 import { hoverShadowSx } from "../lib/motion"
 import {
@@ -354,7 +354,8 @@ function MatchHeader(props: {
         <Chip label={props.formatLabel} size="small" variant="outlined" />
         <Link
           component={RouterLink}
-          to={mapStatsHref(mapName)}
+          to={mapStatsHref(mapFullName(match.map))}
+          title={mapFullName(match.map)}
           variant="body2"
           color="inherit"
           underline="hover"
