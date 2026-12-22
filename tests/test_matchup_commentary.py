@@ -393,7 +393,7 @@ def test_generate_with_anthropic_never_returns_text_from_a_refusal(
             content=[TextBlock(type="text", text="**Hype.** The matchup betw")],
             usage=Usage(input_tokens=123, output_tokens=45),
             stop_reason="refusal",
-            stop_details=SimpleNamespace(category="general_harms"),
+            stop_details=SimpleNamespace(type="refusal", category="general_harms"),
             model=anthropic_client.MODEL,
         ),
     )
