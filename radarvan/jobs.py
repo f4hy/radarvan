@@ -49,6 +49,9 @@ JOBS: dict[str, list[Step]] = {
         schedule.compute_game_night_summary,
         schedule.compute_match_blurbs,
     ],
+    # 17:00, noon US Eastern in EST and 1pm in EDT. Scheduler has no weekly
+    # interval, so this runs daily and the step posts only on Wed and Sat.
+    "map_vote_reminder": [schedule.remind_map_votes],
 }
 
 
