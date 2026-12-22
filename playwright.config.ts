@@ -24,7 +24,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI ? 3 : undefined,
   reporter: process.env.CI ? [["html"], ["list"]] : "list",
   // Generous but finite: a hung page should fail the run, not hold it for the
   // job's whole 60-minute budget the way the old config allowed.
