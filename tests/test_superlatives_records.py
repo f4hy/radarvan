@@ -23,6 +23,7 @@ from radarvan.player_rating import GameUpset
 from radarvan.superlatives import (
     MIN_EFFICIENCY_MINUTES,
     get_attendance_stats,
+    get_comeback_stats,
     get_duo_stats,
     get_efficiency_stats,
     get_superweapon_stats,
@@ -33,7 +34,7 @@ from radarvan.superlatives import (
     superlative_data_from_details,
 )
 
-from corpus import cpu, match, observer
+from corpus import TEAM_ONE, TEAM_TWO, cpu, curve_details, match, observer
 
 COMPUTED_AT = date(2026, 2, 1)
 
@@ -267,6 +268,30 @@ def test_no_upsets_no_record() -> None:
 
 
 # --- efficiency floor ------------------------------------------------------
+
+
+def test_the_biggest_comeback_is_one_record_naming_both_sides() -> None:
+    """The biggest choke is the same match seen from the other team."""
+    details = [
+        superlative_data_from_details(curve_details(match_id, probs))
+        for match_id, probs in (
+            (1, [0.5] * 5 + [0.3, 0.6, 0.9]),
+            (2, [0.5] * 5 + [0.1, 0.6, 0.9]),
+        )
+    ]
+    stats = get_comeback_stats(details, COMPUTED_AT)
+    assert [s.match_id for s in stats] == [2]
+    assert stats[0].value == "down to 10.0% to win"
+    for name in (*TEAM_ONE, *TEAM_TWO):
+        assert name in stats[0].stat_name
+
+
+def test_a_low_start_is_not_a_comeback() -> None:
+    """The first minutes are the pre-game prior, not something that happened."""
+    underdog = superlative_data_from_details(
+        curve_details(1, [0.05] * 4 + [0.45, 0.6, 0.9])
+    )
+    assert underdog.winner_min_win_prob == pytest.approx(0.45)
 
 
 def _efficiency_details(match_id: int, *, units: int, name: str = "Skip"):
