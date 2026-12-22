@@ -3146,6 +3146,10 @@ export type Matches = {
      * Matches
      */
     matches: Array<MatchInfo>;
+    /**
+     * Records
+     */
+    records?: Array<PlayerRecord>;
 };
 
 /**
@@ -4175,6 +4179,24 @@ export type PlayerRatings = {
 };
 
 /**
+ * PlayerRecord
+ */
+export type PlayerRecord = {
+    /**
+     * Player
+     */
+    player: string;
+    /**
+     * Wins
+     */
+    wins: number;
+    /**
+     * Losses
+     */
+    losses: number;
+};
+
+/**
  * PlayerRole
  *
  * The kind of slot a player occupied.
@@ -4847,6 +4869,20 @@ export type ReplayWithoutPlayerStats = {
 };
 
 /**
+ * RosterHistory
+ */
+export type RosterHistory = {
+    /**
+     * Pairs
+     */
+    pairs: Array<TeamRecord>;
+    /**
+     * Splits
+     */
+    splits: Array<SplitRecord>;
+};
+
+/**
  * RosterSlot
  *
  * Median wait on one slot over the other players' logs; `freezes` are NETSTALLs (~0.5 s+).
@@ -5344,6 +5380,30 @@ export type ShortPlayerRating = {
 };
 
 /**
+ * SplitRecord
+ *
+ * Results between two exact teams.
+ */
+export type SplitRecord = {
+    /**
+     * Team1
+     */
+    team1: Array<string>;
+    /**
+     * Team2
+     */
+    team2: Array<string>;
+    /**
+     * Team1 Wins
+     */
+    team1_wins: number;
+    /**
+     * Team2 Wins
+     */
+    team2_wins: number;
+};
+
+/**
  * Statistic
  */
 export type Statistic = {
@@ -5430,6 +5490,20 @@ export type TeamSizeGroup = {
      * Teams
      */
     teams: Array<TeamRecord>;
+};
+
+/**
+ * TeamSplit
+ */
+export type TeamSplit = {
+    /**
+     * Team1
+     */
+    team1: Array<PlayerEnum>;
+    /**
+     * Team2
+     */
+    team2: Array<PlayerEnum>;
 };
 
 /**
@@ -6055,6 +6129,10 @@ export type MatchesWritable = {
      * Matches
      */
     matches: Array<MatchInfoWritable>;
+    /**
+     * Records
+     */
+    records?: Array<PlayerRecord>;
 };
 
 /**
@@ -7150,6 +7228,31 @@ export type balanceTeamsApiBalanceTeamsGetResponses = {
 
 export type balanceTeamsApiBalanceTeamsGetResponse = balanceTeamsApiBalanceTeamsGetResponses[keyof balanceTeamsApiBalanceTeamsGetResponses];
 
+export type announceTeamsApiBalanceTeamsAnnouncePostData = {
+    body: TeamSplit;
+    path?: never;
+    query?: never;
+    url: '/api/balance_teams/announce';
+};
+
+export type announceTeamsApiBalanceTeamsAnnouncePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type announceTeamsApiBalanceTeamsAnnouncePostError = announceTeamsApiBalanceTeamsAnnouncePostErrors[keyof announceTeamsApiBalanceTeamsAnnouncePostErrors];
+
+export type announceTeamsApiBalanceTeamsAnnouncePostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type announceTeamsApiBalanceTeamsAnnouncePostResponse = announceTeamsApiBalanceTeamsAnnouncePostResponses[keyof announceTeamsApiBalanceTeamsAnnouncePostResponses];
+
 export type partitionTeamsApiPartitionTeamsTeamSizeGetData = {
     body?: never;
     path: {
@@ -7388,6 +7491,36 @@ export type getTeamStatsApiTeamStatsGetResponses = {
 };
 
 export type getTeamStatsApiTeamStatsGetResponse = getTeamStatsApiTeamStatsGetResponses[keyof getTeamStatsApiTeamStatsGetResponses];
+
+export type getRosterHistoryApiRosterHistoryGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Players
+         */
+        players?: Array<string>;
+    };
+    url: '/api/roster_history/';
+};
+
+export type getRosterHistoryApiRosterHistoryGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type getRosterHistoryApiRosterHistoryGetError = getRosterHistoryApiRosterHistoryGetErrors[keyof getRosterHistoryApiRosterHistoryGetErrors];
+
+export type getRosterHistoryApiRosterHistoryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RosterHistory;
+};
+
+export type getRosterHistoryApiRosterHistoryGetResponse = getRosterHistoryApiRosterHistoryGetResponses[keyof getRosterHistoryApiRosterHistoryGetResponses];
 
 export type getMapStatsApiMapStatsGetData = {
     body?: never;
@@ -7854,40 +7987,6 @@ export type testTournamentReportApiTestTournamentReportTournamentNamePostRespons
 };
 
 export type testTournamentReportApiTestTournamentReportTournamentNamePostResponse = testTournamentReportApiTestTournamentReportTournamentNamePostResponses[keyof testTournamentReportApiTestTournamentReportTournamentNamePostResponses];
-
-export type debugMatchApiDebugMatchMatchIdGetData = {
-    body?: never;
-    path: {
-        /**
-         * Match Id
-         */
-        match_id: number;
-    };
-    query?: never;
-    url: '/api/debug/match/{match_id}';
-};
-
-export type debugMatchApiDebugMatchMatchIdGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type debugMatchApiDebugMatchMatchIdGetError = debugMatchApiDebugMatchMatchIdGetErrors[keyof debugMatchApiDebugMatchMatchIdGetErrors];
-
-export type debugMatchApiDebugMatchMatchIdGetResponses = {
-    /**
-     * Response Debug Match Api Debug Match  Match Id  Get
-     *
-     * Successful Response
-     */
-    200: {
-        [key: string]: unknown;
-    };
-};
-
-export type debugMatchApiDebugMatchMatchIdGetResponse = debugMatchApiDebugMatchMatchIdGetResponses[keyof debugMatchApiDebugMatchMatchIdGetResponses];
 
 export type getMatchJsonUrlApiDebugJsonUrlMatchIdGetData = {
     body?: never;
@@ -9166,6 +9265,40 @@ export type scrapeApiScrapeDaysPostResponses = {
 };
 
 export type scrapeApiScrapeDaysPostResponse = scrapeApiScrapeDaysPostResponses[keyof scrapeApiScrapeDaysPostResponses];
+
+export type debugMatchApiDebugMatchMatchIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Match Id
+         */
+        match_id: number;
+    };
+    query?: never;
+    url: '/api/debug/match/{match_id}';
+};
+
+export type debugMatchApiDebugMatchMatchIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type debugMatchApiDebugMatchMatchIdGetError = debugMatchApiDebugMatchMatchIdGetErrors[keyof debugMatchApiDebugMatchMatchIdGetErrors];
+
+export type debugMatchApiDebugMatchMatchIdGetResponses = {
+    /**
+     * Response Debug Match Api Debug Match  Match Id  Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type debugMatchApiDebugMatchMatchIdGetResponse = debugMatchApiDebugMatchMatchIdGetResponses[keyof debugMatchApiDebugMatchMatchIdGetResponses];
 
 export type matchNetstatsApiAdminMatchMatchIdNetstatsGetData = {
     body?: never;

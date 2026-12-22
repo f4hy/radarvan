@@ -569,7 +569,7 @@ def compute_player_ratings(games: list[MatchInfo]) -> RatingsAndCounts:
     filtered_games = [g for g in games if filter_for_rating(g)]
     # Guests are seeded (see `initialize_player`) regardless of whether
     # they've played - a guest with no games yet still needs an entry, so
-    # `rating_for` answers the first time they're picked on the Balance Teams
+    # `rating_for` answers the first time they're picked on the Tonight
     # page, before their first real game ever lands.
     all_players = _collect_all_players(filtered_games) | GUEST_INITIAL_MU.keys()
     player_ratings = {name: initialize_player(name, model) for name in all_players}

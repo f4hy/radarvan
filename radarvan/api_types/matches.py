@@ -104,8 +104,17 @@ class MatchInfo(BaseModel):
         return self.roster().has_cpu
 
 
+class PlayerRecord(BaseModel):
+    player: str
+    wins: int
+    losses: int
+
+
 class Matches(BaseModel):
     matches: list[MatchInfo]
+    # W/L over the listed games that count (decided, competitive), best first.
+    # Only /api/matches/by_date fills it in.
+    records: list[PlayerRecord] = Field(default_factory=list)
 
 
 class WinnerOverride(BaseModel):

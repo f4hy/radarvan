@@ -55,7 +55,7 @@ def test_the_in_game_spellings_resolve(spelling: str, canonical: str) -> None:
 
 @pytest.mark.parametrize("name", GUESTS)
 def test_a_guest_is_a_selectable_player(name: str) -> None:
-    """`PlayerEnum` - the Balance Teams checkboxes - is generated from
+    """`PlayerEnum` - the Tonight page's roster - is generated from
     `PLAYER_NAMES`, so membership here *is* being on the page."""
     assert name in player_ids.PLAYER_NAMES
     assert name in player_ids.HUMAN_NAMES

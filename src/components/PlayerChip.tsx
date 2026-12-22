@@ -35,10 +35,13 @@ import { playerProfileHref } from "../lib/links"
 export const PlayerDot = React.memo(function PlayerDot(props: {
   color: string
   size?: number
+  /** Chip's `icon` slot injects its spacing class here. */
+  className?: string
 }) {
   const size = props.size ?? 9
   return (
     <span
+      className={props.className}
       style={{
         width: size,
         height: size,
