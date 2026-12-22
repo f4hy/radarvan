@@ -55,7 +55,7 @@ shell or a `.env` file):
 - `DEV=1` — relaxes the session cookie so login works over plain HTTP for local
   development.
 
-Scheduled jobs (scraping, nightly stats, game-night recaps) are not run by the web
+Scheduled jobs (scraping, nightly stats, game-night recaps, map-vote reminders) are not run by the web
 server; Heroku Scheduler runs `python -m radarvan.jobs <job>` on one-off dynos.
 
 Discord OAuth login needs additional variables (`DISCORD_CLIENT_ID`,
