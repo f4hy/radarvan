@@ -5,9 +5,12 @@ import type {
   MapsByPlayerCount,
   MapStatsResponse,
   MapVotePage,
+  MatchDetails,
   MatchInfo,
+  MatchNarrative,
   PlayerProfile,
   PlayerRatingData,
+  PlayerSummary,
   PlayerWrapped,
   RosterHistory,
   ScenarioModelSummary,
@@ -818,4 +821,75 @@ export const WRAPPED = wire<PlayerWrapped>({
     },
   ],
   highlights: [{ label: "Nemesis", value: "Modus" }],
+})
+
+const summary = (Name: string, Team: number, Win: boolean): PlayerSummary => ({
+  Name,
+  Side: "USA",
+  Team,
+  Win,
+  // Unrecorded, as in about a fifth of real matches.
+  Color: "-1",
+  UnitsCreated: {},
+  BuildingsBuilt: {},
+  UpgradesBuilt: {},
+  PowersUsed: {},
+})
+
+export const MATCH_DETAILS = wire<MatchDetails>({
+  matchId: 1,
+  costs: [],
+  apms: [],
+  upgradeEvents: {},
+  stats_data: {},
+  mapName: "maps/tournament island",
+  player_summary: [summary("Skip", 1, true), summary("Neo", 2, false)],
+  killEvents: [
+    {
+      atMinute: 2,
+      killerPlayer: "Neo",
+      victimPlayer: "Skip",
+      x: 10,
+      y: 10,
+      killer: "Tank",
+      victim: "Dozer",
+      damageType: "SHELL",
+      value: 1000,
+    },
+  ],
+  timelineEvents: [
+    {
+      playerName: "Skip",
+      atMinute: 9.8,
+      eventName: "Rank 5",
+      eventType: "rank_up",
+    },
+  ],
+  winProbOverTime: {
+    match_id: 1,
+    team_a_players: ["Neo"],
+    team_b_players: ["Skip"],
+    actual_winner: "team_b",
+    points: [
+      { at_minute: 0, prob_team_a: 0.5 },
+      { at_minute: 4, prob_team_a: 0.7 },
+      { at_minute: 10, prob_team_a: 0.02 },
+    ],
+  },
+})
+
+export const NARRATIVE = wire<MatchNarrative>({
+  matchId: 1,
+  headline: "Skip beat Neo",
+  beats: [
+    { kind: "setup", text: "1v1 on tournament island." },
+    {
+      kind: "first_blood",
+      text: "Neo drew first blood on Skip.",
+      atMinute: 2,
+      playerName: "Neo",
+    },
+    { kind: "turning_point", text: "Turning point for Skip.", atMinute: 4 },
+    { kind: "result", text: "Skip took it at 9.8 minutes." },
+  ],
 })

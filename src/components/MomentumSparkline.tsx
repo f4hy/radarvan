@@ -1,17 +1,5 @@
 import { WIN_COLOR } from "../lib/theme"
 
-/** The eventual winner's win-prob at each point, oriented so a comeback dips
- * then recovers regardless of which side "team A" was. Null if the match
- * has no decisive two-team curve. */
-export function winnerProbSeries(wpot: {
-  actual_winner?: string | null
-  points: Array<{ prob_team_a: number }>
-}): number[] | null {
-  if (!wpot.actual_winner || wpot.points.length < 2) return null
-  const winnerIsA = wpot.actual_winner === "team_a"
-  return wpot.points.map((p) => (winnerIsA ? p.prob_team_a : 1 - p.prob_team_a))
-}
-
 export default function MomentumSparkline(props: {
   points: number[]
   width?: number
