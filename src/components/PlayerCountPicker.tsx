@@ -2,7 +2,7 @@ import Button from "@mui/material/Button"
 import Stack from "@mui/material/Stack"
 import Typography from "@mui/material/Typography"
 
-// Shared "how many players?" chooser used by the Map Voting and Choose Map pages.
+// "How many players?" chooser on the Map Voting page.
 export default function PlayerCountPicker({
   title,
   subtitle,

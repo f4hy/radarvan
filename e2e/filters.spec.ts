@@ -68,14 +68,11 @@ test.describe("a filtered URL is the filtered page", () => {
     // right toggle while querying the unfiltered endpoint.
     const mock = await mockApi(page)
     await page.goto("/game-length?format=2v2&bars=5")
-    await page.waitForLoadState("networkidle")
 
-    const asked = mock.urls.filter((u) =>
-      u.startsWith("/api/duration_distribution"),
-    )
-    expect(asked.length).toBeGreaterThan(0)
-    expect(asked.at(-1)).toContain("game_format=2v2")
-    expect(asked.at(-1)).toContain("bucket_minutes=5")
+    const lastAsked = () =>
+      mock.urls.findLast((u) => u.startsWith("/api/duration_distribution"))
+    await expect.poll(lastAsked).toContain("game_format=2v2")
+    expect(lastAsked()).toContain("bucket_minutes=5")
   })
 })
 

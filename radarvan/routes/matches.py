@@ -2,13 +2,14 @@
 
 from collections import Counter
 from datetime import date
+import functools
 import structlog
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Response
 
 from .. import durations as durations_module
-from .. import match_narrative
+from .. import game_night, match_narrative
 from ..api_types import (
     BuildOrder,
     DurationDistribution,
@@ -17,10 +18,11 @@ from ..api_types import (
     MatchNarrative,
     Matches,
     PlayerName,
+    PlayerRecord,
     MatchLagFlags,
     Team,
 )
-from ..cache import details_from_id, sorted_deduped_matches
+from ..cache import competitive_matches, details_from_id, sorted_deduped_matches
 from ..db_utils import ReplayManager
 from ..dependencies import (
     cache_short,
@@ -29,7 +31,7 @@ from ..dependencies import (
     get_replay_manager,
 )
 from ..matches import filter_matches
-from ..queries import CompetitiveGames, lag_flags_on
+from ..queries import CompetitiveGames, counted_on_night, lag_flags_on
 from ..repositories import MatchBlurbRepo, NetstatsRepo
 
 logger = structlog.get_logger(__name__)
@@ -84,20 +86,27 @@ def get_matches_by_date(
     game_format: str | None = None,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> Matches:
-    """Get all matches for a specific date.
+    """A night's matches, newest first, and each player's record over the ones that count.
 
     When exclude_dev is set, matches sourced from a "dev-" zulu build are omitted.
     The player/map/format filters match ``/api/dates`` - see the note there.
     """
-    replays = sorted_deduped_matches(replay_manager)
+    narrowed = functools.partial(
+        filter_matches,
+        player=player,
+        map_name=map_name,
+        game_format=game_format,
+        exclude_dev=exclude_dev,
+    )
+    everything = sorted_deduped_matches(replay_manager).values()
+    counted = counted_on_night(list(competitive_matches(replay_manager).values()), date)
     return Matches(
-        matches=filter_matches(
-            [r for r in replays.values() if r.date == date],
-            player=player,
-            map_name=map_name,
-            game_format=game_format,
-            exclude_dev=exclude_dev,
-        )
+        matches=narrowed([m for m in everything if m.date == date]),
+        # The same tally as the Game Night standings, so the two pages agree.
+        records=[
+            PlayerRecord(player=line.player, wins=line.wins, losses=line.losses)
+            for line in game_night.player_lines(narrowed(counted), {})
+        ],
     )
 
 

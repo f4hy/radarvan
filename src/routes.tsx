@@ -3,7 +3,6 @@ import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings"
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheck"
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome"
 import BadgeIcon from "@mui/icons-material/Badge"
-import BalanceIcon from "@mui/icons-material/Balance"
 import BoltIcon from "@mui/icons-material/Bolt"
 import CasinoIcon from "@mui/icons-material/Casino"
 import CompareArrowsIcon from "@mui/icons-material/CompareArrows"
@@ -19,7 +18,6 @@ import MilitaryTechIcon from "@mui/icons-material/MilitaryTech"
 import NightlightRoundIcon from "@mui/icons-material/NightlightRound"
 import PersonIcon from "@mui/icons-material/Person"
 import ScienceIcon from "@mui/icons-material/Science"
-import ShuffleIcon from "@mui/icons-material/Shuffle"
 import SportsKabaddiIcon from "@mui/icons-material/SportsKabaddi"
 import TableView from "@mui/icons-material/TableView"
 import UploadFileIcon from "@mui/icons-material/UploadFile"
@@ -68,18 +66,13 @@ export interface AppRoute {
 
 const Account = React.lazy(() => import("./features/account/Account"))
 const AdminPanel = React.lazy(() => import("./features/admin/AdminPanel"))
-const BalanceTeams = React.lazy(
-  () => import("./features/play-tonight/BalanceTeams"),
-)
 const Bracket = React.lazy(() => import("./features/competition/Bracket"))
-const ChooseMap = React.lazy(() => import("./features/play-tonight/ChooseMap"))
 const CompositionPredictor = React.lazy(
   () => import("./features/stats/CompositionPredictor"),
 )
 const DebugData = React.lazy(() => import("./features/admin/DebugData"))
 const MatchNetstats = React.lazy(() => import("./features/admin/MatchNetstats"))
 const NightMvp = React.lazy(() => import("./features/admin/NightMvp"))
-const Draft = React.lazy(() => import("./features/play-tonight/Draft"))
 const FFA = React.lazy(() => import("./features/stats/FFA"))
 const GameLength = React.lazy(() => import("./features/stats/GameLength"))
 const GameNight = React.lazy(() => import("./features/games/GameNight"))
@@ -109,6 +102,7 @@ const PlayerSynergy = React.lazy(
 const Powers = React.lazy(() => import("./features/stats/Powers"))
 const Superlatives = React.lazy(() => import("./features/stats/Superlatives"))
 const TeamStats = React.lazy(() => import("./features/players/TeamStats"))
+const Tonight = React.lazy(() => import("./features/play-tonight/Tonight"))
 const Tournaments = React.lazy(
   () => import("./features/competition/Tournaments"),
 )
@@ -117,8 +111,7 @@ const Wrapped = React.lazy(() => import("./features/players/Wrapped"))
 // Grouped by the question you arrived with, and ordered by traffic — groups and
 // the pages within them: Games is what happened, Competition the running 1v1
 // bracket, Players is people and pairings, Stats is the game itself (generals,
-// records), Play tonight sets up the next game (Choose Map lives there, not in
-// Maps — it draws tonight's map), Maps is the pool.
+// records), Play tonight sets up the next game, Maps is the pool.
 const HEADING_ORDER = [
   "Games",
   "Competition",
@@ -290,30 +283,12 @@ export const ROUTES: AppRoute[] = [
   },
   // Play tonight
   {
-    slug: "balance-teams",
-    title: "Balance Teams",
-    icon: <BalanceIcon />,
-    heading: "Play tonight",
-    gate: "public",
-    Component: BalanceTeams,
-  },
-  {
-    // Was "Skip In and Out" in the nav while the page called itself "Map
-    // Draft" — one name now, and it says what the page does.
-    slug: "draft",
-    title: "Map Draft",
+    slug: "tonight",
+    title: "Tonight",
     icon: <CasinoIcon />,
     heading: "Play tonight",
     gate: "public",
-    Component: Draft,
-  },
-  {
-    slug: "choose-map",
-    title: "Choose Map",
-    icon: <ShuffleIcon />,
-    heading: "Play tonight",
-    gate: "public",
-    Component: ChooseMap,
+    Component: Tonight,
   },
   // Maps
   {
@@ -398,12 +373,20 @@ export const ROUTES: AppRoute[] = [
 // The landing page: the latest night's story rather than the raw match log.
 export const DEFAULT_ROUTE = ROUTES[0]
 
+// Pages folded into another one. Their links are still in Discord, so they
+// redirect. Mirrored by seo.py's RETIRED_SLUGS.
+export const RETIRED_SLUGS: Record<string, string> = {
+  "balance-teams": "tonight",
+  "choose-map": "tonight",
+  draft: "tonight",
+}
+
 const BY_SLUG = new Map(ROUTES.map((r) => [r.slug, r]))
 
 export function routeBySlug(
   slug: string | null | undefined,
 ): AppRoute | undefined {
-  return slug ? BY_SLUG.get(slug) : undefined
+  return slug ? BY_SLUG.get(RETIRED_SLUGS[slug] ?? slug) : undefined
 }
 
 /** The query param the app used to route on, before paths. A link pasted into

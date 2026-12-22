@@ -171,6 +171,7 @@ NORMAL_TIER_MUTATIONS = {
     ("POST", "/api/upload_replay"),  # the game client's ingestion path
     ("POST", "/api/map_summary/"),  # pre-game summary for a hypothetical matchup
     ("POST", "/api/draft/randomize"),  # draft randomization
+    ("POST", "/api/balance_teams/announce"),  # posts the chosen teams to Discord
     ("POST", "/api/predict"),  # win prediction from raw features
 }
 
@@ -296,15 +297,19 @@ def test_known_ops_routes_are_elevated(path: str) -> None:
         "/api/matches/by_date/{date}",
         "/api/details/{match_id}",
         "/api/playerstats",
-        "/api/debug/match/{match_id}",
         "/api/overrides",
     ],
 )
 def test_reads_stay_normal_tier(path: str) -> None:
-    """Read-only routes are never elevated - including the debug listings the
-    DebugData page loads with the browser's normal-tier key."""
+    """Reads the app makes for every visitor stay reachable with the browser's key."""
     route = next(r for _, r in _all_routes() if r.path == path)
     assert not _is_elevated(route)
+
+
+def test_debug_match_is_admin_only() -> None:
+    """It dumps whole replay_files rows, including uploader hardware ids."""
+    route = next(r for _, r in _all_routes() if r.path == "/api/debug/match/{match_id}")
+    assert _is_elevated(route)
 
 
 # --- admin actions the UI drives -------------------------------------------

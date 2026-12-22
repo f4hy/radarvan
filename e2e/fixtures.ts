@@ -9,6 +9,7 @@ import type {
   PlayerProfile,
   PlayerRatingData,
   PlayerWrapped,
+  RosterHistory,
   ScenarioModelSummary,
   ScenarioPrediction,
   Superlatives,
@@ -88,6 +89,25 @@ export const TEAM_STATS = wire<TeamStatsResponse>({
     {
       size: 2,
       teams: [{ players: ["Skip", "CoreDawg"], wins: 7, losses: 3 }],
+    },
+  ],
+})
+
+// Keyed by the favoured side, for a roster of Skip, CoreDawg, Neo and Syn.
+export const TEAM_BALANCE = {
+  "Skip,Neo": 0.52,
+  "CoreDawg,Skip": 0.55,
+  "Skip,Syn": 0.81,
+}
+
+export const ROSTER_HISTORY = wire<RosterHistory>({
+  pairs: [{ players: ["Neo", "Skip"], wins: 30, losses: 12 }],
+  splits: [
+    {
+      team1: ["CoreDawg", "Syn"],
+      team2: ["Neo", "Skip"],
+      team1_wins: 2,
+      team2_wins: 5,
     },
   ],
 })

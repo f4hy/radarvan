@@ -164,6 +164,23 @@ def test_legacy_page_link_redirects(client: TestClient) -> None:
     assert resp.headers["location"] == "/game-night"
 
 
+@pytest.mark.parametrize("slug", sorted(seo.RETIRED_SLUGS))
+def test_retired_pages_redirect_to_their_replacement(
+    client: TestClient, slug: str
+) -> None:
+    target = f"/{seo.RETIRED_SLUGS[slug]}"
+    for link in (f"/{slug}", f"/?page={slug}"):
+        response = client.get(link, follow_redirects=False)
+        assert (response.status_code, response.headers["location"]) == (301, target)
+
+
+def test_frontend_retires_the_same_pages() -> None:
+    routes = (ROOT / "src" / "routes.tsx").read_text()
+    block = routes.split("RETIRED_SLUGS", 1)[1].split("}", 1)[0]
+    pairs = re.findall(r'"?([\w-]+)"?: "([\w-]+)"', block)
+    assert dict(pairs) == seo.RETIRED_SLUGS
+
+
 def test_trailing_slash_redirects(client: TestClient) -> None:
     resp = client.get("/matches/?x=1")
     assert resp.status_code == 301

@@ -164,7 +164,7 @@ export default function GameMap(props: {
   const [dataRequested, setDataRequested] = React.useState(false)
   const containerRef = React.useRef<HTMLDivElement>(null)
 
-  // Only the Draft page's download button (the one showDownload call site)
+  // Only the Tonight page's download button (the one showDownload call site)
   // reaches the screenshot library, so it is imported on click rather than at
   // module scope — GameMap itself renders on the landing page.
   async function downloadScreenshot() {
