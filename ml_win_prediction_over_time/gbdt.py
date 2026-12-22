@@ -56,30 +56,14 @@ def export_gbdt(
     """Write the ONNX graph; return the max abs gap to sklearn on ``check`` rows."""
     import onnxruntime as ort
     from skl2onnx import to_onnx
-    from skl2onnx.common import tree_ensemble
     from skl2onnx.common.data_types import FloatTensorType
 
-    # skl2onnx 1.20 passes a Python bool for leaves' missing-value flag, which
-    # onnx >= 1.20 rejects in an ints attribute ("Expected an int, got a boolean").
-    add_node = tree_ensemble.add_node
-
-    def _int_missing(*args, nodes_missing_value_tracks_true=0, **kwargs):  # type: ignore[no-untyped-def]
-        return add_node(
-            *args,
-            nodes_missing_value_tracks_true=int(nodes_missing_value_tracks_true),
-            **kwargs,
-        )
-
-    tree_ensemble.add_node = _int_missing
-    try:
-        onx = to_onnx(
-            clf,
-            initial_types=[("x", FloatTensorType([None, check.shape[1]]))],
-            options={id(clf): {"zipmap": False}},
-            target_opset={"": 17, "ai.onnx.ml": 3},
-        )
-    finally:
-        tree_ensemble.add_node = add_node
+    onx = to_onnx(
+        clf,
+        initial_types=[("x", FloatTensorType([None, check.shape[1]]))],
+        options={id(clf): {"zipmap": False}},
+        target_opset={"": 17, "ai.onnx.ml": 3},
+    )
     path.write_bytes(onx.SerializeToString())
     sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
     onnx_p = sess.run([GBDT_OUTPUT], {"x": check})[0][:, 1]

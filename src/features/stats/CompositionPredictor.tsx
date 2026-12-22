@@ -44,6 +44,7 @@ import {
   NEUTRAL_COLOR,
   WIN_COLOR,
 } from "../../lib/theme"
+import { mapDisplayName, mapLabeler } from "../../lib/mapName"
 import { useUrlChoice, useUrlParam, useUrlPatch } from "../../lib/useUrlState"
 
 const FORMATS = ["1v1", "2v2", "3v3", "4v4"] as const
@@ -199,13 +200,18 @@ function MapPicker(props: {
     [props.maps, props.players],
   )
   const selected = options.find((m) => m.key === props.value) ?? null
+  const mapLabel = React.useMemo(
+    () => mapLabeler(options.map((m) => m.key)),
+    [options],
+  )
   return (
     <Autocomplete
       size="small"
       options={options}
       value={selected}
       filterOptions={mapFilter}
-      getOptionLabel={(m) => m.key}
+      getOptionLabel={(m) => mapLabel(m.key)}
+      getOptionKey={(m) => m.key}
       isOptionEqualToValue={(a, b) => a.key === b.key}
       onChange={(_, m) => props.onChange(m?.key ?? null)}
       renderOption={(liProps, m) => {
@@ -216,7 +222,7 @@ function MapPicker(props: {
               direction="row"
               sx={{ width: "100%", justifyContent: "space-between" }}
             >
-              <span>{m.key}</span>
+              <span>{mapLabel(m.key)}</span>
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
                 {m.trainingGames} games
               </Typography>
@@ -344,7 +350,7 @@ function Headline({ prediction }: { prediction: ScenarioPrediction }) {
             ? ` This exact lineup: ${prediction.support.exactTeamAWins}–${prediction.support.exactGames - prediction.support.exactTeamAWins} in ${prediction.support.exactGames} real games.`
             : " This exact lineup has never been played.")}
         {prediction.map &&
-          ` ${prediction.map.key}: ${prediction.map.trainingGames} games${prediction.map.knownGeometry ? "" : ", no geometry"}.`}
+          ` ${mapDisplayName(prediction.map.key)}: ${prediction.map.trainingGames} games${prediction.map.knownGeometry ? "" : ", no geometry"}.`}
       </Typography>
     </Stack>
   )
@@ -459,6 +465,7 @@ function MapComparison(props: {
   selected: string | null
   onPick: (key: string) => void
 }) {
+  const mapLabel = mapLabeler(props.prediction.maps.map((m) => m.key))
   const scale = Math.max(
     0.01,
     ...props.prediction.maps.map((m) =>
@@ -484,7 +491,7 @@ function MapComparison(props: {
             onClick={() => props.onPick(m.key)}
             sx={{ cursor: "pointer" }}
           >
-            <TableCell>{m.key}</TableCell>
+            <TableCell title={m.key}>{mapLabel(m.key)}</TableCell>
             <TableCell align="right">{m.trainingGames}</TableCell>
             <TableCell align="right">{pct(m.probTeamA)}</TableCell>
             <TableCell>

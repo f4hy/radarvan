@@ -78,7 +78,7 @@ import { queryFallback } from "../../components/QueryState"
 import { useIsTournamentAdmin } from "../../lib/AuthContext"
 import { toGeneralName } from "../../lib/general_utils"
 import { usePlayerNav } from "../../lib/links"
-import { mapKey } from "../../lib/mapName"
+import { mapDisplayName, mapKey } from "../../lib/mapName"
 import { usePlayerAccentColor } from "../../lib/PlayerColorsContext"
 import { BILLED_QUERY_OPTIONS, pollWhilePending } from "../../lib/queryClient"
 import {
@@ -280,7 +280,7 @@ function MapPlayerRecordList() {
         <Box key={key}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "baseline" }}>
             <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-              {name}
+              {mapDisplayName(name)}
             </Typography>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
               {record
@@ -312,7 +312,7 @@ function TournamentMapListPanel() {
           <Stack key={mapName} spacing={1}>
             <GameMap mapname={mapName} />
             <Typography variant="subtitle1" noWrap title={mapName}>
-              {mapName}
+              {mapDisplayName(mapName)}
             </Typography>
           </Stack>
         ))}

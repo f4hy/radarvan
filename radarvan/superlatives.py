@@ -23,7 +23,7 @@ from . import win_curve
 from .db_utils import DatabaseManager
 from .player_ids import HUMAN_NAMES, resolve_player_name
 from .player_rating import GameUpset, RatingDailyChange, RatingsAndCounts
-from .replay_files import map_basename
+from .replay_files import map_display_name
 from .timeline_events import BASE_SUPERWEAPON_LAUNCHES
 import structlog
 
@@ -411,13 +411,13 @@ def get_map_duration_stats(
             stat_name="🗺️ Longest Average Game Map",
             date_computed=computed_at,
             value=_fmt_duration(eligible[longest_map]),
-            player=map_basename(longest_map),
+            player=map_display_name(longest_map),
         ),
         Statistic(
             stat_name="🗺️ Shortest Average Game Map",
             date_computed=computed_at,
             value=_fmt_duration(eligible[shortest_map]),
-            player=map_basename(shortest_map),
+            player=map_display_name(shortest_map),
         ),
     ]
 

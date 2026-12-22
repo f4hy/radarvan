@@ -37,7 +37,8 @@ import { gameNightHref } from "../../lib/links"
 import { staggerSx } from "../../lib/motion"
 import { usePlayerColors } from "../../lib/PlayerColorsContext"
 import { useUrlPatch } from "../../lib/useUrlState"
-import { displayMapName, localDate, winRateTone } from "../../lib/utils"
+import { mapLabeler } from "../../lib/mapName"
+import { localDate, winRateTone } from "../../lib/utils"
 
 type GameFormat = (typeof ALL_FORMATS)[number]
 
@@ -296,6 +297,10 @@ function MatchFilterBar(props: {
     () => Object.keys(colors).sort(),
     [colors],
   )
+  const mapLabel = React.useMemo(
+    () => mapLabeler(props.mapOptions),
+    [props.mapOptions],
+  )
   const cleared = !hasActiveFilters(filters)
   return (
     <>
@@ -311,7 +316,8 @@ function MatchFilterBar(props: {
         options={props.mapOptions}
         value={filters.mapName}
         onChange={(_, mapName) => onChange({ ...filters, mapName })}
-        getOptionLabel={displayMapName}
+        getOptionLabel={mapLabel}
+        getOptionKey={(name) => name}
         size="small"
         sx={{ width: { xs: "100%", sm: 260 } }}
         renderInput={(params) => <TextField {...params} label="Map" />}
