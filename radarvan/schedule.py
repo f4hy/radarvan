@@ -1,5 +1,6 @@
 """Scheduled tasks - scrape and register new games, recompute superlatives,
-profiles and the game-night LLM recaps. Run on one-off dynos via ``radarvan.jobs``.
+profiles and the game-night LLM recaps, remind players to vote on maps. Run on
+one-off dynos via ``radarvan.jobs``.
 
 Every job run opens its own DB session via the DatabaseManager: sessions are
 not safe to share between overlapping jobs, and a failed transaction on a
@@ -9,9 +10,9 @@ process-lifetime session would poison every later run.
 from .db_utils import DatabaseManager, ReplayManager
 from .cache import competitive_matches
 from .matches import get_match_infos, register_matches
-from .repositories import BracketRepo, GameNightSummaryRepo, MatchBlurbRepo
+from .repositories import BracketRepo, GameNightSummaryRepo, MapVoteRepo, MatchBlurbRepo
 from . import computed_stats, match_details, queries
-from . import tournament_membership
+from . import tournament_membership, vote_reminder
 from datetime import UTC, date, datetime
 import asyncio
 from . import scrape_games
@@ -23,6 +24,7 @@ from .repositories import NetstatsRepo
 from . import player_profile as player_profile_module
 import structlog
 from .notify import notify_async
+from .utils import GAME_NIGHT_TZ
 
 logger = structlog.get_logger(__name__)
 
@@ -228,3 +230,15 @@ async def compute_match_blurbs(db_manager: DatabaseManager) -> None:
         await match_blurb.generate_night_blurbs(
             night_games, MatchBlurbRepo(replay_manager.session)
         )
+
+
+async def remind_map_votes(db_manager: DatabaseManager) -> None:
+    """Post how stale each player's map votes are, on reminder days only."""
+    now = datetime.now(GAME_NIGHT_TZ)
+    if not vote_reminder.is_reminder_day(now.date()):
+        logger.info("not a map vote reminder day")
+        return
+    with db_manager.get_replay_manager() as replay_manager:
+        last_votes = MapVoteRepo(replay_manager.session).last_votes()
+    if last_votes:
+        await notify_async(vote_reminder.reminder_message(last_votes, now))

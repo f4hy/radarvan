@@ -35,7 +35,7 @@ const CATEGORY_ORDER: Category[] = [
     keywords: ["Total Games", "2v2 Games", "3v3 Games", "4v4 Games"],
   },
   { label: "Ratings", keywords: ["Rating", "Record"] },
-  { label: "Momentum", keywords: ["Upset", "Comeback", "Choke"], cols: 3 },
+  { label: "Momentum", keywords: ["Upset", "Comeback"], cols: 3 },
   { label: "Streaks", keywords: ["Streak", "Game Night"] },
   { label: "Maps", keywords: ["Map"] },
   { label: "Match Duration", keywords: ["Longest", "Shortest"], cols: 3 },

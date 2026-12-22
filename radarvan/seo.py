@@ -93,14 +93,10 @@ PAGES: dict[str, StaticPage] = {
         "Our Generals Zero Hour 1v1 double-elimination bracket, with schedule, "
         "results and predictions.",
     ),
-    "balance-teams": StaticPage(
-        "Balance Teams",
-        "Split tonight's players into fair Zero Hour teams.",
-        priority=0.3,
-    ),
-    "draft": StaticPage(
-        "Map Draft",
-        "Draft a C&C Generals Zero Hour map and starting positions for tonight.",
+    "tonight": StaticPage(
+        "Tonight",
+        "Set up tonight's C&C Generals Zero Hour games: pick who is playing, "
+        "then get fair teams, a map, starting positions and generals.",
         priority=0.3,
     ),
     "superlatives": StaticPage(
@@ -171,11 +167,6 @@ PAGES: dict[str, StaticPage] = {
         "Vote on the Generals Zero Hour maps we play.",
         priority=0.3,
     ),
-    "choose-map": StaticPage(
-        "Choose Map",
-        "Pick a random C&C Generals Zero Hour map for tonight.",
-        priority=0.3,
-    ),
     # Rating-derived, admin, or per-user: reachable, never indexed.
     "player-rating-trend": StaticPage("Rating Trend", "", indexable=False),
     "player-rating": StaticPage("Player Ratings", "", indexable=False),
@@ -189,6 +180,13 @@ PAGES: dict[str, StaticPage] = {
     "match": StaticPage("Match", "", indexable=False),
 }
 DEFAULT_SLUG = "game-night"
+# Pages folded into another one, whose links are still out there. Mirrors
+# routes.tsx's RETIRED_SLUGS.
+RETIRED_SLUGS = {
+    "balance-teams": "tonight",
+    "choose-map": "tonight",
+    "draft": "tonight",
+}
 LEGACY_PAGE_PARAM = "page"
 
 GENERAL_NAMES = {
@@ -460,6 +458,7 @@ def _static_meta(slug: str) -> PageMeta:
 def _legacy_redirect(query: Mapping[str, str]) -> str:
     # Mirrors App.tsx's LegacyPageRedirect, unknown slug -> DEFAULT_SLUG included.
     slug = query[LEGACY_PAGE_PARAM].lower()
+    slug = RETIRED_SLUGS.get(slug, slug)
     target = slug if slug in PAGES and slug != "match" else DEFAULT_SLUG
     rest = {k: v for k, v in query.items() if k != LEGACY_PAGE_PARAM}
     return _href(f"/{target}", **rest)
@@ -621,6 +620,8 @@ def shell_page(template: str, path: str, query_string: str) -> ShellPage:
             + quote(path.strip("/"), safe="/")
             + (f"?{query_string}" if query_string else ""),
         )
+    if retired := RETIRED_SLUGS.get(path.strip("/").lower()):
+        return ShellPage(status=301, location=_href(f"/{retired}", **query))
     if path == "/index.html":
         path = "/"
     meta = page_meta(path, query, load_index)
