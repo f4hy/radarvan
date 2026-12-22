@@ -197,9 +197,5 @@ sklearn-free: onnxruntime plus this package's torch-free modules.
 - **The blend rule is written twice.** The GRU+GBDT average appears by hand in
   `winprob_inference` and in `rolling_eval`. Building the GBDT into the single
   ONNX graph would leave one definition.
-- **The skl2onnx export carries a workaround.** `gbdt.export_gbdt` patches a
-  skl2onnx 1.20 bug (it passes a Python bool where onnx ≥ 1.20 requires an
-  int), and `pyproject.toml` caps skl2onnx below 1.21 so that an upgrade forces
-  someone to check whether the patch is still needed.
 - **Only even two-sided team games are covered.** FFA, more than two teams, and
   uneven teams get no curve.
