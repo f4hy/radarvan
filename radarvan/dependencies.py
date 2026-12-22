@@ -4,7 +4,7 @@ Imported by all routers. Keep this module side-effect free aside from the
 single DB engine + sessionmaker created at import time.
 """
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable
 from enum import StrEnum
 import secrets
 import structlog
@@ -186,20 +186,8 @@ def _is_admin_key(key: str | None) -> bool:
     return _resolve_tier(key) == AccessTier.ADMIN
 
 
-def get_db_session() -> Generator[Session]:
-    """Dependency that provides a database session.
-
-    Automatically handles commit/rollback and cleanup.
-    """
-    session = db_manager.SessionLocal()
-    try:
-        yield session
-        session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
+# One session per request: commits on success, rolls back if the route raises.
+get_db_session = db_manager.get_session
 
 
 async def get_replay_manager(
