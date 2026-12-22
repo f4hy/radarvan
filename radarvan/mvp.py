@@ -183,7 +183,8 @@ def _kept_shares(lost: np.ndarray) -> np.ndarray:
     """Credit for losing less: each player's share of the team's losses, inverted to sum to 1."""
     if len(lost) == 1:
         return np.ones(1)
-    return (1 - _shares(lost)) / (len(lost) - 1)
+    kept: np.ndarray = (1 - _shares(lost)) / (len(lost) - 1)
+    return kept
 
 
 def _contribution(values: np.ndarray, weights: np.ndarray) -> np.ndarray:

@@ -169,9 +169,10 @@ class FeatureStats:
         return cls(names, mean.astype(float).tolist(), std.astype(float).tolist())
 
     def apply(self, x: np.ndarray) -> np.ndarray:
-        return (x[:, self.cols] - np.asarray(self.mean, np.float32)) / np.asarray(
-            self.std, np.float32
-        )
+        mean = np.asarray(self.mean, np.float32)
+        std = np.asarray(self.std, np.float32)
+        scaled: np.ndarray = (x[:, self.cols] - mean) / std
+        return scaled
 
     def save(self, path: Path) -> None:
         path.write_text(
