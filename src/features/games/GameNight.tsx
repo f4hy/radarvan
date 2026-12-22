@@ -110,6 +110,7 @@ function HighlightFrame(props: {
   highlight: GameNightHighlight
   onFocusMatch: (matchId: number) => void
   featured?: boolean
+  fullRowOnPhone?: boolean
   index: number
   children: React.ReactNode
 }) {
@@ -128,8 +129,14 @@ function HighlightFrame(props: {
       sx={[
         {
           p: props.featured ? 2 : 1.5,
-          flex: props.featured ? "1 1 100%" : "1 1 220px",
-          minWidth: props.featured ? 0 : 200,
+          // Two across on a phone, where one per row was a screen and a half.
+          flex: props.featured
+            ? "1 1 100%"
+            : {
+                xs: props.fullRowOnPhone ? "1 1 100%" : "1 1 calc(50% - 12px)",
+                sm: "1 1 220px",
+              },
+          minWidth: props.featured ? 0 : { xs: 0, sm: 200 },
           cursor: clickable ? "pointer" : "default",
         },
         staggerSx(props.index),
@@ -154,26 +161,53 @@ function HighlightCard(props: {
   index: number
 }) {
   const { highlight } = props
+  const points = highlight.points ?? []
+  const hasCurve = points.length > 1
   return (
-    <HighlightFrame {...props}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+    <HighlightFrame {...props} fullRowOnPhone={hasCurve}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "auto 1fr auto",
+          // On a phone the detail runs under the icon, for the width.
+          gridTemplateAreas: {
+            xs: '"icon title curve" "detail detail detail"',
+            sm: '"icon title curve" "icon detail curve"',
+          },
+          alignItems: { xs: "center", sm: "start" },
+        }}
+      >
         <Typography
-          sx={{ fontSize: 20, lineHeight: 1.2, alignSelf: "flex-start" }}
+          sx={{ gridArea: "icon", mr: 1, fontSize: 20, lineHeight: 1.2 }}
         >
           {HIGHLIGHT_ICONS[highlight.kind] ?? "•"}
         </Typography>
-        <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-          <Typography variant="caption" color="text.secondary">
-            {highlight.title}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-            {highlight.detail}
-          </Typography>
-        </Box>
-        {highlight.points && highlight.points.length > 1 && (
-          <MomentumSparkline points={highlight.points} />
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ gridArea: "title" }}
+        >
+          {highlight.title}
+        </Typography>
+        <Typography
+          variant="body2"
+          sx={{ gridArea: "detail", fontWeight: 500 }}
+        >
+          {highlight.detail}
+        </Typography>
+        {hasCurve && (
+          <Box
+            sx={{
+              gridArea: "curve",
+              alignSelf: "center",
+              display: "flex",
+              ml: 1,
+            }}
+          >
+            <MomentumSparkline points={points} />
+          </Box>
         )}
-      </Stack>
+      </Box>
     </HighlightFrame>
   )
 }
