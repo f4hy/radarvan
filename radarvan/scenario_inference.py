@@ -135,7 +135,8 @@ def _probs(
 ) -> np.ndarray:
     """P(team A) per table (point first), averaged over combinations in probability space."""
     c = contributions(model.tables, combos[:, :n], combos[:, n:], map_feat)
-    return (1 / (1 + np.exp(-c.total))).mean(-1)
+    probs: np.ndarray = (1 / (1 + np.exp(-c.total))).mean(-1)
+    return probs
 
 
 def _support(

@@ -42,10 +42,10 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # @vitejs/plugin-react 6.1.2 peers on ^0.152.0; drop this once a
+      # @vitejs/plugin-react 6.4.0 peers on <0.165.0; raise this when a
       # plugin-react release accepts a newer oxc-transform-react.
       - dependency-name: "oxc-transform-react"
-        versions: [">=0.153.0"]
+        versions: [">=0.165.0"]
 
   # Python dependencies managed by uv (pyproject.toml / uv.lock). The uv
   # ecosystem doesn't distinguish dependency-groups for dependency-type

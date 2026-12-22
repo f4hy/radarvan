@@ -40,18 +40,18 @@
     "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
-    "@playwright/test": "^1.65.1",
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "^5.0.5",
     "@vitest/ui": "^5.0.4",
     "jsdom": "^31.3.0",
-    "oxc-transform-react": "~0.156.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4",
+    "oxc-transform-react": "~0.164.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
     "vitest": "^5.0.4"
   }
 }
