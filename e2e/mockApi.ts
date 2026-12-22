@@ -39,6 +39,8 @@ const ROUTES: [pattern: string, body: Body][] = [
   ["/api/lag_flags/by_date/", {}],
   ["/api/match/", fx.MATCH.body],
   ["/api/team_stats/", fx.TEAM_STATS.body],
+  ["/api/balance_teams/", fx.TEAM_BALANCE],
+  ["/api/roster_history/", fx.ROSTER_HISTORY.body],
   ["/api/superlatives", fx.SUPERLATIVES.body],
   ["/api/duration_distribution/", fx.DURATIONS.body],
   ["/api/map_vote/player_counts", [4, 6, 8]],
