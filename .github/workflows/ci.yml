@@ -1,7 +1,9 @@
 name: CI
 
+# Branches are covered by pull_request; a bare `push` ran everything twice.
 on:
   push:
+    branches: [main]
   pull_request:
 
 # Cancel superseded runs on the same ref to save CI minutes.
@@ -65,9 +67,26 @@ jobs:
       - name: Install dependencies
         run: make install
 
+      # mypy only rechecks what changed. Saved from main alone, since every PR can
+      # read main's caches but not another PR's.
+      - name: Restore mypy cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .mypy_cache
+          key: mypy-${{ hashFiles('uv.lock', 'pyproject.toml') }}-${{ github.sha }}
+          restore-keys: |
+            mypy-${{ hashFiles('uv.lock', 'pyproject.toml') }}-
+
       # Mirrors `make check` (ruff lint + ruff format --check + mypy).
       - name: Python checks (ruff + mypy)
         run: make check
+
+      - name: Save mypy cache
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: .mypy_cache
+          key: mypy-${{ hashFiles('uv.lock', 'pyproject.toml') }}-${{ github.sha }}
 
       # Mirrors `make ts-check` (biome format check + biome lint + tsc).
       - name: TypeScript checks (biome + tsc)
