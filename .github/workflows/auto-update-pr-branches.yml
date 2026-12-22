@@ -1,12 +1,20 @@
 name: Auto-update PR branches
 
-# When a PR merges into main, bring every other open PR up to date with
-# main so they don't drift and fail the "up to date" merge requirement.
-# Uses the GitHub "update branch" API, which merges main into the PR head
-# and simply errors out (caught and skipped below) if there's a conflict.
+# When main moves, bring every open PR up to date with it.
+#
+# BRANCH_UPDATE_TOKEN is a fine-grained personal access token for this repo with
+# read/write on Contents, Pull requests and Workflows. It has to be a person's
+# token: GitHub holds the CI runs of anything GITHUB_TOKEN pushes until someone
+# approves them. Without the secret this still updates branches, but those runs
+# wait for approval and Dependabot's PRs are skipped.
 on:
   push:
     branches: [main]
+
+# Merging several PRs in a row only needs the last update.
+concurrency:
+  group: auto-update-pr-branches
+  cancel-in-progress: true
 
 jobs:
   update-branches:
@@ -16,29 +24,41 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/github-script@v9
+        env:
+          HAS_TOKEN: ${{ secrets.BRANCH_UPDATE_TOKEN != '' }}
         with:
+          github-token: ${{ secrets.BRANCH_UPDATE_TOKEN || github.token }}
           script: |
-            const { data: prs } = await github.rest.pulls.list({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              base: 'main',
-              state: 'open',
+            const hasToken = process.env.HAS_TOKEN === 'true';
+            if (!hasToken) {
+              core.warning('BRANCH_UPDATE_TOKEN is not set: CI on updated branches will need approval');
+            }
+            const repo = context.repo;
+            const prs = await github.paginate(github.rest.pulls.list, {
+              ...repo, base: 'main', state: 'open', per_page: 100,
             });
             for (const pr of prs) {
-              // A GITHUB_TOKEN push leaves the PR's CI runs awaiting approval,
-              // and a foreign commit stops Dependabot rebasing its own branch.
-              if (pr.user.login === 'dependabot[bot]') {
-                core.info(`Skipping #${pr.number}: Dependabot rebases its own PRs`);
-                continue;
-              }
               try {
-                await github.rest.pulls.updateBranch({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  pull_number: pr.number,
+                const { data: diff } = await github.rest.repos.compareCommitsWithBasehead({
+                  ...repo, basehead: `main...${pr.head.sha}`,
                 });
-                core.info(`Updated #${pr.number}`);
+                if (diff.behind_by === 0) {
+                  core.info(`#${pr.number} is already up to date`);
+                } else if (pr.user.login !== 'dependabot[bot]') {
+                  await github.rest.pulls.updateBranch({ ...repo, pull_number: pr.number });
+                  core.info(`Updated #${pr.number}`);
+                } else if (hasToken) {
+                  // Dependabot stops maintaining a branch someone else pushes to,
+                  // and only takes this command from a person.
+                  await github.rest.issues.createComment({
+                    ...repo, issue_number: pr.number, body: '@dependabot rebase',
+                  });
+                  core.info(`Asked Dependabot to rebase #${pr.number}`);
+                } else {
+                  core.info(`Skipping Dependabot's #${pr.number}`);
+                }
               } catch (err) {
-                core.info(`Skipping #${pr.number}: ${err.message}`);
+                // Usually a merge conflict, which needs a person anyway.
+                core.warning(`Could not update #${pr.number}: ${err.message}`);
               }
             }
