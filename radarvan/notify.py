@@ -1,4 +1,5 @@
-"""Best-effort messages to NOTIFY_WEB_HOOK; an outage never breaks the caller."""
+"""Best-effort messages to Discord webhooks; an outage never breaks the caller."""
+# `notify*` is for whoever runs the site, `announce*` for the players.
 
 import asyncio
 import contextvars
@@ -15,6 +16,7 @@ logger = structlog.get_logger(__name__)
 WEB_HOOK_ENV = "NOTIFY_WEB_HOOK"
 
 WEB_HOOK = os.environ.get(WEB_HOOK_ENV)
+ANNOUNCE_WEB_HOOK = os.environ.get("ANNOUNCE_WEB_HOOK")
 
 # Discord rejects longer content with a 400.
 DISCORD_CONTENT_LIMIT = 2000
@@ -45,25 +47,47 @@ def _post(url: str, message: str) -> None:
         logger.exception("notify webhook failed", message=message)
 
 
-def notify(message: str) -> Future[None] | None:
-    """Queue a post without delaying the caller."""
-    # Returns it, for a caller about to exit the process.
-    if not WEB_HOOK:
+def _announce_url() -> str | None:
+    return ANNOUNCE_WEB_HOOK or WEB_HOOK
+
+
+def _queue(url: str | None, message: str) -> Future[None] | None:
+    if not url:
         logger.warning("web hook not set, skipping notify", message=message)
         return None
     # copy_context keeps the post's span inside the caller's trace.
-    return _executor.submit(contextvars.copy_context().run, _post, WEB_HOOK, message)
+    return _executor.submit(contextvars.copy_context().run, _post, url, message)
+
+
+async def _send(url: str | None, message: str) -> None:
+    if not url:
+        logger.warning("web hook not set, skipping notify", message=message)
+        return
+    try:
+        _log_rejection(await async_client().post(url, json=_payload(message)))
+    except Exception:
+        logger.exception("notify webhook failed", message=message)
+
+
+def notify(message: str) -> Future[None] | None:
+    """Queue a post without delaying the caller."""
+    # Returns it, for a caller about to exit the process.
+    return _queue(WEB_HOOK, message)
+
+
+def announce(message: str) -> Future[None] | None:
+    """``notify``, but to the players' channel."""
+    return _queue(_announce_url(), message)
 
 
 async def notify_async(message: str) -> None:
     """Async ``notify``: same best-effort contract, awaitable on the event loop."""
-    if not WEB_HOOK:
-        logger.warning("web hook not set, skipping notify", message=message)
-        return
-    try:
-        _log_rejection(await async_client().post(WEB_HOOK, json=_payload(message)))
-    except Exception:
-        logger.exception("notify webhook failed", message=message)
+    await _send(WEB_HOOK, message)
+
+
+async def announce_async(message: str) -> None:
+    """``notify_async``, but to the players' channel."""
+    await _send(_announce_url(), message)
 
 
 # Strong refs to in-flight fire-and-forget tasks: asyncio only holds a weak

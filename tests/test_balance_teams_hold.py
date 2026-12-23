@@ -56,7 +56,7 @@ def _announce(team1: list[str], team2: list[str]) -> None:
 @pytest.fixture
 def sent(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     messages: list[str] = []
-    monkeypatch.setattr(players, "notify", messages.append)
+    monkeypatch.setattr(players, "announce", messages.append)
     monkeypatch.setattr(players, "_announced", InMemoryRateLimitStore())
     return messages
 
