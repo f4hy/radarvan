@@ -31,25 +31,18 @@ RECENT_COLOR_MONTHS = 6
 
 
 class ColorCounts(NamedTuple):
-    """Per-player colour tallies over two windows.
-
-    Named rather than a bare pair: both fields have the same type, so swapping
-    them would type-check and silently make every player's "current" colour
-    their all-time one.
-    """
+    """Per-player colour tallies, all-time and recent."""
 
     all_time: defaultdict[str, Counter[str]]
     recent: defaultdict[str, Counter[str]]
 
 
 def _color_counts(games: list[MatchInfo], recent_cutoff: date) -> ColorCounts:
-    """All-time and recent-only (``date >= recent_cutoff``) color counts, in
-    one pass over ``games`` rather than filtering-then-counting twice."""
+    """All-time and recent (`date >= recent_cutoff`) colour counts, in one pass."""
     all_time: defaultdict[str, Counter[str]] = defaultdict(Counter)
     recent: defaultdict[str, Counter[str]] = defaultdict(Counter)
     for game in games:
-        # roster().humans is the whole CPU/observer filter - the old
-        # `name in CPU_NAMES` guard below was a second, weaker one.
+        # roster().humans already excludes CPUs and observers.
         for p in game.roster().humans:
             if not p.has_known_general:
                 continue
@@ -63,16 +56,8 @@ def _color_counts(games: list[MatchInfo], recent_cutoff: date) -> ColorCounts:
 
 
 def most_common_colors(games: list[MatchInfo]) -> dict[str, str]:
-    """Each player's most common raw in-game color over their last
-    RECENT_COLOR_MONTHS months (e.g. "Red", "Blue") - this community's
-    players rarely contest the same color, so it doubles as a data-driven
-    identity color for the UI (PlayerChip) instead of an arbitrary hash.
-    Restricted to known roster names (PLAYER_NAMES minus the CPU labels
-    folded into it) - unresolved/CPU/junk names aren't real identities worth
-    a color. Players with no games in the recent window (inactive, or new
-    and not yet resolved into it) fall back to their full history instead of
-    losing a color entirely.
-    """
+    """Each player's usual in-game colour, over the last RECENT_COLOR_MONTHS months."""
+    # Known players only. With no recent games, their full history is used.
     counts = _color_counts(games, months_back_cutoff(RECENT_COLOR_MONTHS))
     for name, color_counts in counts.all_time.items():
         counts.recent.setdefault(name, color_counts)
@@ -87,11 +72,7 @@ def total_games(player_stat: PlayerStat) -> int:
 
 
 def stats_game_filter(game: MatchInfo) -> bool:
-    """The game set behind the Player Stats page W/L numbers.
-
-    Complete, competitive team games. Shared with the player profile page so
-    its record and per-general numbers match this page's.
-    """
+    """Complete, competitive team games: the W/L set, shared with the profile page."""
     return (
         not game.is_dev
         and not game.incomplete

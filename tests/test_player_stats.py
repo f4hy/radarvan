@@ -282,9 +282,7 @@ def test_player_name_aliases_are_resolved() -> None:
 
 
 def _color_match(match_id: int, played: date, name: str, color: str) -> MatchInfo:
-    """A single-player-of-interest match: a real roster player in `color`
-    against an arbitrary opponent, `played` days/months ago - only the
-    player-of-interest's color matters for most_common_colors tests."""
+    """A match with a real player in `color`; the opponent doesn't matter."""
     players = [
         Player(name=name, general=General.USA, team=Team.ONE, color=color, won=True),
         Player(

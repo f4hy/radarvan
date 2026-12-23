@@ -1,7 +1,5 @@
-"""Per-URL status, head tags and crawler fallback body for the SPA shell, plus the sitemap.
-
-Nothing here may surface a rating level (see the player-ratings-and-roles skill).
-"""
+"""Per-URL status, head tags and crawler fallback for the SPA, plus the sitemap."""
+# Nothing here may surface a rating level.
 
 from __future__ import annotations
 

@@ -1,9 +1,4 @@
-"""Match repository.
-
-Owns: Match, MatchPlayer, MatchCompostion, WinnerOverride. These are tightly
-coupled: composition is keyed on match_id; overrides override match winner
-fields; reset_match deletes across all four.
-"""
+"""Matches with their players, composition and winner override."""
 
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -43,8 +38,7 @@ class RegisteredMatch(NamedTuple):
 
 
 class DecidedRecording(NamedTuple):
-    """A match whose row came from an estimated result, and the recording of it
-    whose winner was decided by eliminations."""
+    """A match with an estimated result, and its elimination-decided recording."""
 
     match_id: int
     json_s3_uri: str
@@ -72,13 +66,9 @@ class MatchRepo(BaseRepo):
         return self.session.get(Match, match_id)
 
     def register_match(self, db_match: Match) -> RegisteredMatch:
-        """Insert a new Match; return (match, created).
-
-        created is False when a match with this match_id already exists,
-        including when a concurrent request inserts it between our existence
-        check and the commit (both players' clients upload the same match at
-        game end, so this races routinely).
-        """
+        """Insert a new Match; returns (match, created)."""
+        # Both players' clients upload at once, so losing the race also gives
+        # created=False.
         logger.info("registering match", match=db_match)
         existing = self.session.get(Match, db_match.match_id)
         if existing is not None:
@@ -100,8 +90,7 @@ class MatchRepo(BaseRepo):
         return RegisteredMatch(match=db_match, created=True)
 
     def decided_recording_supersedes(self, match_id: int, json_s3_uri: str) -> bool:
-        """True if `json_s3_uri`'s winner was decided by eliminations and the
-        recording the match row was built from has a known, different win method."""
+        """Whether `json_s3_uri` was decided by eliminations and the row's wasn't."""
         # The row lock serializes every upload of one game, so each decides after
         # the previous one's update. Held until the caller commits or rolls back.
         match = self.session.get(
@@ -122,8 +111,7 @@ class MatchRepo(BaseRepo):
     def list_decided_recordings(
         self, since: date, until: date | None = None
     ) -> list[DecidedRecording]:
-        """Matches in [since, until] that `decided_recording_supersedes` would
-        rebuild, newest first, each with its best decided recording."""
+        """Matches `decided_recording_supersedes` would rebuild, newest first."""
         stmt = (
             select(ParsedReplayJson, Match.json_s3_uri)
             .join(Match, Match.match_id == ParsedReplayJson.match_id)
@@ -169,8 +157,7 @@ class MatchRepo(BaseRepo):
         # Preserve is_dev: it comes from the upload header, not the replay, so a
         # reparse-built match always has the default False and would clobber it.
         new_match.is_dev = existing.is_dev
-        # merge() copies attribute state by PK, so an unset onupdate column
-        # merges as NULL instead of firing onupdate=func.now() - set explicitly.
+        # merge() writes an unset onupdate column as NULL, so set it explicitly.
         new_match.updated_at = datetime.now(UTC)
         # Clear players before merge: new MatchPlayer objects have no id, so merge
         # would insert duplicates rather than replace the existing rows.
@@ -222,11 +209,7 @@ class MatchRepo(BaseRepo):
         return list(self.session.scalars(stmt).all())
 
     def list_matches_with_unset_roles(self, limit: int = 100) -> list[tuple[int, str]]:
-        """(match_id, json_s3_uri) for matches with any role-less player row.
-
-        Drives the one-off backfill of match_players.role; returns nothing once
-        every row is classified, at which point the column can be tightened.
-        """
+        """(match_id, json_s3_uri) for matches with any role-less player row."""
         stmt = (
             select(Match.match_id, Match.json_s3_uri)
             .join(MatchPlayer, MatchPlayer.match_id == Match.match_id)
@@ -240,19 +223,10 @@ class MatchRepo(BaseRepo):
     def set_player_roles(
         self, match_id: int, entries: list[tuple[PlayerKey, int]]
     ) -> int:
-        """Stamp roles onto a match's player rows. Returns rows updated.
-
-        `entries` is the match's players in replay-header order, which is the
-        order `replay_to_db_match` inserted the rows in, so ordering by id
-        recovers the pairing. Position is the primary strategy because the
-        identity tuple alone is not always enough: twin CPUs share an identical
-        (name, color, team, general), and observers stored before the
-        Team.OBSERVER fix carry team_id 0 where the replay now derives -1.
-
-        Falling back to key matching (ambiguous keys dropped) keeps rows whose
-        order can't be trusted from being guessed at - they stay NULL and get
-        picked up by a later reparse rather than being silently mis-stamped.
-        """
+        """Stamp roles onto a match's player rows; returns rows updated."""
+        # `entries` must be in header order, which is insertion order. Position comes
+        # first because twin CPUs have identical keys. Ambiguous rows stay NULL rather
+        # than guessed.
         rows = list(
             self.session.scalars(
                 select(MatchPlayer)
@@ -325,17 +299,15 @@ class MatchRepo(BaseRepo):
             "is_1v1": comp.is_1v1,
             "is_team_game": comp.is_team_game,
         }
-        # An atomic upsert, not merge(): every player's client uploads the same
-        # match at once, and merge's SELECT-then-INSERT races into a
-        # UniqueViolation. Concurrent writers compute from the same committed
-        # players, so last-writer-wins is harmless.
+        # An upsert, not merge(): every player's client uploads the match at once, and
+        # merge would race into a UniqueViolation.
         stmt = pg_insert(MatchCompostion).values(match_id=match_id, **values)
         upsert = stmt.on_conflict_do_update(
             index_elements=[MatchCompostion.match_id],
             set_={k: stmt.excluded[k] for k in values},
         ).returning(MatchCompostion)
-        # populate_existing refreshes an already-loaded row; the expire covers a
-        # relationship that was loaded as None before the insert.
+        # populate_existing refreshes a loaded row; the expire covers a relationship
+        # cached as None.
         self.session.execute(upsert, execution_options={"populate_existing": True})
         self.session.expire(match, ["composition"])
         self._commit_if_auto()
@@ -386,15 +358,8 @@ class MatchRepo(BaseRepo):
     # --- Cross-entity ---
 
     def reset_match(self, match_id: int) -> dict[str, int]:
-        """Delete all data for a match except the ReplayFile; reset ReplayFile status to PENDING.
-
-        Deletion order respects FK constraints:
-          1. WinnerOverride (no FK dependency)
-          2. MatchCompostion (FK → matches, deleted before Match)
-          3. Match (ORM cascade deletes MatchPlayers)
-          4. ParsedReplayJson (FK ← Match now gone)
-          5. ReplayFile status reset to PENDING
-        """
+        """Delete a match's data, keeping its ReplayFile but resetting it to PENDING."""
+        # The order respects the foreign keys.
         counts: dict[str, int] = {
             "winner_overrides": 0,
             "match_composition": 0,

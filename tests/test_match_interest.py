@@ -1,10 +1,4 @@
-"""The interest score: a hand-weighted read of how worth retelling a match is.
-
-There is no label for "interesting", so what is pinned is ordering and
-explainability - a back-and-forth game outscores a stomp, a short game is
-discounted however dramatic its curve, and every quoted reason is one of the
-signals that actually fired.
-"""
+"""The interest score's ordering, and that its reasons really fired."""
 
 from radarvan import match_interest
 from radarvan.api_types import MatchDetails, TimelineEvent

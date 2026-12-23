@@ -40,14 +40,9 @@ class MapStatsResponse(BaseModel):
 
 
 class MapPlayerRecords(BaseModel):
-    """One map, and how everyone who played it did on it.
+    """Every player's record on one map."""
 
-    ``map_key`` is ``replay_files.map_key`` - the normalized join key a
-    caller can match against its own map list; ``map_name`` is the raw
-    basename as stored on the match, for display when nothing matches.
-    ``total_games`` counts games, not player-results, so it isn't the sum of
-    the per-player records.
-    """
+    # `map_key` joins to a map list; `map_name` is the stored basename, for display.
 
     map_key: str
     map_name: str
@@ -90,10 +85,8 @@ class MapPoint(BaseModel):
     name: str
     x: float
     y: float
-    # Supply objects only: available cash (INI default or script override) and
-    # whether a start-of-game script overrode the INI default. mapparse emits
-    # these as omitempty, so non-supply points (tech/waypoints/garrison) never
-    # carry them - 0/False are indistinguishable from "not applicable" here.
+    # Supply objects only. mapparse omits these when empty, so 0/False can mean "not
+    # applicable".
     amount: int = 0
     overridden: bool = False
 
@@ -107,12 +100,8 @@ class MapPlayerStart(BaseModel):
 class MapDataPayload(BaseModel):
     extent: MapExtent
     player_starts: list[MapPlayerStart]
-    # mapparse's `supply`/`tech`/`garrison` JSON tags lack `omitempty`, so an
-    # empty category serializes as an explicit `null` (a nil Go slice), not a
-    # missing key or `[]` - default to empty instead of requiring the key, and
-    # normalize below since a `list[...] = []` field still rejects an explicit
-    # `null` for the key. `waypoints` does have `omitempty` upstream (key is
-    # actually omitted when empty), so its default alone is enough.
+    # mapparse writes an empty category as an explicit `null` (a nil Go slice), so it is
+    # normalized below as well as defaulted.
     supply: list[MapPoint] = []
     tech: list[MapPoint] = []
     garrison: list[MapPoint] = []
@@ -125,11 +114,7 @@ class MapDataPayload(BaseModel):
 
 
 class MapDownload(BaseModel):
-    """A presigned .map URL plus the name the browser should save it under.
-
-    The name travels with the URL because it is derived from the canonical
-    map name rather than from the S3 key, which is a content hash.
-    """
+    """A presigned .map URL plus the filename to save it under."""
 
     url: str
     filename: str
@@ -306,9 +291,8 @@ class PushMapsResponse(BaseModel):
 
 class ReparseMapResult(BaseModel):
     map_name: str
-    # True when this map had no MapData row at all (fetched fresh from
-    # cncstats), False when it was an existing row reparsed from its
-    # already-hosted `.map` bytes.
+    # True when the map was fetched fresh from cncstats, False when a stored one was
+    # reparsed.
     was_missing: bool = False
     ok: bool = True
     error: str | None = None

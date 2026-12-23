@@ -21,8 +21,7 @@ _VISITOR = "3f2a9c1e-7b4d-4e8a-9c0f-1a2b3c4d5e6f"
 
 @pytest.fixture(scope="module", autouse=True)
 def _provider() -> None:
-    # The global provider can only be set once per process; FastAPI's native
-    # telemetry reads it per request.
+    # The global provider can only be set once per process.
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(_EXPORTER))
     trace.set_tracer_provider(provider)

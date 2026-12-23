@@ -1,11 +1,4 @@
-"""Role classification (``radarvan.player_role``) and the ``MatchRoster``
-partitioning built on it.
-
-The replay header is authoritative: ``type`` is "C" for every AI slot and a
-spectator is a type-"H" slot with playerTemplate -2. Both facts used to be
-dropped on the way into the DB and re-guessed from the player's name, which
-misclassified AI slots named outside a hard-coded five-entry list.
-"""
+"""Roles from the replay header, and the `MatchRoster` partitions."""
 
 from types import SimpleNamespace
 
@@ -78,7 +71,6 @@ class TestRoleFallback:
 
     @pytest.mark.parametrize("name", ["Tactical AI", "TacticalAI", "EasyArmy", "CPU"])
     def test_known_ai_names_guess_cpu(self, name: str) -> None:
-        # These are exactly the names the old five-entry _CPU_NAMES list missed.
         assert role_from_name(name) == PlayerRole.CPU
 
     def test_observer_flag_overrides_the_name(self) -> None:
@@ -99,8 +91,7 @@ class TestMatchRoster:
         assert len(roster.slots) == 3
 
     def test_teamless_competitors_are_not_observers(self) -> None:
-        # The distinction the old `team > 0` checks collapsed: a 1v1 that never
-        # went through reassign_1v1_teams has two teamless *competitors*.
+        # A 1v1 whose teams were never assigned has two teamless *competitors*.
         roster = MatchRoster(
             [
                 RosterSlot("Syn", "grey", 0, 0, PlayerRole.HUMAN),
@@ -167,8 +158,7 @@ class TestMatchRoster:
 
 class TestRosterComposition:
     def test_ai_slot_is_counted_as_a_computer(self) -> None:
-        # Match 258514171: five humans and one AI in a 3v3. The old name-based
-        # detector read "Tactical AI" as a human and reported numComputers 0.
+        # Match 258514171: five humans and a "Tactical AI" in a 3v3.
         roster = MatchRoster.from_db_players(
             [
                 _db_player("Mod", team=1, role=PlayerRole.HUMAN),

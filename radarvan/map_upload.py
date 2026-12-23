@@ -1,10 +1,4 @@
-"""Ingest user-uploaded maps: a .tga + .map pair, or a zip of map folders.
-
-Reuses the conversion / upload / parse helpers in `missing_maps`. A two-phase
-flow is driven by the `commit` flag in the route: preview (convert tga->webp and
-return the image, write nothing) then commit (upload the assets to S3 and save
-the parsed geometry to MapData).
-"""
+"""Ingest user-uploaded maps: a .tga + .map pair, or a zip of map folders."""
 
 from __future__ import annotations
 
@@ -99,14 +93,8 @@ def process(
     replay_manager: ReplayManager,
     is_admin: bool,
 ) -> ProcessedUploads:
-    """Convert (and, when committing, save) each map.
-
-    Preview (commit=False): convert tga->webp, parse geometry if the mapparse
-    binary is available, and return the image - no writes. Commit: also upload
-    the .tga/.webp/.map to S3 and save the geometry to MapData when parsed.
-    Overwriting a map that already exists requires admin; non-admin overwrite
-    attempts are skipped and reported.
-    """
+    """Convert each map and, when `commit` is set, upload and save it."""
+    # A non-admin's overwrite of an existing map is skipped and reported.
     items: list[MapUploadItem] = []
     errors: list[str] = []
     parse_ok = missing_maps.mapparse_available()

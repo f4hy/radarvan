@@ -1,15 +1,4 @@
-"""1v1 double-elimination bracket tournament endpoints.
-
-Public reads; tournament-admin-gated writes (create/reset the bracket, set a
-match's date/best-of/score). Privilege follows the authenticated Discord ID,
-not the user-selectable player association.
-
-``/api/bracket_eligible_players`` is deliberately a separate top-level path
-rather than nested under ``/api/bracket`` - the OpenAPI client generator can
-silently merge a static path with a parameterized sibling that shares a
-prefix (see CLAUDE.md gotcha re: ``/api/maps_by_player_count`` vs.
-``/api/map_data/{map_name}``).
-"""
+"""1v1 double-elimination bracket: public reads, tournament-admin writes."""
 
 from datetime import UTC, datetime
 from typing import NamedTuple
@@ -83,14 +72,8 @@ def get_bracket(
     user: User | None = Depends(get_current_user),
     repo: BracketRepo = Depends(get_bracket_repo),
 ) -> BracketTournamentOutput | None:
-    """The current bracket tournament, or None if none has been created yet.
-
-    Before ``reveal_at``, player placements are withheld from the response
-    (see ``queries.bracket``) - only the roster and blank bracket
-    shape are visible. ``preview=true`` bypasses that gate, but only for a
-    logged-in tournament admin; it's a per-request opt-in (an admin's own
-    "peek early" button), not a way to reveal the bracket for everyone.
-    """
+    """The current bracket, or None. Placements are withheld before `reveal_at`."""
+    # `preview=true` lifts that for one request by a tournament admin.
     allow_preview = (
         preview and user is not None and player_ids.is_tournament_admin(user.discord_id)
     )
@@ -141,17 +124,10 @@ def set_bracket_match(
     user: User = Depends(require_current_user),
     repo: BracketRepo = Depends(get_bracket_repo),
 ) -> BracketTournamentOutput:
-    """Update a match's scheduled date/time / best-of / score (admin only).
-
-    PATCH semantics: only fields present in the request body change; omitted
-    fields keep their stored values, and an explicit null clears a field.
-    ``scheduled_at`` can be set (or cleared) independently of best_of/scores -
-    e.g. an admin scheduling a match ahead of time, before it's been played.
-    """
+    """Update a match's schedule, best-of or score (admin only)."""
+    # PATCH semantics: omitted fields keep their value, an explicit null clears one.
     _require_tournament_admin(user)
-    # raw_states is fetched once here and reused for both the pre-write
-    # validation resolve and the post-write response, patched in place below
-    # instead of re-querying.
+    # Fetched once, then patched in place for the response.
     tournament, raw_states, before, resolved_match = _load_match(repo, match_id)
     existing = raw_states.get(match_id)
 
@@ -183,13 +159,9 @@ def set_bracket_match(
                 status_code=400, detail="This match's players aren't determined yet"
             )
 
-    # Refuse edits that would re-route players through matches that already
-    # have a recorded score - their stored result would silently be attributed
-    # to different players. The admin must clear the downstream result first.
-    # A pure scheduled_at edit (the Agenda tab's primary use case) can't
-    # possibly re-route anyone - best_of/score_a/score_b, the only fields
-    # that feed routing, are unchanged - so skip the second resolve_bracket
-    # and the reroute diff entirely in that case.
+    # Refuse edits that would move players through already scored matches, since those
+    # scores would go to the wrong people. Scheduling can't do that, so it skips the
+    # check.
     scores_unchanged = (
         best_of == (existing.best_of if existing else None)
         and score_a == (existing.score_a if existing else None)
@@ -255,18 +227,7 @@ def get_bracket_games(
     tournament_repo: TournamentRepo = Depends(get_tournament_repo),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> BracketMatchGames:
-    """The games actually played for one bracket match.
-
-    A distinct top-level path rather than ``/api/bracket/{match_id}/games``
-    for the same reason ``/api/bracket_eligible_players`` is - the OpenAPI
-    generator merges sibling paths sharing a parameterized prefix.
-
-    Readable without an account once the bracket is revealed - which games
-    were played is what the Matches page already shows. Before ``reveal_at``
-    it returns nothing: both the linked MatchInfos and the detector
-    candidates name the two players, which is exactly what the redaction
-    withholds from ``GET /api/bracket``. Editing is admin-gated below.
-    """
+    """The games played for one bracket match; empty before `reveal_at`."""
     is_admin = user is not None and player_ids.is_tournament_admin(user.discord_id)
     return query_bracket.match_games(
         _load_match(repo, match_id),
@@ -285,13 +246,9 @@ def set_bracket_games(
     tournament_repo: TournamentRepo = Depends(get_tournament_repo),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> BracketMatchGames:
-    """Link matches to this bracket match (admin only).
-
-    Written as ``manual`` links, which the auto-detector will never overwrite
-    or remove. Replaces the full set for this stage: anything previously
-    linked and not in ``match_ids`` is excluded rather than deleted, so a
-    later detector run doesn't just put it back.
-    """
+    """Replace the games linked to this bracket match (admin only)."""
+    # Links are `manual`, which the detector won't touch. Removed ones are excluded, not
+    # deleted, so it can't add them back.
     _require_tournament_admin(user)
     tournament_row, raw_states, _result, resolved = _load_match(repo, match_id)
     parent = query_bracket.tournament_for_bracket(tournament_row, tournament_repo)
@@ -329,10 +286,8 @@ def set_bracket_games(
         known,
         tournament_repo,
     )
-    # Last, and after the response is built off `known`: MatchInfo is cached on
-    # the corpus probe, which doesn't move when a link is written for a match
-    # that already existed, so the tags need dropping - but invalidating first
-    # would make the response build re-derive every MatchInfo in the DB.
+    # MatchInfo is cached on a probe that links don't move, so drop it. Do it last, or
+    # building the response would re-derive every match.
     invalidate_match_caches()
     return response
 
@@ -344,13 +299,7 @@ def get_bracket_map_records(
     tournament_repo: TournamentRepo = Depends(get_tournament_repo),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> list[MapPlayerRecords]:
-    """Each map's per-player records across every game linked to the bracket.
-
-    Derived from the same persisted links ``/api/bracket_games`` reads, so an
-    admin's manual link or exclusion is reflected here too. Empty before
-    ``reveal_at`` for the same reason ``get_bracket_games`` is: the records
-    name who played whom.
-    """
+    """Each map's per-player records across the bracket; empty before `reveal_at`."""
     tournament_row = repo.get_active()
     if tournament_row is None:
         return []
@@ -430,10 +379,7 @@ def _linked_games(
 def _prediction_is_open(
     status: str, scheduled_at: datetime | None, now: datetime
 ) -> bool:
-    """Predictions stay open while a match is unplayed and, if scheduled,
-    hasn't started yet - once the scheduled time passes (or it's scored),
-    nobody should be able to "predict" after already knowing the outcome.
-    """
+    """Predictions close once a match is scored or its scheduled time passes."""
     return status == "ready" and (scheduled_at is None or scheduled_at > now)
 
 
@@ -443,12 +389,7 @@ def get_bracket_predictions(
     repo: BracketRepo = Depends(get_bracket_repo),
     prediction_repo: BracketPredictionRepo = Depends(get_bracket_prediction_repo),
 ) -> list[BracketMatchPrediction]:
-    """Community "who wins this match" prediction tallies for every match
-    with both players known - a hype feature, not authoritative (the real
-    result lives in BracketMatchState via resolve_bracket). Reads are open;
-    casting (POST) requires login. Withheld entirely before the bracket is
-    revealed, same as player placements.
-    """
+    """Community prediction tallies per match; withheld before the reveal."""
     tournament = repo.get_active()
     if tournament is None or not query_bracket.is_revealed(
         tournament, allow_preview=False
@@ -499,13 +440,7 @@ def _resolved_predictions(
     tournament: BracketTournament,
     result: bracket.BracketResult,
 ) -> ResolvedPredictions:
-    """Walks every prediction once and derives both per-match "who called
-    it" name lists and the overall per-user leaderboard, restricted to
-    matches that have completed (winners come from the already-resolved
-    bracket - bracket.py owns that logic, not stored on the prediction
-    rows). Shared so ``get_bracket_predictions`` and the leaderboard
-    endpoint agree on exactly the same notion of "correct".
-    """
+    """Per-match correct predictors and the leaderboard, from completed matches."""
     winners = {
         m.match_id: m.winner
         for m in result.matches
@@ -544,13 +479,7 @@ def get_bracket_prediction_leaderboard(
     repo: BracketRepo = Depends(get_bracket_repo),
     prediction_repo: BracketPredictionRepo = Depends(get_bracket_prediction_repo),
 ) -> list[BracketPredictionLeaderboardEntry]:
-    """Ranked "who's called the most winners" standings for the active
-    tournament - only counts predictions against matches that have
-    completed, so an unfinished bracket's leaderboard only grows, it never
-    reshuffles into an incomplete-looking mid-guess state. Empty (not 404)
-    before a tournament exists or before it's revealed, same as
-    ``get_bracket_predictions``.
-    """
+    """Who has called the most winners so far, over completed matches."""
     tournament = repo.get_active()
     if tournament is None or not query_bracket.is_revealed(
         tournament, allow_preview=False

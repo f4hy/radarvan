@@ -1,26 +1,5 @@
-"""Purpose-built, pre-trimmed per-game data for the LLM-generated post-game
-set recap.
-
-The pre-game blurb (``hype_data``) works from lifetime aggregates; the recap
-works from what actually happened in the games of one best-of-N set, so this
-module reduces each game's ``MatchDetails`` - which carries per-minute APM
-series, every kill event, every map event - down to the handful of facts a
-recap can actually retell: who won on what, the tempo (duration, first
-blood, rank progression), the economy (money earned/spent), the damage
-ledger (value destroyed/lost, which units did the killing), and the opening
-build.
-
-Same conventions as ``hype_data``: rendered as plain labeled text rather
-than JSON (nothing downstream re-parses it), generals and object names in
-human form, and player names alias-resolved to their canonical bracket
-names - the replay carries in-game aliases (``Grn``, ``131``), and a recap
-that calls a player by their alias reads as a different person.
-
-Per-game blocks are deliberately *not* filtered down to "interesting"
-stats the way ``hype_data`` filters percentiles: which numbers make the
-story is exactly what the model is being asked to work out, and a set is at
-most nine games, so the whole ledger fits comfortably.
-"""
+"""Each game's `MatchDetails` reduced to the facts a set recap can retell."""
+# Names are alias-resolved, or a recap would make one player read as two.
 
 from __future__ import annotations
 
@@ -82,14 +61,8 @@ class SummaryPlayerGame(BaseModel):
     highest_rank: int | None
     rank_5_minute: float | None
     search_destroy_minute: float | None
-    # Minute this player went "hunted" - no dozer/worker left and no way to
-    # build one. Usually None simply because it usually doesn't happen: a
-    # recap only ever covers a just-played set, and those replays are parsed
-    # at cncstats statsVersion 3, which always carries the stream. (Replays
-    # parsed before that have no stream at all, so a *historical* match can
-    # read as None for the other reason - but nothing here looks at those.)
-    # Rare enough, and decisive enough, to get its own rendered line rather
-    # than joining the milestone list - see `_render_player_game`.
+    # Minute this player had no dozer or worker left, and no way to build one. None on
+    # replays without the stream.
     hunted_minute: float | None
     opening_buildings: list[str]
     opening_units: list[str]
@@ -103,14 +76,9 @@ class SummaryPlayerGame(BaseModel):
 
 
 class SummaryGame(BaseModel):
-    """One game of the set: the result line plus both players' ledgers.
+    """One game of the set: the result line plus both players' ledgers."""
 
-    ``outcome`` is the same ``HypeTournamentGame`` the pre-game blurb builds,
-    so map/generals/mirror-detection stay one implementation. ``players`` is
-    empty when the match's details couldn't be loaded (an unparsed or
-    S3-missing replay) - the result line is still worth having, so the game
-    isn't dropped.
-    """
+    # `players` is empty when the details couldn't be loaded.
 
     match_id: int
     outcome: hype_data.HypeTournamentGame
@@ -137,12 +105,8 @@ class SummarySet(BaseModel):
 
 
 def _canonical_names(match: MatchInfo) -> dict[str, str]:
-    """Raw in-game name -> canonical player name, for this match's competitors.
-
-    Every ``MatchDetails`` field is keyed by the raw replay name, so this is
-    the bridge to the bracket's names. Colors come from the roster because
-    "pc" is a shared alias (see CLAUDE.md).
-    """
+    """Raw in-game name -> canonical name, for this match's competitors."""
+    # Colors come from the roster because "pc" is a shared alias.
     return {
         slot.name: resolve_player_name(slot.name, slot.color)
         for slot in match.roster().competitors
@@ -167,12 +131,7 @@ def _rank_from_event_name(event_name: str) -> int | None:
 
 
 def _top_killers(details: MatchDetails, raw_name: str) -> list[SummaryKiller]:
-    """This player's most destructive unit types, by value destroyed.
-
-    Kill events name the *unit that got the kill*, which is the one place the
-    data says how a game was actually won ("his Comanches did 12k of it") -
-    the per-player totals in the player summary can't.
-    """
+    """This player's most destructive unit types, by value destroyed."""
     kills: Counter[str] = Counter()
     value: Counter[str] = Counter()
     for event in details.kill_events:
@@ -288,8 +247,7 @@ def _build_player_game(
 def build_summary_game(
     match: MatchInfo, details: MatchDetails | None
 ) -> SummaryGame | None:
-    """One linked replay as a recap-ready game, or None if it isn't a clean
-    two-human decided 1v1 (see ``hype_data.tournament_game``)."""
+    """One linked replay, recap-ready, or None unless a clean decided 1v1."""
     outcome = hype_data.tournament_game(match)
     if outcome is None:
         return None
@@ -345,11 +303,7 @@ def build_summary_set(
     bracket_match: BracketMatchOutput,
     games: list[SummaryGame],
 ) -> SummarySet:
-    """Assemble the whole set from its bracket row and its built games.
-
-    Callers must only pass a completed match with both players known - the
-    route enforces that before spending an LLM call (see routes/commentary).
-    """
+    """The whole set. Only for a completed match with both players known."""
     winner = bracket_match.winner
     if (
         winner is None
@@ -419,10 +373,8 @@ def _render_player_game(player: SummaryPlayerGame) -> list[str]:
     if progression:
         lines.append(f"    Progression: {'; '.join(progression)}")
 
-    # Deliberately its own line rather than another entry in `progression`:
-    # going hunted is not a milestone on the way to something, it is the point
-    # where this player stopped being able to rebuild. Spelled out in full
-    # because "hunted" is engine jargon the model has no reason to know.
+    # Its own line because it is the point of no return, and spelled out because
+    # "hunted" is engine jargon.
     if player.hunted_minute is not None:
         lines.append(
             f"    Hunted: production-locked at {player.hunted_minute:.1f}min - "
@@ -475,8 +427,7 @@ def _render_game(index: int, game: SummaryGame) -> list[str]:
 
 
 def render_summary_set(summary: SummarySet) -> str:
-    """Plain labeled text for the whole set - see the module docstring for
-    why this isn't JSON."""
+    """Labeled text for the whole set."""
     if summary.score_a is None or summary.score_b is None:
         score = ""
     elif summary.winner == summary.player_a:
@@ -513,11 +464,8 @@ def render_summary_set(summary: SummarySet) -> str:
 
 
 def missing_games_note(summary: SummarySet) -> str:
-    """A warning line when the set's replays are only partly linked, else "".
-
-    Without it the model would count the games it was given and describe a
-    5-game set as a sweep.
-    """
+    """A warning when only some of the set's replays are linked, else ""."""
+    # Without it the model would call a 5-game set a sweep.
     played = (summary.score_a or 0) + (summary.score_b or 0)
     if played and len(summary.games) < played:
         return (

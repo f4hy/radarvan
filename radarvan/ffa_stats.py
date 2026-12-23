@@ -1,31 +1,8 @@
-"""Compute statistics scoped to free-for-all (FFA) games.
-
-FFA games are every-player-for-themselves matches (``composition.is_ffa``). They
-are excluded from the competitive leaderboards (which require balanced teams), so
-they get their own page. The headline numbers are per-player win counts/games and
-per-general win rates; we also surface FFA map activity.
-
-``include_cpu`` selects the corpus, and the page offers it as a toggle. Off (the
-default) is the human-only field this module started as. On, AI slots are *full
-participants* rather than merely tolerated: they count toward the field size, so
-beating three Tactical AIs reads as the 4-player field it was; they get their own
-leaderboard rows and their generals join the win-rate table; and an FFA the AI
-won is a win for that AI rather than a game with no winner. That is one switch -
-which roster partition ``entries`` is built from - because a half-counted CPU
-(present in the field, absent from the totals) is exactly the kind of asymmetry
-that makes two numbers on the same page disagree.
-
-One consequence of that, visible on the leaderboard: a game can field three
-slots all called "Tactical AI", and they collapse into a single row whose
-``games`` therefore counts *slots*, not matches (145 of them across 151 games in
-the current corpus). ``expected_wins`` collapses the same way - three slots at
-1/N each - so ``dominance``, the number that judgment hangs on, stays honest.
-
-Win rate alone is misleading in FFA because the expected rate is ``1/N`` for an
-N-player game. We therefore also track *expected wins* (the sum of ``1/N`` over a
-player's games) and a *dominance* ratio (actual wins / expected wins) so a player
-who wins half of their 6-player FFAs reads as the outlier they are.
-"""
+"""Free-for-all stats: per player, per general, per map."""
+# With `include_cpu`, AI slots are full participants: in the field size, the rows and
+# the wins. Several "Tactical AI" slots share one row, so its `games` counts slots.
+# The expected win rate is 1/N, so judge by `dominance` (wins / expected wins), not win
+# rate.
 
 from collections import Counter, defaultdict
 
@@ -55,14 +32,8 @@ TOP_MAPS = 15
 
 
 def is_ffa_game(game: MatchInfo, *, include_cpu: bool = False) -> bool:
-    """True for a completed free-for-all we want to count.
-
-    With ``include_cpu`` false (the default) any game containing a CPU is
-    dropped, so the stats reflect real players battling each other. With it
-    true, AI slots count toward the field, so the size floor is measured
-    against the whole field rather than the humans in it - a 2-human, 4-CPU
-    game is a 6-player free-for-all.
-    """
+    """A completed free-for-all worth counting."""
+    # Without `include_cpu`, any game with an AI is dropped.
     # NB: we deliberately do *not* call ``game_composition.competitive_game_filter``
     # here - it requires ``is_team_game`` and so would drop every FFA. The
     # ``num_computers`` guard below covers the same "no CPUs" intent.

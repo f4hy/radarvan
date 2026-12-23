@@ -1,12 +1,4 @@
-"""Recency weighting of training games.
-
-Old games describe players who no longer play that way (the median regular's
-win rate moves ~10 points a year), so training down-weights them by age. The
-properties that matter: the decay is anchored to the newest game *in the block*
-(not to today, or the weights would drift with the wall clock), a game one
-half-life older weighs half as much, and the mean weight stays 1.0 so the loss
-scale - and with it the learning rate - does not depend on the half-life.
-"""
+"""Recency weights: anchored to the newest game, halving, averaging 1.0."""
 
 from datetime import date, datetime
 

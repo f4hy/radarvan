@@ -26,11 +26,7 @@ def async_client() -> httpx2.AsyncClient:
 
 @cache
 def _request_semaphore() -> asyncio.Semaphore:
-    """Shared semaphore limiting concurrent scrape requests.
-
-    Built lazily (and cached) so all callers share one limiter; a per-call
-    ``asyncio.Semaphore(4)`` would never actually cap concurrency.
-    """
+    """Shared limit on concurrent scrape requests; a per-call one wouldn't cap them."""
     return asyncio.Semaphore(4)
 
 
@@ -152,10 +148,8 @@ async def get_replay_urls(
                             replay_files.parse_replay, p, replay_manager
                         )
                     except Exception as e:
-                        # One unparseable replay must not abandon the rest of
-                        # the run. A failed flush leaves the session in a
-                        # rolled-back state, so every later statement would
-                        # raise PendingRollbackError without this rollback.
+                        # One bad replay must not end the run. After a failed flush,
+                        # every later statement raises without this rollback.
                         logger.warning(
                             "failed to parse scraped replay", path=p, error=repr(e)
                         )

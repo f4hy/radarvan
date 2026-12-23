@@ -1,17 +1,4 @@
-"""The deterministic per-match narrative: what happened, in order, in words.
-
-A projection of ``MatchDetails`` - not a new derivation of the replay - so it
-carries no version of its own and costs nothing to add: the route builds it
-from the same cached details ``/api/details`` serves (see
-``routes/matches.get_match_narrative``, which mirrors ``get_build_orders``).
-
-Deliberately not LLM-generated. Every beat is a fact already in the details
-(first blood, rank progression, a superweapon launch, a player going hunted),
-rendered as a sentence; the ordering and the selection are the whole of the
-editorial judgement. That keeps it free, instant, and identical on every
-request - the LLM writing in this app is reserved for the bracket blurbs, the
-once-a-night game-night summary and the stored match ``blurb`` attached below.
-"""
+"""The deterministic per-match story, projected from `MatchDetails` with no LLM."""
 
 from __future__ import annotations
 
@@ -23,15 +10,10 @@ from .common import Minute
 
 
 class NarrativeBeat(BaseModel):
-    """One sentence of the story, optionally pinned to a minute.
+    """One sentence of the story, optionally pinned to a minute."""
 
-    ``kind`` groups beats for styling and is one of: "setup" (map, format,
-    lineup - no minute), "first_blood", "milestone" (rank 5, search &
-    destroy), "superweapon", "turning_point" (biggest win-probability swing),
-    "collapse" (went hunted, lost power), "economy", "damage", "tempo" (APM),
-    "result". The frontend maps it to an icon; an unknown kind must render as a
-    plain bullet rather than break the list.
-    """
+    # The UI maps `kind` to an icon; an unknown kind must still render as a plain
+    # bullet.
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -44,12 +26,7 @@ class NarrativeBeat(BaseModel):
 
 
 class MatchNarrative(BaseModel):
-    """A match retold as an ordered list of beats.
-
-    ``beats`` is empty when the match has no parsed details yet; ``headline``
-    and the match metadata are still populated from the match row, so the UI
-    always has something to show.
-    """
+    """A match retold as ordered beats; empty when it has no parsed details yet."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -60,17 +37,10 @@ class MatchNarrative(BaseModel):
     # key, not a session: an evening can be two disjoint sittings, and only the
     # clock times show that.
     started_at: datetime | None = Field(default=None, alias="startedAt")
-    # How long it ran. Carried alongside `started_at` because a start time on
-    # its own cannot answer the question `started_at` exists for: the gap
-    # between two games is the second one's start minus the *end* of the first,
-    # and a consumer with only starts measures the gap plus the game. That is
-    # not hypothetical - the night recap once reported a "40-minute breather"
-    # that was a 29-minute game it had no end time for.
+    # Needed beside `started_at`: the break between games runs from the first one's end.
     duration_minutes: Minute = Field(default=0.0, alias="durationMinutes")
-    # The tournament this game counted toward, as "slug" or "slug - Round
-    # Name", or null for a casual game. A tournament link is the only
-    # "played to win" signal in the data (see CLAUDE.md), so it changes how a
-    # result should be read.
+    # "slug" or "slug - Round Name", null for a casual game. A tournament link is the
+    # only sign a game was played to win.
     tournament: str | None = None
     # The stored LLM caption for this match, or null (most matches have none).
     blurb: str | None = None

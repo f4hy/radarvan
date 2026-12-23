@@ -1,15 +1,5 @@
-"""Game-length distribution over a corpus of matches.
-
-Pure: takes the games, returns the histogram plus order statistics. The
-corpus selection (competitive vs all, format filter) is the caller's - see
-``queries/games.py`` - so the same function serves the route, a test, and any
-future per-map or per-player breakdown without disagreeing about which games
-counted.
-
-The top bucket is an overflow bin on purpose. Durations are long-tailed: a
-handful of four-hour sessions would otherwise stretch the axis until every
-real game sat in the first two bars.
-"""
+"""Game-length distribution over a corpus the caller selects."""
+# The top bucket overflows, or a few four-hour sessions would flatten the rest.
 
 from __future__ import annotations
 
@@ -69,11 +59,7 @@ def bucket_durations(
     bucket_minutes: float = DEFAULT_BUCKET_MINUTES,
     max_minutes: float = DEFAULT_MAX_MINUTES,
 ) -> list[DurationBucket]:
-    """Histogram bars, including empty ones, with an overflow bin on the end.
-
-    Empty buckets are returned rather than skipped so the client can draw a
-    continuous axis without reconstructing the missing bars itself.
-    """
+    """Histogram bars, empty ones included, with an overflow bin on the end."""
     bar_count = max(1, math.ceil(max_minutes / bucket_minutes))
     counts = [0] * bar_count
     overflow = 0

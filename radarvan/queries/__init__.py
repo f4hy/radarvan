@@ -1,12 +1,5 @@
-"""Query layer: what a request is asking about, separate from how it is served.
-
-`routes/` owns HTTP - status codes, response models, auth. The modules here own
-*selection*: which games, which players, which window. Handlers were carrying both,
-and the selection half is the part that has to agree between endpoints.
-
-Imports go one way: `routes` -> `queries` -> `cache`/`repositories`. Nothing here
-may import from `routes`.
-"""
+"""Query layer: which games, players and window a request is about."""
+# Imports go `routes` -> `queries` -> `cache`/`repositories`, never back.
 
 from .game_night import (
     NightGame,

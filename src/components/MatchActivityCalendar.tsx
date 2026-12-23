@@ -7,12 +7,8 @@ import { useColorMode } from "../lib/ColorModeContext"
 import { BRAND_COLOR } from "../lib/theme"
 
 /**
- * A year-by-year heatmap of how much we played, one cell per game night.
- *
- * This lived on the Matches page, where clicking a cell scrolled that day's
- * accordion into view. It is really a date picker, so it belongs to the page
- * that shows one night — clicking a cell there just selects that night, and
- * the component no longer needs to know anything about scrolling or refs.
+ * A year-by-year heatmap of how much we played, one cell per night. Clicking a
+ * cell selects that night.
  */
 
 function groupByYear(
@@ -38,8 +34,7 @@ function getEndDate(date: Date): Date {
 }
 
 function toActivityData(dateCounts: Record<string, number>) {
-  // groupByYear only creates a year key once a date lands in it, so this is
-  // never called with an empty map.
+  // Never empty: groupByYear only makes a year once it has a date.
   const dates = Object.keys(dateCounts).sort()
   const first = dates[0]
   const yearStart = new Date(`${first.slice(0, 4)}-01-01`)
@@ -115,14 +110,9 @@ export default function MatchActivityCalendar(props: {
       }
 
       const select = () => onSelect(activity.date)
-      // Two nested <g>s, and the nesting is load-bearing. react-activity-calendar
-      // wraps whatever renderBlock returns in its own Tooltip, which does
-      // `cloneElement(children, { ref, ...getReferenceProps() })` — floating-ui's
-      // props are spread *after* ours, so anything on the outer element that it
-      // also sets is silently replaced. It sets `onKeyDown` (Escape-to-dismiss)
-      // and `ref`, but not `onClick`, which is why a single <g> gave a calendar
-      // that worked with a mouse and did nothing on Enter. The outer <g> is the
-      // sacrificial one it clones; everything interactive lives on the inner one.
+      // Keep both <g>s. react-activity-calendar clones the outer one and
+      // spreads its own `onKeyDown` and `ref` over ours, so everything
+      // interactive has to sit on the inner one, or Enter does nothing.
       return (
         <g>
           {/* biome-ignore lint/a11y/useSemanticElements: inside an <svg>, where an HTML <button> is not valid content — role + tabIndex is the correct way to make an SVG group operable. */}

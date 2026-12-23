@@ -1,19 +1,5 @@
-"""Tests for radarvan.apm.
-
-Covers the pure `is_action` / `is_active_action` predicates and the two APM
-derivation paths (`apms_from_replay` / `apm_over_time`):
-
-  * the legacy per-order *body* stream, and
-  * the newer player-initiated *stats* events used when `body` is empty.
-
-No committed replay fixture round-trips through the current `EnhancedReplayV2`
-schema (the checked-in `tests/*.json` are the older PascalCase v1 shape), so
-minimal replays are assembled directly from the model classes. Only the fields
-the APM code actually reads are populated; `model_construct` skips the dozens of
-unrelated required fields without running validation (BodyChunk is the
-exception - it's a pydantic dataclass, not a BaseModel, so it has no
-`model_construct` and every field is passed explicitly instead).
-"""
+"""radarvan.apm, on both the body stream and the stats events."""
+# Replays are built with only the fields APM reads.
 
 from radarvan import apm
 from radarvan.cncstats_model.body import BodyChunk
@@ -49,11 +35,8 @@ def _header_player(name: str, team: int, ptype: str) -> HeaderPlayer:
 
 
 def _chunk(name: str, order: str, time_code: int) -> BodyChunk:
-    # BodyChunk is a pydantic dataclass (real __slots__, see cncstats_model/body.py),
-    # not a BaseModel, so it has no model_construct - every field is required, and
-    # (like BaseModel) construction validates by alias, not field name, unless the
-    # model opts into populate_by_name - so these kwargs are the camelCase aliases,
-    # matching how the real cncstats JSON populates it.
+    # BodyChunk is a pydantic dataclass, so it has no model_construct: every field is
+    # required, by its camelCase alias.
     return BodyChunk(
         argMetadata=[],
         arguments=[],

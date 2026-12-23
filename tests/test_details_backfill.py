@@ -82,8 +82,7 @@ def test_cached_reads_round_trip_through_pydantic(postgres_db_url: str) -> None:
         players=[PlayerPowers(player_name="P1", faction="F", general=1, minutes=12.0)]
     )
     details = MatchDetails.model_validate(raw).model_copy(update={"powers": powers})
-    # Storing rounds Minute/Rate (their json serializers), so compare against
-    # what was stored rather than the unrounded fixture.
+    # Storing rounds Minute and Rate, so compare with what was stored.
     stored = MatchDetails.model_validate(details.model_dump(mode="json", by_alias=True))
     engine = create_engine(sqlalchemy_url(postgres_db_url))
     try:

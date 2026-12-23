@@ -22,12 +22,10 @@ export function FactionAvatar(props: { faction: Faction; size?: string }) {
   )
 }
 
-/** A general's faction logo on its own, sizable and with no name badge.
- *
- * `DisplayGeneral` below is this plus the badge, and is what most of the app
- * wants. This bare form is for places that already write the name themselves
- * and only need the icon to make a row scannable - a table's row labels, a
- * matrix header - where a badge would collide with the text beside it. */
+/**
+ * A general's faction logo alone, for places that already write the name.
+ * `DisplayGeneral` adds the name badge.
+ */
 export function GeneralAvatar(props: { general: General; size?: string }) {
   const size = props.size ?? "2rem"
   const faction = generalFaction(props.general)

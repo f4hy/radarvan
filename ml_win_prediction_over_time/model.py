@@ -1,10 +1,5 @@
-"""Sequence model: a causal GRU that emits P(team_a wins) at every timestep.
-
-Causal (unidirectional) so the prediction at time t only depends on events up to
-t — the same information a live win-probability bar would have. Trained with a
-time-weighted, masked BCE: every timestep is supervised against the final
-outcome, but later timesteps (where the game is more decided) carry more weight.
-"""
+"""A causal GRU giving P(team_a wins) at every timestep."""
+# Trained on the final outcome, with later timesteps weighing more.
 
 from __future__ import annotations
 

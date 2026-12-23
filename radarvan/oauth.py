@@ -1,15 +1,4 @@
-"""Discord OAuth2 (authorization-code flow) configuration and helpers.
-
-We talk to Discord directly with httpx2 rather than pulling in a full OAuth
-client library. The flow:
-
-1. Redirect the browser to Discord's authorize URL with a CSRF ``state``.
-2. Discord redirects back to our callback with a ``code``.
-3. We exchange the ``code`` for an access token (server-to-server).
-4. We fetch the user's Discord identity with that token.
-
-All configuration comes from environment variables (see ``auth.md``).
-"""
+"""Discord OAuth2 (authorization-code flow); configuration is in `auth.md`."""
 
 import os
 from functools import cache
@@ -36,8 +25,7 @@ _HTTP_TIMEOUT = 10.0
 
 @cache
 def _client() -> httpx2.AsyncClient:
-    """Process-wide async client, reused across the two back-to-back Discord
-    calls in one login (token exchange then user fetch hit the same host)."""
+    """The async client, reused by the two Discord calls in one login."""
     return httpx2.AsyncClient(timeout=_HTTP_TIMEOUT)
 
 

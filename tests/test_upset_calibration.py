@@ -1,15 +1,5 @@
-"""The probability the Biggest Upset card prints has to mean something.
-
-``PlackettLuce.predict_win`` sums a team's mus into the numerator but keeps a
-single ``2*beta^2`` in the denominator however many players are on the team, so
-its confidence barely moves between a 1v1 and a 4v4 even though what it knows
-about the outcome collapses. Measured as-of, the favourite it named won 75% of
-1v1s and 49% of 4v4s while it stated 0.81 and 0.71.
-
-``player_rating.displayed_win_probs`` scales the noise with the team instead.
-These pin the properties that fix depends on, not the fitted constant - the
-number in ``DISPLAY_BETA`` is allowed to be refitted as the corpus grows.
-"""
+"""Displayed win odds must get less certain as teams grow."""
+# Pins the properties, not DISPLAY_BETA, which may be refitted.
 
 import pytest
 
@@ -36,12 +26,7 @@ def test_swapping_teams_gives_complementary_probabilities() -> None:
 
 
 def test_confidence_falls_as_the_same_edge_is_spread_over_more_players() -> None:
-    """The property ``predict_win`` lacks, and the whole reason this exists.
-
-    A 20-point total mu advantage is far stronger evidence in a 1v1 than the
-    same 20 points shared across four players, because three more coin flips
-    ride on the result. ``predict_win`` states ~0.97-0.98 for all four.
-    """
+    """A 20-point edge means less when four players share it."""
     gap = 20.0
     probs = [
         displayed_win_probs([_team(25 + gap / n, n), _team(25, n)])[0]
@@ -53,11 +38,7 @@ def test_confidence_falls_as_the_same_edge_is_spread_over_more_players() -> None
 
 
 def test_favoured_team_matches_predict_win() -> None:
-    """Monotone in the mu difference, so it can never re-pick the favourite.
-
-    That is what lets this replace the printed probability without changing
-    which games are flagged as upsets.
-    """
+    """Only the stated odds may change, never the favourite."""
     model = get_model()
     for mu_a in (10.0, 20.0, 25.0, 30.0, 40.0):
         for n in (1, 2, 3, 4):

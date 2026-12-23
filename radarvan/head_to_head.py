@@ -1,11 +1,4 @@
-"""Detailed head-to-head record between two players.
-
-Companion to the all-pairs matrix in ``routes/players.get_head_to_head``: given
-two players, distil the competitive games where they were on opposite teams into
-an overall record plus by-general and by-map breakdowns and the full game list.
-Kept as a module (not inline in the route) so it can be unit-tested on a plain
-``list[MatchInfo]``, matching the ``player_stats`` / ``player_rating`` convention.
-"""
+"""Detailed head-to-head record between two players."""
 
 from __future__ import annotations
 
@@ -38,19 +31,8 @@ def value_destroyed_by_match(
     player1: str,
     player2: str,
 ) -> dict[int, tuple[int, int]]:
-    """For each match, the value `player1` destroyed of `player2`'s stuff and
-    vice versa (build cost of kills - the damage-dealt proxy, since replays
-    don't carry raw HP).
-
-    Kill events carry each match's *raw* in-game names (not alias-resolved -
-    see match_details.py's name_by_idx), so each match is resolved
-    independently via its own player_summary color map, same as
-    superlatives.py does. Takes the (kill_events, player_summary) pairs from
-    match_details.load_many_kill_data rather than full MatchDetails - across
-    a whole head-to-head history that can be hundreds of matches, and full
-    MatchDetails validation (build_orders/apm_over_time/etc.) is far more than
-    this needs.
-    """
+    """Value each player destroyed of the other's, per match."""
+    # Kill events carry raw in-game names, so each match resolves its own.
     result: dict[int, tuple[int, int]] = {}
     for match_id, (kill_events, player_summary) in kill_data_by_match.items():
         color_map = {ps.Name: ps.Color for ps in player_summary}
@@ -78,20 +60,8 @@ def compute_head_to_head(
     player2: str,
     value_by_match: dict[int, tuple[int, int]] | None = None,
 ) -> HeadToHeadDetail:
-    """Head-to-head detail for ``player1`` vs ``player2`` over ``games``.
-
-    The by-general/by-map breakdowns and game list only cover games where both
-    played on *different* teams (the winner is the side whose team won); games
-    where they were teammates instead are tallied separately into
-    ``teammate_games``/``teammate_wins`` rather than mixed into the opposite-team
-    stats. ``games`` may be in any order - the returned game list is sorted
-    most-recent-first. ``player1``/``player2`` are expected to be already
-    alias-resolved (equal names yield an empty record).
-
-    ``value_by_match`` (from ``value_destroyed_by_match``) is optional so this
-    stays testable on plain ``MatchInfo`` alone; omitted entries default to
-    (0, 0).
-    """
+    """Head-to-head detail over the games where they were opponents."""
+    # Teammate games are tallied separately. Names must already be alias-resolved.
     value_by_match = value_by_match or {}
     h2h_games: list[HeadToHeadGame] = []
     # [wins, losses] from each player's own perspective, keyed by their general.

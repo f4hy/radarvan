@@ -1,8 +1,4 @@
-"""The per-night records on the Matches page.
-
-They sit beside a list of every game of the night, but have to be the same
-numbers Game Night shows, which counts only decided competitive games.
-"""
+"""The Matches page's nightly records, which must equal Game Night's."""
 
 from datetime import date
 

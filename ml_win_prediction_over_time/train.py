@@ -1,13 +1,6 @@
-"""Train the win-probability-over-time model on a ``split-*`` dir (GPU if usable).
-
-Usage::
-
-    uv run --group ml python -m ml_win_prediction_over_time.train \\
-        ml_win_prediction_over_time/data/split-YYYYMMDD-temporal/ [--max-epochs 100]
-
-Writes a self-contained run bundle under ``<split>/runs/<timestamp>/``:
-``best.ckpt``, ``feature_stats.json`` (copied), and ``config.json``.
-"""
+"""Train the win-probability-over-time model on a `split-*` directory."""
+# Usage: uv run --group ml python -m ml_win_prediction_over_time.train <split_dir>
+# [--max-epochs 100]
 
 from __future__ import annotations
 
@@ -37,14 +30,8 @@ _T_MIN, _T_MAX = 0.2, 10.0
 
 
 def fit_temperature(logits: torch.Tensor, labels: torch.Tensor) -> float:
-    """Single-parameter temperature scaling: minimise NLL of logit/T over T>0.
-
-    Deliberately a near-copy of ``ml.train.fit_temperature`` rather than an
-    import: that module pulls the whole pre-game stack (its dataset, its
-    snapshot, the DB layer) in behind it for twenty lines of arithmetic, and the
-    aggregation differs anyway - here every timestep of every validation
-    sequence is one row.
-    """
+    """Temperature scaling: minimise NLL of logit/T, one row per timestep."""
+    # Not shared with `ml.train`, which would import the whole pre-game stack.
     if labels.unique().numel() < 2:
         return 1.0
     log_t = torch.zeros(1, requires_grad=True)
@@ -104,13 +91,8 @@ def _refit_on_full_train(
 
 
 def select_accelerator(requested: str) -> str:
-    """Resolve 'auto' to 'gpu' only if CUDA can actually launch a kernel.
-
-    ``torch.cuda.is_available()`` returns True even when the installed wheel has
-    no kernel image for the GPU's compute capability, which then crashes mid-train
-    with cudaErrorNoKernelImageForDevice. Probe with a real op + sync so we fall
-    back to CPU cleanly. Pass --accelerator gpu to force it.
-    """
+    """Resolve 'auto' to 'gpu' only if CUDA can actually launch a kernel."""
+    # is_available() is True even when the wheel doesn't support the card, so probe it.
     if requested != "auto":
         return requested
     if not torch.cuda.is_available():
@@ -167,9 +149,7 @@ def train(split_dir: Path, cfg: Config, accelerator: str = "auto") -> Path:
     )
     trainer.fit(module, datamodule=dm)
 
-    # Best (lowest val_loss) weights back on CPU, then fit the temperature on the
-    # same held-out tail - games the weights were never fitted on, which is the
-    # only thing that makes the number meaningful.
+    # The temperature must be fitted on games the weights never saw.
     module = module.cpu()
     ckpt = torch.load(ckpt_cb.best_model_path, map_location="cpu", weights_only=False)
     module.load_state_dict(ckpt["state_dict"])

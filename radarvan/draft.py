@@ -1,5 +1,4 @@
-"""Draft randomization - spatial clustering that assigns players to map starting
-positions and randomizes generals; backs ``POST /api/draft/randomize``."""
+"""Draft randomization: starting positions and generals."""
 
 import random
 from datetime import UTC, datetime

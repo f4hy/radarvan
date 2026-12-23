@@ -58,12 +58,8 @@ def _load_inputs(db_manager: DatabaseManager) -> _Inputs:
 async def _load_projections(
     games: list[MatchInfo], db_manager: DatabaseManager
 ) -> _Projections:
-    """Both full-corpus passes, with the survivor cancelled if either fails.
-
-    asyncio.gather leaves the sibling running when one side raises; on a 512 MB
-    dyno an orphaned MatchDetails sweep outliving the lock means the next run
-    overlaps it.
-    """
+    """Both full-corpus passes, cancelling the survivor if either fails."""
+    # asyncio.gather leaves it running, and it would overlap the next run's memory.
     details = asyncio.ensure_future(
         superlatives.load_many_superlative_data([game.id for game in games], db_manager)
     )
@@ -100,11 +96,8 @@ def _emptied_kinds(
 
 
 def _publish(db_manager: DatabaseManager, stats: list[Statistic]) -> None:
-    """Replace the snapshot, refusing a candidate that drops a whole projection.
-
-    Read and write share one transaction so the comparison cannot race another
-    writer.
-    """
+    """Replace the snapshot, refusing one that drops a whole projection."""
+    # Read and write share a transaction, so the comparison can't race another writer.
     with db_manager.get_session() as session:
         repo = StatsRepo(session, auto_commit=False)
         emptied = _emptied_kinds(repo.get_computed_stats(), stats)
@@ -139,12 +132,8 @@ def _cross_process_lock(db_manager: DatabaseManager) -> Iterator[None]:
 
 
 async def recompute(db_manager: DatabaseManager) -> superlatives.Superlatives:
-    """Compute every projection and publish it in one transaction.
-
-    Atomicity alone does not protect the snapshot: a degraded run raises nothing
-    and would commit a truncated replacement over good data. Refuse instead, so
-    the previous snapshot survives until a complete run succeeds.
-    """
+    """Compute every projection and publish it in one transaction."""
+    # A degraded run raises nothing, so it is refused rather than published.
     with _cross_process_lock(db_manager):
         start = datetime.now(UTC)
         games, stale = await asyncio.to_thread(_load_inputs, db_manager)
@@ -207,11 +196,8 @@ def recompute_pending() -> bool:
 
 
 def try_reserve_recompute() -> bool:
-    """Claim the next run, or return False if one is already queued or running.
-
-    Check and claim happen without an await between them, so two requests on the
-    one event loop cannot both succeed.
-    """
+    """Claim the next run, or return False if one is queued or running."""
+    # No await between check and claim, so two requests can't both win.
     global _queued
     if recompute_pending():
         return False

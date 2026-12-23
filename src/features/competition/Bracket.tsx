@@ -323,8 +323,8 @@ function TournamentMapListPanel() {
             Who's played each map so far
           </Typography>
         </AccordionSummary>
-        {/* unmountOnExit (the default) keeps the fetch lazy: the list only
-            mounts — and only then hits the API — once someone opens this. */}
+        {/* unmountOnExit keeps this lazy: the list only fetches once
+            opened. */}
         <AccordionDetails>
           <MapPlayerRecordList />
         </AccordionDetails>
@@ -454,11 +454,8 @@ function buildNode(
   }
   const { source_a: sourceA, source_b: sourceB } = match
   if (match.bracket === "W" && match.round_number === 1) {
-    // Winners Round 1 is always the tree's true leaf level — nothing
-    // earlier to draw. (Can't tell this from "both slots are raw seeds":
-    // with enough byes, two bye seeds can also meet directly in a LATER
-    // round, e.g. Winners Round 2 at low player counts — that's still a
-    // real round with a column of its own, not a leaf.)
+    // Winners Round 1 is always the leaf level. "Both slots are seeds" can't
+    // tell: with enough byes, two seeds can also meet in a later round.
     return { kind: "match", match, children: null }
   }
   return {
@@ -535,14 +532,9 @@ function winThreshold(bestOf: number): number {
   return Math.floor(bestOf / 2) + 1
 }
 
-// Best-of is fixed by the tournament rules per round, not an admin's free
-// choice: Bo5 by default, Bo7 for the semis/finals, Bo9 for the grand final.
-// The Winners bracket always has exactly these 4 round names (fixed 16-slot
-// shape, see bracketApi's DEFAULT_SEEDS comment), so those can be matched by
-// name directly. The Losers bracket's round *count* varies with entrant/bye
-// count though (5-7 rounds - see bracket.py's build_topology), so "losers
-// semis" is derived as whichever round comes immediately before "Losers
-// Final" in THIS bracket, not a hardcoded round number.
+// The rules fix best-of per round: 5, then 7 for semis and finals, then 9 for
+// the grand final. The Losers bracket's round count varies, so its semis are
+// whichever round comes before "Losers Final".
 function expectedBestOf(
   match: BracketMatchOutput,
   allMatches: BracketMatchOutput[],
@@ -593,13 +585,8 @@ type RankedDraw = {
   std: number
 }
 
-// The top `count` draws (by probPlayer1Wins) favoring player A, plus the top
-// `count` favoring player B (lowest probPlayer1Wins, since player B's win
-// prob is 1 - probPlayer1Wins) - four rows total, each expressed as distance
-// above the median draw rather than an absolute win probability, so a
-// stronger player's generally-higher probabilities don't just fill every
-// slot: the median is the same field of 144 draws either perspective ranks
-// against, so "above median" isolates what the draw itself is worth.
+// The best `count` draws for each player, as distance above the median draw.
+// That shows what the draw is worth, not who is the stronger player.
 function topDraws(
   options: FactionMatchupOption[],
   count: number,
@@ -672,11 +659,9 @@ function BestDrawsList(props: {
   )
 }
 
-// Admin-only tail of the matchup popup: link or unlink the games that count
-// for this bracket match. `candidates` are games the backend's detector
-// recognized but nothing has confirmed - normally empty, non-empty when a
-// series was played on a night other than the scheduled one, or when a game
-// needs excluding (a warmup between the same two players).
+// Admin-only: link or unlink the games that count for this match. `candidates`
+// are games the detector found but nobody confirmed, such as a warmup or a
+// series played on another night.
 function UnlinkedGames({
   data,
   saving,
@@ -744,9 +729,7 @@ function UnlinkedGames({
   )
 }
 
-// The tinted panel both AI blurbs render in - the pre-game hype and, once
-// the set has been played, the post-game recap. Same shape either way so the
-// two read as the same feature at different times.
+// The tinted panel for both AI texts: pre-game hype and post-game recap.
 function CommentaryPanel({ label, text }: { label: string; text: string }) {
   return (
     <Box
@@ -770,12 +753,8 @@ function CommentaryPanel({ label, text }: { label: string; text: string }) {
   )
 }
 
-// The everyone-gets-this popup a match card click opens (admins reach the
-// score editor via the edit icon instead - see MatchBox). Links to each
-// player's profile and their head-to-head record, the AI-generated pre-game
-// hype blurb and - once the set is over and every game of it is on record -
-// the post-game recap (see radarvan/commentary/), plus whatever 1v1 games
-// were actually played between them on (or near) the match's scheduled date.
+// The popup for a match card: profiles, head-to-head, the AI texts and the
+// games played. Admins edit the score through the edit icon instead.
 function MatchupPopup({
   match,
   onClose,
@@ -792,12 +771,8 @@ function MatchupPopup({
   const { showError, errorSnackbar } = useErrorSnackbar()
   const isTournamentAdmin = useIsTournamentAdmin()
 
-  // No map is known this far ahead of the draw - the endpoint defaults to an
-  // "unknown map" placeholder the model handles gracefully - so this is a
-  // draw-only signal, not a map-aware one.
-  // Best-effort like the AI hype below: model unavailable (503) or any other
-  // failure just hides the section rather than erroring the popup, so no retry
-  // and no error surface.
+  // No map is known yet, so this reflects the draw only. Best effort: any
+  // failure just hides the section.
   const { data: factionMatchup = null } = useQuery({
     ...predictFactionMatchupApiPredictFactionMatchupGetOptions({
       query: { player1: playerA as string, player2: playerB as string },
@@ -812,12 +787,8 @@ function MatchupPopup({
     [factionMatchup],
   )
 
-  // MONEY: a cache *miss* on this endpoint generates, and generation costs a
-  // real LLM call against whichever provider COMMENTARY_PROVIDER selects. So
-  // this deliberately opts out of every automatic refetch the query client
-  // would otherwise do — `staleTime: Infinity` and no refetch on focus or
-  // remount, so re-opening a popup or tabbing back can never bill a call. It is
-  // asked exactly once per (pair, round) per session.
+  // MONEY: a cache miss here bills an LLM call, so never refetch automatically.
+  // Asked once per (pair, round) per session.
   const commentaryQuery = useQuery({
     ...getMatchupCommentaryApiMatchupCommentaryGetOptions({
       query: {
@@ -837,10 +808,8 @@ function MatchupPopup({
   const commentaryLoading =
     commentaryQuery.isFetching || commentaryQuery.data?.pending === true
 
-  // The recap only exists once the set is finished AND every game of it is
-  // linked; the backend decides that and answers `ready: false` (free, no
-  // model call) until then, so this just asks whenever the set is scored.
-  // Re-asks on a score edit, since that changes what "all the games" means.
+  // The backend answers `ready: false`, for free, until the set is finished and
+  // every game of it is linked. Asks again when the score is edited.
   const isCompleted = match.status === "completed"
   // Same money rule as the hype above. Keyed on the score as well as the match,
   // because a score edit changes what "all the games" means and so is a
@@ -861,15 +830,9 @@ function MatchupPopup({
   const summaryLoading =
     summaryQuery.isFetching || summaryQuery.data?.pending === true
 
-  // The games played are a stored fact (the tournament_games link table), not
-  // derived by matching player names against the night's matches — that
-  // silently misses anyone whose in-game alias differs from their bracket
-  // name (`Grn` vs `Gorn`). The backend resolves aliases and hands back
-  // unconfirmed `candidates` for admins to link.
-  // scheduledAt/playerA/playerB are inputs to what the backend links, so they
-  // are part of the key: an in-popup reschedule or score edit (which re-routes
-  // players through this slot) asks a different question rather than keeping
-  // the old pairing's games on screen.
+  // The games come from stored links, not from matching names, which would miss
+  // aliases. The backend links by time and players, so all three belong in the
+  // key.
   const gamesKey = React.useMemo(
     () => [
       "bracketGames",
@@ -893,9 +856,7 @@ function MatchupPopup({
   const loading = gamesQuery.isPending
   const games = gamesData?.linked ?? []
 
-  // A write, so its failure belongs in a snackbar. The server's reply is the
-  // new linked set, so it is written straight into this query's cache rather
-  // than triggering a refetch of what we were just told.
+  // The reply is the new linked set, so write it into the cache.
   const queryClient = useQueryClient()
   const handleLinkGames = React.useCallback(
     (matchIds: number[]) => {
@@ -1002,9 +963,7 @@ function MatchupPopup({
             ✨ Generating hype…
           </Typography>
         )}
-        {/* Once the recap exists the hype is history - still worth keeping
-            (it's what everyone read beforehand), but folded away so the
-            popup leads with what actually happened. */}
+        {/* Once there is a recap, fold the hype away below it. */}
         {!commentaryLoading && commentary && summary && (
           <Accordion disableGutters sx={{ mb: 2 }}>
             <AccordionSummary expandIcon={<ExpandMoreIcon />}>
@@ -1092,10 +1051,7 @@ function MatchEditor({
       : winnerSide === "b"
         ? threshold
         : loserScore
-  // A score only blocks saving once it's been started but not finished
-  // (winner picked with no games-played count yet, or vice versa) - an
-  // incomplete score can't be saved, but nothing here forces a score to be
-  // entered at all (scheduling now lives on the Agenda tab instead).
+  // Only a half-entered score blocks saving; none at all is fine.
   const scoreStarted = winnerSide !== null || gamesPlayed !== null
   const scoreComplete = scoreA !== null && scoreB !== null
   const disabled = saving || (scoreStarted && !scoreComplete)
@@ -1191,11 +1147,8 @@ function MatchEditor({
 const MATCH_BOX_WIDTH = 210
 const CONNECTOR_GAP = 24
 
-// Read-only, rarely-changing data every MatchBox needs regardless of its
-// depth in the tree - carried via context (like usePlayerAccentColor's
-// PlayerColorsContext elsewhere in this file) instead of threaded as props
-// through BracketNodeView/BracketTreeSection/LosersBracketColumns, none of
-// which otherwise have a reason to know about either field.
+// Read-only data every MatchBox needs at any depth, so it goes through context
+// instead of props.
 type BracketDataValue = {
   matchesById: Map<string, BracketMatchOutput>
   onHoverMatch: (matchId: string | null) => void
@@ -1394,15 +1347,9 @@ function LeafBox({
   )
 }
 
-// Renders one bracket node. A "match" node draws its two children stacked in
-// a column (each taking half the column's height) to its left, a connector
-// line joining their midpoints to its own midpoint, and its own MatchBox to
-// the right — recursing outward toward earlier rounds. This is the standard
-// CSS-flexbox tournament-bracket technique: because each child wrapper uses
-// flex:1 inside a column with no fixed height, the browser's normal flex
-// layout naturally centers a parent between its two children with no pixel
-// math, even when the two subtrees have different depths (Losers-bracket
-// matches mix same-bracket subtrees with single-leaf cross-bracket refs).
+// One bracket node: its two children stacked on the left, a connector, and its
+// own box on the right. Each child has flex:1, so the browser centres the
+// parent between them, whatever their depths.
 const BracketNodeView = React.memo(function BracketNodeView({
   node,
   isAdmin,
@@ -1488,11 +1435,8 @@ const BracketNodeView = React.memo(function BracketNodeView({
   )
 })
 
-// A section title pinned to the left edge while its bracket area scrolls
-// horizontally underneath — the whole bracket (Winners + Losers + Grand
-// Final) shares one scroll container so drop/advance connector lines can be
-// drawn across sections, so each title needs its own sticky offset rather
-// than relying on sitting outside a per-section scrollbox.
+// A section title that stays at the left edge while the bracket scrolls. All
+// sections share one scroll container, so connector lines can cross them.
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <Typography
@@ -1511,15 +1455,9 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   )
 }
 
-// One label per round, left (earliest) to right (latest), positioned above
-// a BracketNodeView tree at the same x-offsets the tree itself produces.
-// BracketNodeView always nests a match's two children one MATCH_BOX_WIDTH +
-// 2*CONNECTOR_GAP to the left of the match's own box (see its width algebra:
-// each recursion level adds exactly that stride) — as long as every leaf of
-// the tree sits at the same depth (true for the Winners bracket: every
-// Winners Round 1 slot, whether a real match or a bye, is a depth-0 leaf),
-// that stride is constant across the whole tree, so plain absolute
-// positioning lines headers up without measuring the rendered DOM.
+// One label per round above a BracketNodeView tree. Each level sits
+// MATCH_BOX_WIDTH + 2*CONNECTOR_GAP left of its parent, and every Winners leaf
+// has the same depth, so fixed offsets line up.
 const TREE_COLUMN_STRIDE = MATCH_BOX_WIDTH + 2 * CONNECTOR_GAP
 
 function TreeColumnHeaders({ titles }: { titles: string[] }) {
@@ -1581,14 +1519,8 @@ function BracketTreeSection({
   )
 }
 
-// The Losers bracket isn't a clean power-of-two tree like the Winners
-// bracket — reconciliation rounds (`_reduce_to`/`_merge_wave` in bracket.py)
-// mean recursion depth from the final doesn't line up with actual round
-// number, so the mirrored-tree layout used for Winners/Grand Final puts
-// same-round matches at different horizontal positions. Instead, lay the
-// Losers bracket out as one column per `round_number` (round 1 leftmost),
-// each column stacking that round's matches top to bottom — less compact
-// (no connector lines) but the rounds line up left-to-right as expected.
+// The Losers bracket isn't a clean tree: tree depth there doesn't match the
+// round number. So lay it out as one column per round instead.
 function LosersBracketColumns({
   matches,
   isAdmin,
@@ -1701,12 +1633,7 @@ function RevealCountdown({ revealAt }: { revealAt: Date }) {
   )
 }
 
-// Hero banner for the soonest scheduled match, shown above the tabs so it's
-// visible regardless of which tab a visitor lands on (the same escalating
-// countdown otherwise only lives inside the Agenda tab, which a casual
-// visitor to the Bracket tab would never see). Renders nothing once there's
-// no scheduled match to promote - a bare "nothing scheduled yet" banner
-// would just be noise, not hype.
+// The soonest scheduled match, shown above the tabs; nothing if there is none.
 function NextMatchBanner({
   bracketData,
   onClick,
@@ -1883,8 +1810,7 @@ function ChampionLinks({ matches }: { matches: BracketMatchOutput[] }) {
   )
 }
 
-// setTimeout overflows past 2^31-1 ms (~24.8 days) and fires at once, so a
-// far-off reveal is waited out in hour-long steps instead.
+// setTimeout fires at once past ~24.8 days, so wait in hour-long steps.
 const MAX_REVEAL_WAIT_MS = 60 * 60_000
 
 export default function DisplayBracket() {
@@ -1897,9 +1823,8 @@ export default function DisplayBracket() {
   const [detailsMatchId, setDetailsMatchId] = React.useState<string | null>(
     null,
   )
-  // Drop/advance lines are only ever drawn for the match currently hovered
-  // (both its incoming sources and where its result feeds forward) — showing
-  // every line at once was a lot of visual noise on a full bracket.
+  // Drop and advance lines show only for the hovered match, or they clutter the
+  // bracket.
   const [hoveredMatchId, setHoveredMatchId] = React.useState<string | null>(
     null,
   )
@@ -1911,11 +1836,8 @@ export default function DisplayBracket() {
     "bracket" | "rules" | "maps" | "factions" | "agenda"
   >("bracket")
 
-  // Admin-only "peek early" toggle (see RevealCountdown / the button below).
-  // Purely a per-session request flag: it re-fetches /api/bracket with
-  // preview=true, which the backend only honors for an authenticated
-  // tournament admin — it doesn't move the real reveal_at, so everyone
-  // else's view is unaffected.
+  // Admin-only early peek, for this session. The backend honours preview=true
+  // only for a tournament admin, and the real reveal_at doesn't change.
   const [previewActive, setPreviewActive] = React.useState(false)
   const [adminDialogOpen, setAdminDialogOpen] = React.useState(false)
   const [revealAtInput, setRevealAtInput] = React.useState<Dayjs | null>(null)
@@ -1929,8 +1851,7 @@ export default function DisplayBracket() {
     placeholderData: keepPreviousData,
   })
   const bracketData = bracketQuery.data ?? null
-  // Writes return the updated tournament, which goes straight into the cache
-  // for the view it was requested under.
+  // A write returns the updated tournament, so put it in the cache.
   const setBracketData = React.useCallback(
     (data: BracketTournamentOutput | null, preview: boolean) => {
       queryClient.setQueryData(bracketQueryKey(preview), data)
@@ -1950,14 +1871,9 @@ export default function DisplayBracket() {
     !bracketData.revealed &&
     bracketData.reveal_at != null
 
-  // Once placements are revealed, everyone (not just admins editing scores)
-  // needs `bracketData.revealed` to flip from false to true without a manual
-  // refresh — the backend is the only clock that matters here, so this
-  // schedules a re-fetch at the target time (plus a little slack). If the
-  // server still disagrees afterward (clock skew), it falls back to a slow
-  // 5s poll rather than retrying every second indefinitely.
-  // Keyed on dataUpdatedAt, not the data: a refetch that returns an identical
-  // payload keeps the same reference, and the timer still has to re-arm.
+  // Refetch at the reveal time so everyone sees it without reloading, then
+  // every 5s if the server's clock is behind. Keyed on dataUpdatedAt, because
+  // an identical payload keeps its reference and the timer must still re-arm.
   const revealAt = bracketData?.reveal_at ?? null
   const { refetch: refetchBracket, dataUpdatedAt } = bracketQuery
   React.useEffect(() => {
@@ -1971,10 +1887,8 @@ export default function DisplayBracket() {
     return () => clearTimeout(timer)
   }, [revealPending, revealAt, refetchBracket, dataUpdatedAt])
 
-  // Keep the create/reset form in sync with whichever tournament is
-  // actually active — otherwise editing (e.g. removing a player) operates on
-  // the hardcoded defaults instead of the real current roster, so the
-  // change doesn't appear to "take" when you reset.
+  // Keep the form in step with the active tournament, or a reset would use the
+  // default roster.
   React.useEffect(() => {
     if (bracketData) {
       setSeedNames(
@@ -2080,11 +1994,8 @@ export default function DisplayBracket() {
     [],
   )
 
-  // The recursive tree-building (Winners descent plus the grand-final
-  // leaves) only ever depends on bracketData — memoized so it doesn't redo
-  // that work on every unrelated re-render (e.g. typing in the seed form).
-  // The Losers bracket is laid out separately (see LosersBracketColumns) so
-  // it doesn't need a tree at all — just its matches, grouped by round.
+  // Memoized, as the tree depends only on bracketData. The Losers bracket needs
+  // no tree, just its matches by round.
   const { matchesById, winnersTree, losersMatches, grandFinalNodes } =
     React.useMemo(() => {
       const matchesById = new Map(
@@ -2124,13 +2035,9 @@ export default function DisplayBracket() {
     [matchesById, handleHoverMatch, handleShowDetails],
   )
 
-  // Dashed connector lines drawn across sections for edges the tree/column
-  // layouts above can't show themselves: a loser dropping out of the Winners
-  // bracket into the Losers bracket (LOSS_COLOR), and a winner advancing
-  // round-to-round within the flat Losers-bracket columns or on into the
-  // Grand Final (BRAND_COLOR). Winners-bracket-internal advancement already
-  // has its own connector via BracketNodeView's recursion, so this only
-  // covers edges where either end touches the Losers bracket.
+  // Lines the layouts can't draw themselves: losers dropping out of the Winners
+  // bracket (LOSS_COLOR), and winners moving on from the Losers bracket
+  // (BRAND_COLOR).
   const dropConnections = React.useMemo(() => {
     const conns: { id: string; from: string; to: string; color: string }[] = []
     for (const m of bracketData?.matches ?? []) {
@@ -2183,11 +2090,9 @@ export default function DisplayBracket() {
     }[]
   >([])
 
-  // Recompute connector pixel coordinates whenever the bracket's DOM layout
-  // changes. ResizeObserver delivers an initial callback as soon as observe()
-  // is called (even if size is unchanged), so re-subscribing on every
-  // bracketData change also covers "same size, different matches" edits —
-  // not just actual resizes.
+  // Recompute line positions when the layout changes. observe() fires once at
+  // once, so subscribing again on new data also covers changes that keep the
+  // size.
   React.useEffect(() => {
     const container = bracketAreaRef.current
     if (!container) return
@@ -2216,7 +2121,7 @@ export default function DisplayBracket() {
     return () => observer.disconnect()
   }, [dropConnections])
 
-  // A failed load used to fall through to "No tournament has been created yet".
+  // A failed load must not read as "No tournament has been created yet".
   const bracketFallback = queryFallback(bracketQuery, "the bracket")
   if (bracketFallback) return bracketFallback
 

@@ -1,22 +1,5 @@
-"""Early stopping must never watch the set we report on.
-
-``ml.train`` selects the best checkpoint, stops early, and fits the calibration
-temperature on ``val_loss``. For most of this model's life ``val_loss`` was
-computed on ``dev.jsonl.gz`` — the very block ``ml.predict --eval`` and
-``ml.rolling_eval`` then scored. That is test-set model selection, and it
-inflated every published number; the temperature was worse still, fitted on a
-slice of the *fit* block the weights had already memorised, so it came out
-below 1 (more confident) on a model that needed less confidence.
-
-The invariant this pins: with the default ``val_frac``, the validation set is
-carved out of train, is disjoint from both the fit block and dev, and the fit
-block plus the validation set is exactly the train split. It asserts the
-property rather than a fixed size, so changing ``val_frac`` doesn't rewrite the
-test.
-
-Needs torch, so it runs in ``.venv-ml`` (3.13) like the rest of ml/ — see
-``tests/test_ml_venv_imports.py`` for why that venv exists.
-"""
+"""Early stopping must never watch the set we report on."""
+# Validation comes out of train, disjoint from the fit block and dev. Needs torch.
 
 import json
 import subprocess

@@ -1,9 +1,4 @@
-"""Map voting: per-player-count votes and vetoes.
-
-Like the auth routes, these are cookie/identity-driven and deliberately not
-behind the X-API-Key dependency - the frontend calls them same-origin so the
-session cookie identifies the voter. Reads are open; casting requires login.
-"""
+"""Map voting. Reads are open; casting needs a login, identified by cookie."""
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -54,12 +49,7 @@ class _MapAgg:
 
 @derived(on=CORPUS, maxsize=1)
 def _match_map_index(replay_manager: ReplayManager) -> dict[str, _MapAgg]:
-    """{normalized map -> aggregate} over every map in match history.
-
-    The voting list is sourced from games we've actually played (not just maps
-    with parsed MapData geometry), so a played map appears even if its geometry
-    was never fetched. Keyed on CORPUS.
-    """
+    """{normalized map -> aggregate} over every map in match history."""
     index: dict[str, _MapAgg] = {}
     for match in sorted_deduped_matches(replay_manager).values():
         key = map_key(match.map)
@@ -77,12 +67,8 @@ def _match_map_index(replay_manager: ReplayManager) -> dict[str, _MapAgg]:
 
 
 def _merged_maps(replay_manager: ReplayManager) -> dict[str, _MapAgg]:
-    """Played maps merged with MapData capacities.
-
-    Match history is the source of truth for which maps appear; MapData adds the
-    authoritative start-position count and canonical name when geometry exists.
-    Returns fresh copies so the cached match index is never mutated.
-    """
+    """Played maps, with MapData's capacity and name where it has them."""
+    # Returns copies, so the cached index is never mutated.
     merged: dict[str, _MapAgg] = {
         key: _MapAgg(agg.display_name, agg.game_count, agg.last_played, set(agg.counts))
         for key, agg in _match_map_index(replay_manager).items()
@@ -107,10 +93,7 @@ _RECENT_PLAY_WINDOW = timedelta(hours=24)
 
 
 def _recently_played_maps(replay_manager: ReplayManager) -> set[str]:
-    """Display names of maps last played within the recency window.
-
-    Keyed to match the draw tally (vote map names == the page's display names).
-    """
+    """Display names of maps last played within the recency window."""
     cutoff = datetime.now(UTC) - _RECENT_PLAY_WINDOW
     return {
         agg.display_name
@@ -217,12 +200,7 @@ def choose_map(
     vote_repo: MapVoteRepo = Depends(get_map_vote_repo),
     user_repo: UserRepo = Depends(get_user_repo),
 ) -> ChooseMapResult:
-    """Run the authoritative weighted-random draw for this player count.
-
-    Only the votes of the players in ``req.players`` are counted, so the draw
-    reflects who's actually playing. Returns the chosen map (with its CRC, when
-    stored) plus every voted/vetoed map (with tallies) for the reveal + spin.
-    """
+    """Draw a map, weighted by the votes of the players in `req.players`."""
     # req.players are alias-resolved at validation (PlayerName annotated type).
     user_ids = user_repo.ids_for_player_names(req.players)
     tally = vote_repo.tally(player_count, user_ids)

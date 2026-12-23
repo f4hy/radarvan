@@ -1,6 +1,4 @@
-"""Post-game set recap: per-game data reduction, the plain-text render, and
-the route's readiness gate. No LLM calls (the generator is stubbed or never
-reached)."""
+"""Post-game set recap: data, rendering and the readiness gate. No LLM calls."""
 
 from datetime import UTC, date, datetime
 from typing import cast
@@ -250,8 +248,7 @@ def test_build_summary_game_puts_the_winner_first() -> None:
 
 
 def test_build_summary_game_without_details_keeps_the_result_line() -> None:
-    """A game whose replay details can't be loaded still happened - dropping
-    it would make the set look shorter than it was."""
+    """Dropping the game would make the set look shorter than it was."""
     match = _match(
         1, 1, "tournament desert", ("Gorn", General.GLA), ("Neo", General.NUKE)
     )
@@ -290,9 +287,7 @@ def test_player_ledger_is_derived_from_details() -> None:
 
 
 def test_hunted_is_absent_for_a_game_that_never_recorded_it() -> None:
-    """The normal case by far: `time_to_hunted` is empty for every replay
-    parsed before cncstats statsVersion 3, so the recap must simply omit the
-    line rather than render an empty or zero one."""
+    """The normal case; the line must be omitted, not empty or zero."""
     match = _match(
         1, 1, "tournament desert", ("Gorn", General.GLA), ("Neo", General.NUKE)
     )
@@ -306,9 +301,7 @@ def test_hunted_is_absent_for_a_game_that_never_recorded_it() -> None:
 
 
 def test_hunted_minute_reaches_the_prompt_spelled_out() -> None:
-    """When it *is* present it's the most decisive thing in a game, so it gets
-    its own rendered line and says what it means - "hunted" is engine jargon
-    the model has no reason to know."""
+    """ "Hunted" is engine jargon, so the line must explain it."""
     match = _match(
         1, 1, "tournament desert", ("Gorn", General.GLA), ("Neo", General.NUKE)
     )
@@ -330,9 +323,7 @@ def test_hunted_minute_reaches_the_prompt_spelled_out() -> None:
 
 
 def test_hunted_label_is_the_same_word_in_the_data_and_the_guidelines() -> None:
-    """The guidelines tell the model what the "Hunted" line means, so they have
-    to name the label the renderer actually emits - renaming one without the
-    other leaves the prompt describing a line that never appears."""
+    """The guidelines must name the label the renderer actually emits."""
     match = _match(
         1, 1, "tournament desert", ("Gorn", General.GLA), ("Neo", General.NUKE)
     )
@@ -373,8 +364,7 @@ def test_render_summary_set_is_not_json_and_covers_every_game() -> None:
 
 
 def test_render_summary_set_writes_the_score_from_the_winners_side() -> None:
-    """ "beat X 1-3" reads as a typo - the winner's number comes first even
-    when the winner is player B."""
+    """ "beat X 1-3" reads as a typo, so the winner's number comes first."""
     summary = summary_data.build_summary_set(_bracket_match(score_a=1, score_b=3), [])
     assert summary.winner == "Neo"
     assert "Neo beat Gorn 3-1" in summary_data.render_summary_set(summary)
@@ -489,8 +479,7 @@ def _linked(count: int) -> list[MatchInfo]:
 def test_route_not_ready_when_games_are_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The whole point of the gate: a 4-game set with 2 replays on record
-    must not be recapped as a 2-0."""
+    """A 4-game set with 2 replays must not be recapped as a 2-0."""
     _patch_bracket_queries(monkeypatch, _bracket_match(), _linked(2))
 
     def _boom(*args: object, **kwargs: object) -> str:

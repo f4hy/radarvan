@@ -132,11 +132,7 @@ export function AgendaCountdown({ scheduledAt }: { scheduledAt: Date }) {
   )
 }
 
-// Admin-only "set the time" control for one row - a calendar icon (rather
-// than a labelled button) so it reads as an admin affordance at a glance,
-// same idiom as MatchBox's edit-pencil icon in Bracket.tsx, which is also
-// only ever rendered for admins. Opens a popover with a full calendar +
-// clock picker (DateTimeField, which carries its own LocalizationProvider).
+// Admin-only: sets one match's time, in a popover with a calendar and clock.
 function ScheduleMatchButton({
   match,
   onSchedule,
@@ -214,12 +210,8 @@ function ScheduleMatchButton({
   )
 }
 
-// Community "who wins this match" prediction poll. Real Button-ish click
-// targets (ButtonBase + hover states), not just clickable text, so it reads
-// as an interactive poll rather than a static stat bar. Percentages default
-// to a 50/50 split with no tally yet so the bar isn't empty/blank before
-// anyone's voted; the total-prediction count is always shown (even at zero)
-// so the feature itself is discoverable.
+// The "who wins" poll. Shows 50/50 before any votes, and always the number of
+// predictions, so people notice it.
 function PredictionBar({
   prediction,
   playerA,
@@ -244,20 +236,15 @@ function PredictionBar({
   const pctA = total > 0 ? Math.round((countA / total) * 100) : 50
   const pctB = 100 - pctA
   const myPick = prediction?.my_pick ?? null
-  // `prediction.open` is a snapshot from whenever the list was fetched, so a
-  // page left open past tip-off would keep offering picks (the POST would 409
-  // - _prediction_is_open in routes/bracket.py is the real gate). Re-check the
-  // start time against the shared per-second ticker so the poll closes itself
-  // the moment the match starts. Unscheduled matches (NaN remaining) stay open.
+  // `prediction.open` is from when the list was fetched, so re-check the start
+  // time against the ticker to close the poll on time. The server has the final
+  // say. An unscheduled match has NaN remaining and stays open.
   const remainingMs = useCountdownMs(scheduledAt)
   const started = scheduledAt != null && remainingMs <= 0
   const open = (prediction?.open ?? false) && !started
 
-  // Logged out isn't a dead end: clicking either side sends the visitor
-  // straight into Discord login instead of silently doing nothing, so the
-  // poll doubles as a login funnel rather than a tease. `pending` is held
-  // until onPick's request actually resolves (not just kicked off), so a
-  // fast double-click can't fire two POSTs for the same pick.
+  // Logged out, a click goes to the Discord login. `pending` holds until the
+  // request resolves, so a double-click can't send two.
   const handlePick = async (winner: string) => {
     if (!open || pending) return
     if (!loggedIn) {
@@ -454,12 +441,8 @@ function AgendaRow({
   )
 }
 
-// Every match that's ready to be played (both players known, no result
-// recorded yet) - excludes TBD matches (still waiting on an earlier result),
-// completed matches, and the Grand Final Reset when it isn't needed.
-// Scheduled matches sort soonest-first; unscheduled ones (nothing to sort by)
-// trail behind them. Exported so Bracket.tsx's hero banner can pick the
-// single soonest match without duplicating this filter/sort.
+// Matches ready to play: both players known and no result. Scheduled ones
+// first, soonest first.
 export function agendaMatches(
   bracketData: BracketTournamentOutput | null,
 ): BracketMatchOutput[] {
@@ -492,10 +475,7 @@ function recentlyCompletedMatches(
     })
 }
 
-// Read-only version of PredictionBar for a completed match: the winner's
-// segment is highlighted (WIN_COLOR) instead of "my pick" (there's nothing
-// left to click), and a line below names who called it - the payoff for
-// everyone who predicted while it was still open.
+// A finished match's poll: the winner's side highlighted, and who called it.
 function CompletedPredictionReveal({
   match,
   prediction,
@@ -647,11 +627,7 @@ function CompletedMatchRow({
   )
 }
 
-// Compact top-N "who's called the most winners" standings - lives right
-// alongside the prediction UI itself (rather than a separate page) so the
-// same anxious-refresher crowd sees the payoff without hunting for it.
-// Renders nothing until there's at least one completed, predicted-on match -
-// an empty leaderboard would just be a confusing "0/0 everyone" list.
+// Who has called the most winners; nothing until a predicted match is done.
 function PredictionLeaderboardPanel() {
   // Best-effort side panel: no leaderboard just means no panel.
   const { data: entries = [] } = useQuery(
@@ -700,11 +676,8 @@ function PredictionLeaderboardPanel() {
   )
 }
 
-// Body of the Bracket page's "Agenda" tab - takes the tournament data the
-// page already fetched (see DisplayBracket's bracketData state) rather than
-// fetching its own copy. `onSchedule` is DisplayBracket's handleSaveMatch,
-// scoped to just the scheduled_at field (PATCH semantics leave best_of/score
-// untouched).
+// The Agenda tab, using the tournament data the page already fetched.
+// `onSchedule` sends only scheduled_at, so the rest of the match is untouched.
 export default function AgendaPanel({
   bracketData,
   onSchedule,

@@ -1,23 +1,7 @@
-"""Per-match generals-power picks and activations.
-
-A projection of data already parsed, in the same spirit as `match_narrative`
-and `durations`: nothing here reads the database or S3, and adding a field
-costs no new derivation.
-
-Two independent sources, because they fail independently:
-
-- **Picks** come from the body's ``PurchaseScience`` orders, and are stored as
-  the raw science id - `generals_powers` names them at read time, so the table
-  can improve without invalidating a single cached match. Replays whose body
-  stream cncstats dropped have no picks at all (`apm` has the same split).
-- **Activations** come from ``summary[*].powersUsed``, which cncstats counts
-  itself and which survives an empty body. The body is only consulted for the
-  *first* activation's minute, so a body-less replay still gets counts.
-
-Unit abilities (Ranger capture-building, laser-guided missiles, Colonel
-Burton's charges) are excluded: they are a unit's button, not a generals point
-spent, and they outnumber real power activations several to one.
-"""
+"""Per-match generals-power picks and activations, from already parsed data."""
+# Picks come from the body's `PurchaseScience` orders, so a replay without a body has
+# none. Activations come from `summary[*].powersUsed`, which survives without one.
+# Unit abilities are excluded, because they would swamp the real powers.
 
 from __future__ import annotations
 
@@ -35,13 +19,8 @@ _POWER_ORDERS = ("SpecialPowerAtLocation", "SpecialPowerAtObject", "SpecialPower
 
 
 def is_generals_power(raw_name: str) -> bool:
-    """True for a generals-panel power or superweapon, false for a unit ability.
-
-    The general-specific spellings carry a prefix (``Demo_SpecialAbility...``),
-    so the test has to run after that prefix is stripped rather than on the raw
-    name - checking ``startswith("SpecialAbility")`` directly lets every
-    prefixed unit ability through.
-    """
+    """True for a generals-panel power or superweapon, false for a unit ability."""
+    # Strip the general's prefix first (`Demo_SpecialAbility...`).
     if not raw_name:
         return False
     tail = raw_name.split("_", 1)[1] if "_" in raw_name else raw_name
@@ -52,17 +31,11 @@ def powers_from_replay(replay: EnhancedReplayV2) -> MatchPowers:
     """Picks and activations for every human who played."""
     scale = minutes_per_step(replay)
     roster = MatchRoster.from_header_players(replay.header.metadata.players)
-    # `.humans`, not `.human_participants`: an FFA leaves every slot on team 0,
-    # so the participants partition is empty there by design and the page would
-    # silently lose every free-for-all. Powers are a per-player property, not a
-    # team one. Observers and AI are still excluded - they aren't `.humans`.
+    # `.humans`, not `.human_participants`, which is empty for a free-for-all.
     played = {slot.name: slot for slot in roster.humans}
 
     picks: dict[str, list[PowerPick]] = defaultdict(list)
-    # A science can only be bought once, but the order stream can carry the
-    # same purchase several times (the engine re-sends, and a player clicking
-    # an already-bought button still emits the order). Counting those would
-    # report someone taking Artillery Barrage three times.
+    # A science is bought once, but the order stream can repeat the purchase.
     bought: dict[str, set[int]] = defaultdict(set)
     first_use: dict[str, dict[str, float]] = defaultdict(dict)
 
@@ -124,12 +97,7 @@ def powers_from_replay(replay: EnhancedReplayV2) -> MatchPowers:
 
 
 def _merged(uses: list[PowerUse]) -> list[PowerUse]:
-    """Collapse the per-general spellings of one power into a single row.
-
-    ``SuperweaponSpectreGunship`` and ``AirF_SuperweaponSpectreGunship`` are the
-    same power to a reader comparing two players, and `pretty_power_name` maps
-    both to "Spectre Gunship" - so two entries can land on one name.
-    """
+    """Collapse the per-general spellings of one power into a single row."""
     by_name: dict[str, PowerUse] = {}
     for use in uses:
         existing = by_name.get(use.name)
@@ -146,13 +114,8 @@ def _merged(uses: list[PowerUse]) -> list[PowerUse]:
 
 
 def _elimination_minutes(replay: EnhancedReplayV2, scale: float) -> dict[str, float]:
-    """Minute each player was eliminated, for those who were.
-
-    The denominator for a per-minute rate: someone knocked out at four minutes
-    of a twenty-five minute game did not have twenty-five minutes of chances to
-    fire a power, and averaging over the match length would rank them as
-    passive when they were simply dead.
-    """
+    """Minute each player was eliminated, for those who were."""
+    # The denominator for rates: a dead player has no chance to fire a power.
     if replay.stats is None:
         return {}
     name_by_idx = {p.index: p.name for p in replay.summary}

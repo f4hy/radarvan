@@ -2,17 +2,9 @@ import * as React from "react"
 import { useNavigate } from "react-router"
 
 /**
- * Where a player's name points.
- *
- * These are hrefs rather than click handlers on purpose: a `PlayerChip` built
- * on `<Link to={playerProfileHref(name)}>` is a real `<a href>`, so ⌘-click
- * opens the profile in a new tab, middle-click works, "copy link address"
- * yields something pasteable into Discord, and the browser shows the target in
- * the status bar. A `<button onClick>` — which is what these were before the
- * router — offers none of that, however correct its semantics.
- *
- * Building the query with URLSearchParams rather than a template string is what
- * keeps a name like "pc | purple" from truncating the URL at the pipe.
+ * Where a player's name points. An href, not a click handler, so opening in a
+ * new tab and copying the link both work. URLSearchParams keeps a name like "pc
+ * | purple" intact.
  */
 
 export function playerProfileHref(playerName: string): string {
@@ -44,12 +36,8 @@ export function matchHref(matchId: number): string {
 }
 
 /**
- * The imperative form, for the few places that navigate from something that
- * isn't a link (a chart segment, a dialog action).
- *
- * This replaces `PlayerNavContext`, which existed only because `Menu` owned the
- * routing state and a leaf had no other way to reach it. `useNavigate` works
- * anywhere under the router, so the context had nothing left to carry.
+ * The imperative form, for navigating from something that isn't a link, like a
+ * chart segment.
  */
 export function usePlayerNav() {
   const navigate = useNavigate()

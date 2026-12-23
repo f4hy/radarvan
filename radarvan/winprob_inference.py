@@ -1,9 +1,5 @@
-"""Serve win-probability-over-time from the exported ONNX models - torch-free.
-
-The curve is the average of a GRU and a GBDT (``ml_win_prediction_over_time/gbdt.py``
-says why). Features come from the same torch-free encoder training uses, so there
-is no train/serve skew. ``export.py`` deploys the four bundle files together.
-"""
+"""Win probability over time: the average of a GRU and a GBDT, without torch."""
+# Encodes features as training does. `export.py` deploys the four bundle files together.
 
 from __future__ import annotations
 
@@ -100,24 +96,16 @@ def bundle_version() -> str:
 
 
 def _resolved_names(replay: EnhancedReplayV2, names: list[str]) -> list[str]:
-    """Alias-resolve raw replay names ("Mod" -> "Modus") for display.
-
-    The snapshot record carries in-game names; every other surface (including
-    the pre-game ``MatchPrediction`` shown right above this chart) shows
-    canonical ones, so resolve here rather than making the UI do it. Color
-    disambiguates the shared "pc" alias.
-    """
+    """Alias-resolve raw replay names ("Mod" -> "Modus") for display."""
+    # Color disambiguates the shared "pc" alias.
     color_by_name = {p.name: p.color for p in players_from_replay(replay)}
     return [resolve_player_name(n, color_by_name.get(n, "")) for n in names]
 
 
 @log_duration
 def predict_over_time(replay: EnhancedReplayV2) -> WinProbOverTime | None:
-    """Win-probability curve, or ``None`` unless two even teams with a decided winner.
-
-    Undoes the training-time side-A coin flip (``snapshot.higher_slot_is_side_a``)
-    so team A is the lower team id, as in ``ml_inference.predict_match_info``.
-    """
+    """The win-probability curve; None unless two even, decided teams."""
+    # Undoes training's side-A coin flip, so team A is the lower team id.
     record = record_from_replay(replay)
     if record is None:
         return None

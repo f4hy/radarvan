@@ -1,13 +1,6 @@
-"""APM (actions per minute) calculations.
-
-Provides both the per-match overall APM (`apms_from_replay`) and a per-minute
-windowed time series (`apm_over_time`) for charting APM through the match.
-
-Newer replays from cncstats no longer ship a per-order body stream - `replay.body`
-is empty. For those, APM is derived from the player-initiated events recorded in
-`replay.stats` (builds, captures, battle plans, science purchases). When `body`
-is populated (older format), the original order-stream logic is used.
-"""
+"""APM: per-match overall, and windowed over time."""
+# Newer replays have an empty `replay.body`; theirs is counted from `replay.stats`
+# events.
 
 from __future__ import annotations
 
@@ -49,11 +42,8 @@ def is_active_action(order_name: str) -> bool:
     return order_name in ACTIVE_ACTIONS
 
 
-# Minimum active window (minutes) for a per-player APM estimate. A player whose
-# actions span less than this - e.g. a single-frame burst, or someone wiped out
-# seconds in - has no reliable active duration; using the raw span divides by a
-# near-zero number and produces absurd APM (millions). Below the threshold we
-# fall back to the game-duration denominator instead.
+# A shorter active span than this divides by nearly zero, so use the game's length
+# instead.
 _MIN_ACTIVE_MINUTES = 0.5
 
 
@@ -67,13 +57,7 @@ def _tracked_humans(replay: EnhancedReplayV2) -> dict[int, str]:
 
 
 def _stats_action_events(replay: EnhancedReplayV2) -> list[tuple[int, int]]:
-    """List of (frame, player_index) for every player-initiated stats event.
-
-    Counts builds, captures (by the new owner), battle-plan switches, and
-    science purchases as discrete actions. Excludes passive events (rank ups,
-    skill points from kills, radar, energy, deaths) since they aren't actions
-    the player took at that moment.
-    """
+    """(frame, player_index) of each stats event the player chose to do."""
     if replay.stats is None:
         return []
     events: list[tuple[int, int]] = []
@@ -95,12 +79,8 @@ def _build_apm_records(
     minutes_per: float,
     fallback_minutes: float = 0.0,
 ) -> list[APM]:
-    """Construct APM records from per-player action counts and first/last frames.
-
-    `fallback_minutes` is used when a player's first/last frame collapse
-    (e.g. a single event) - set to total game duration for the stats path,
-    0 for the body path (which then reports 0 APM rather than infinite).
-    """
+    """APM records from action counts and first/last frames."""
+    # `fallback_minutes` applies when a player's span collapses; 0 then reports 0 APM.
     result: list[APM] = []
     for name, count in counts.items():
         if count == 0:
@@ -160,21 +140,14 @@ def _apms_from_stats(replay: EnhancedReplayV2) -> list[APM]:
 
 
 def apms_from_replay(replay: EnhancedReplayV2) -> list[APM]:
-    """Overall match APM per player.
-
-    Prefers the per-order body stream when present (legacy replays); falls
-    back to player-initiated stats events for newer replays where the body
-    is empty.
-    """
+    """Overall APM per player, from the order stream if present, else stats events."""
     if replay.body:
         return _apms_from_body(replay)
     return _apms_from_stats(replay)
 
 
-# Width of each APM-over-time window. Smaller windows give a finer (spikier)
-# instantaneous APM curve. Counts in a sub-minute window are scaled up to an
-# actions-per-minute rate so the series stays on the same APM scale as the
-# per-match average reference lines.
+# Counts are scaled to a per-minute rate, so the window's width doesn't change the
+# scale.
 _APM_WINDOW_SECONDS = 10
 _APM_WINDOW_MINUTES = _APM_WINDOW_SECONDS / 60.0
 
@@ -185,12 +158,7 @@ def _bucket_apm_over_time(
     minutes_per: float,
     window_minutes: float = _APM_WINDOW_MINUTES,
 ) -> dict[float, dict[str, float]]:
-    """Bucket `(frame, player_name)` actions into APM windows of `window_minutes`.
-
-    Keyed by each window's start time in minutes. The per-window action count is
-    divided by the window width, so each value is an actions-per-minute rate
-    (not a raw count) regardless of window size.
-    """
+    """Actions-per-minute rate per window, keyed by the window's start minute."""
     counts: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     max_bucket = 0
     for frame, name in actions:
@@ -212,12 +180,7 @@ def _bucket_apm_over_time(
 
 
 def apm_over_time(replay: EnhancedReplayV2) -> dict[float, dict[str, float]]:
-    """Windowed APM time series, shaped as {minute: {player: apm}}.
-
-    Each bucket spans `_APM_WINDOW_SECONDS` of real (post-scaling) game time and
-    its value is the actions-per-minute rate in that window. Empty buckets are
-    filled with 0 for each tracked player so chart lines stay continuous.
-    """
+    """{minute: {player: apm}}, with empty windows as 0 so lines stay continuous."""
     minutes_per = minutes_per_step(replay)
     if replay.body:
         players = replay.header.metadata.players

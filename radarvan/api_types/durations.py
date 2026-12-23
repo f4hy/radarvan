@@ -1,10 +1,4 @@
-"""Game-length distribution: how long our games actually run.
-
-A histogram plus the order statistics that go with it, computed over a corpus
-the route selects (see ``queries/games.py``). Buckets are returned already
-counted rather than as raw durations - the whole corpus is thousands of
-matches and the client only ever draws the bars.
-"""
+"""Game-length distribution: a histogram, already bucketed, and its order statistics."""
 
 from __future__ import annotations
 
@@ -12,12 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class DurationBucket(BaseModel):
-    """One histogram bar: games whose duration is in [start, end) minutes.
-
-    The final bucket is the overflow bin and is half-open the other way -
-    ``end_minutes`` is null and it holds everything at or beyond ``start``, so
-    one four-hour marathon widens the tail label instead of the whole axis.
-    """
+    """Games lasting [start, end) minutes; the last bucket has no end."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -42,11 +31,7 @@ class DurationStats(BaseModel):
 
 
 class DurationDistribution(BaseModel):
-    """The histogram, its summary stats, and the same stats per game format.
-
-    ``by_format`` is computed over whatever corpus reached the route, so it
-    collapses to a single entry when the caller passed ``game_format``.
-    """
+    """The histogram and its summary stats, overall and per game format."""
 
     model_config = ConfigDict(populate_by_name=True)
 

@@ -1,10 +1,5 @@
-"""The nightly game-night summary job: the guards that keep it from spending.
-
-This is the only scheduled job in the app that costs money, so what stops it
-matters more than what it produces. Each test here pins one refusal, and each
-asserts it by making the database unreachable — a job that got past the guard
-would raise rather than quietly pass.
-"""
+"""The nightly summary job's guards against spending."""
+# The database is unreachable, so a job that got past its guard would raise.
 
 import asyncio
 import os
@@ -42,11 +37,7 @@ def test_no_provider_configured_stops_before_touching_the_database(
 
 
 def test_the_job_targets_a_closed_night_only() -> None:
-    """The stored row is permanent, so the live evening must never be picked.
-
-    Pinned on the function the job delegates to: a night whose key is the one
-    currently in progress is excluded, an earlier one is not.
-    """
+    """The stored row is permanent, so never pick the evening in progress."""
     from radarvan import utils
     from radarvan.queries import latest_closed_night
 

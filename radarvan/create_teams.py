@@ -1,5 +1,4 @@
-"""Balanced team construction - enumerates team splits and uses player ratings (with
-hand-tuned synergy adjustments for certain pairings) to pick the most even matchup."""
+"""Balanced teams: enumerate the splits and find the most even by player rating."""
 
 from collections.abc import Iterable, Iterator, Mapping
 from itertools import combinations
@@ -37,22 +36,9 @@ def _apply_fudge(win_pct: float, team1: Iterable[str], team2: Iterable[str]) -> 
 def rate_roster(
     roster: Iterable[str], computed: RatingsAndCounts
 ) -> dict[str, PlackettLuceRating]:
-    """One openskill rating per name on the roster - nobody is ever left out.
-
-    Both callers used to build their teams as ``[ratings[p] for p in team if p
-    in ratings]`` over ``compute_player_ratings(...).ratings``, which is filtered
-    to players with more than ``MIN_GAMES`` games. A newcomer was therefore
-    *deleted from the team*, and ``predict_win`` - which sums each side's mu -
-    was asked to compare a 2-man side against a 3-man one. The side holding the
-    newcomer read ~25 mu short, so the balancer stacked it to compensate: on a
-    six-man roster containing a 36-game player, every split came back 0.75-1.00
-    and the "fairest" one paired the newcomer with the two strongest players in
-    the group. `RatingsAndCounts.rating_for` is what makes a hole impossible.
-
-    Built once per roster rather than per split: a `PlackettLuceRating` mints a
-    uuid4 on construction, and the partition path rates the same dozen players
-    for every one of thousands of partitions.
-    """
+    """One rating per name on the roster; nobody is ever left out."""
+    # predict_win sums each side, so dropping a newcomer skews every split. Built once
+    # per roster: thousands of partitions reuse it.
     model = get_model()
     return {name: computed.rating_for(name).to_rating(model) for name in roster}
 
@@ -61,21 +47,9 @@ def rate_roster(
 def balance_teams(
     games: list[MatchInfo], player_list: frozenset[str]
 ) -> dict[tuple[str, ...], float]:
-    """Win probability for every way of splitting `player_list` into two teams.
-
-    This used to key on `player_list` alone behind a 12h TTL, which meant it
-    silently answered from ratings up to half a day stale. That conflated two
-    different things: *deriving* the numbers, and *holding* an answer steady for
-    a game night. Deriving them is this function's job and it now tracks the
-    corpus like every other derivation. The hold is a product decision and lives
-    where it is visible - `routes/players.balance_teams`, six hours per roster.
-    """
-    # Sorted, and de-duplicated after resolution. Sorted because the team tuples
-    # below take their element order from this list, and iterating the frozenset
-    # directly made that order depend on PYTHONHASHSEED - so the same roster came
-    # back as "Skip,Syn" on one dyno and "Syn,Skip" after a restart. De-duplicated
-    # because two aliases for one player ("skp" and "Skip") would otherwise both
-    # land here and be treated as two people.
+    """Win probability for every way of splitting `player_list` into two teams."""
+    # Sorted, because iterating the frozenset depends on PYTHONHASHSEED. Resolved first,
+    # so two aliases of one player count once.
     day_players = sorted({player_ids.resolve_player_name(n) for n in player_list})
     team_size = len(day_players) // 2
     if team_size == 0:
@@ -86,9 +60,7 @@ def balance_teams(
     seen_matchups: set[frozenset[tuple[str, ...]]] = set()
     for team1 in combinations(day_players, team_size):
         team2 = tuple(p for p in day_players if p not in team1)
-        # A matchup, not a team: for an even split, `combinations` yields each
-        # pairing twice (once from either side). Keying on the team alone only
-        # caught that when the same side happened to be stored first.
+        # Keyed on the matchup: an even split yields each pairing from both sides.
         matchup = frozenset({team1, team2})
         if matchup in seen_matchups:
             continue
@@ -103,9 +75,7 @@ def balance_teams(
         logger.debug(
             "team matchup", team1=team1, team2=team2, win1=win1_prop, win2=win2_prop
         )
-        # Exactly one entry per matchup - the favoured side, or team1 when the
-        # two are level. Storing every side at >= 0.5 listed both halves of a
-        # dead-even matchup as if they were separate options.
+        # One entry per matchup: the favoured side, or team1 when level.
         if win1_prop >= win2_prop:
             team_win_pct[tuple(team1)] = win1_prop
         else:
@@ -117,16 +87,7 @@ def balance_teams(
 def partition_into_teams(
     players: list[str], team_size: int
 ) -> Iterator[list[list[str]]]:
-    """
-    Generate all possible ways to partition players into teams.
-
-    Args:
-        players: List of (name, Rating) tuples
-        team_size: Size of each team
-
-    Yields:
-        Each possible partition as a list of teams
-    """
+    """Every way to partition players into teams of `team_size`."""
     n = len(players)
     num_teams = n // team_size
 
@@ -177,11 +138,8 @@ def create_balanced_teams(
 def rate_team_partition(
     teams: list[list[str]], rated: Mapping[str, PlackettLuceRating]
 ) -> float:
-    """How unbalanced this partition is - 0.0 is perfectly even.
-
-    `rated` must cover every name in `teams`; build it with `rate_roster`, which
-    is what guarantees that.
-    """
+    """How unbalanced this partition is; 0.0 is perfectly even."""
+    # `rated` must cover every name in `teams`; use `rate_roster`.
     loss = 0.0
     for matchup in combinations(teams, 2):
         team1, team2 = matchup

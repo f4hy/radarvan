@@ -14,15 +14,9 @@ from ..dependencies import get_replay_manager
 router = APIRouter(tags=["draft"])
 
 
-# Deliberately NOT a @derived derivation, and the reason is not the mechanism -
-# the registry could bind `replay_manager` by name perfectly well. A draft is a
-# *random* result held steady for a while, not a value derived from the corpus:
-# keying it on a version token would re-randomize everyone's teams the moment a
-# game landed, mid-game-night. A wall-clock TTL is the honest expression of
-# "keep this stable for 30 minutes", so this stays a manual TTLCache and is
-# allow-listed in tests/test_derived_registry.py. Dropping @cached does not drop
-# the lock: this is a sync endpoint, so it runs in uvicorn's threadpool and
-# concurrent access would corrupt the cache's LRU/TTL bookkeeping.
+# Not @derived on purpose: a draft is random, so a new game landing would reshuffle
+# everyone's teams. Held by the clock instead, and allow-listed in
+# tests/test_derived_registry.py. Keep the lock: this runs in a threadpool.
 _draft_cache: TTLCache[str, DraftResult] = TTLCache(maxsize=100, ttl=1800)
 _draft_cache_lock = threading.Lock()
 

@@ -1,6 +1,2 @@
-"""Radarvan match-outcome ML pipeline.
-
-All training / dataset-curation / model code lives here. Dependencies are in the
-non-default ``ml`` dependency-group (``uv sync --group ml``) and never ship to
-production. See ``ml/model_design.md`` for the architecture and rationale.
-"""
+"""Match-outcome training pipeline; never ships to production."""
+# Needs the `ml` dependency group. See ml/model_design.md.

@@ -1,33 +1,6 @@
-"""The ``@derived`` decorator and the registry of everything wearing it.
-
-Every in-process derivation in this codebase goes through here. The decorator
-exists to make four properties impossible to omit rather than merely
-conventional:
-
-* **bounded** - ``maxsize`` is a required argument with no default. An unbounded
-  cache cannot be declared.
-* **locked** - the lock is created by the decorator. There is no way to skip it.
-* **versioned** - ``on=`` is required, and the dependency's token is folded into
-  every key. A stale entry becomes unreachable rather than something a
-  maintainer has to remember to clear.
-* **keyed** - the per-call key is derived from the signature, so a derivation
-  cannot silently collapse distinct arguments onto one entry.
-
-That last one is why ``@derived(on=X, maxsize=N)`` is the whole vocabulary: the
-dependency knows which parameter carries its input (see ``versions.Dependency``),
-and everything else in the signature is the key - never passed by hand, since a
-caller who forgot ``key=`` would get *wrong* answers, not merely stale ones.
-
-The registry itself is what makes those properties testable: ``REGISTRY`` holds a
-record per derivation, and ``tests/test_derived_registry.py`` walks it. It also
-means invalidation is ``invalidate(CORPUS)`` - one token, no cache named - instead
-of a hand-maintained list of ``cache_clear()`` calls that ten of the sixteen
-original caches were never on.
-
-There is deliberately no ``ttl=`` parameter. A TTL is a guess at how long a version
-token stays valid, and the registry has the real token. The only TTLs left in the
-system are the DB-poll intervals inside ``versions.Dependency``.
-"""
+"""The `@derived` decorator and the registry of everything wearing it."""
+# Bounded, locked, versioned and keyed by construction; tests walk REGISTRY to check.
+# No `ttl=` on purpose: the version token already says when an entry is stale.
 
 from __future__ import annotations
 
@@ -51,12 +24,7 @@ _MISSING = object()
 
 @dataclass(frozen=True, slots=True)
 class Parameter:
-    """One key-carrying parameter of a derivation, resolved at decoration time.
-
-    Holds the position as well as the name so the key can be built by index
-    lookup on every call - ``inspect`` runs once, when the decorator is applied,
-    never per request.
-    """
+    """One key-carrying parameter, resolved once at decoration time."""
 
     name: str
     index: int
@@ -80,10 +48,7 @@ class Derivation:
     name: str
     module: str
     dependency: Dependency
-    # The parameter the dependency binds to observe its generation, or None if it
-    # binds nothing (MODEL). Which of the dependency's two bindings this is
-    # decides whether the token is a per-generation singleton (probe) or varies
-    # with the argument (value).
+    # The parameter the dependency observes its generation through, or None (MODEL).
     bound_param: str | None
     # The parameters that make up the per-call key: everything the dependency
     # does not bind. Empty for the many derivations that take only a manager.
@@ -110,11 +75,8 @@ _registry_lock = threading.Lock()
 def _resolve_binding(
     func: Callable[..., Any], on: Dependency
 ) -> tuple[Parameter | None, tuple[Parameter, ...]]:
-    """Split a signature into (the parameter the dependency binds, the rest).
-
-    Runs once, when the decorator is applied, so a renamed parameter fails on
-    import rather than on the first request that reaches the endpoint.
-    """
+    """Split a signature into the parameter the dependency binds, and the rest."""
+    # Runs at import, so a renamed parameter fails there and not on a request.
     where = f"{func.__module__}.{func.__name__}"
     parameters = list(inspect.signature(func).parameters.values())
     for p in parameters:
@@ -155,21 +117,8 @@ def _resolve_binding(
 
 
 def derived[F: Callable[..., Any]](*, on: Dependency, maxsize: int) -> Callable[[F], F]:
-    """Declare a memoized derivation over a versioned input.
-
-    ``on`` names the input this derives from. Its token is folded into every cache
-    key, so entries computed against an older generation can never be read back,
-    and it also says how the generation is observed for a given call - either by
-    probing the database through a ``replay_manager`` parameter, or by reading the
-    ``list[MatchInfo]`` the function was handed. Which one applies is decided by
-    the signature; see ``versions.Dependency``.
-
-    Everything else in the signature is the per-call key: the match id for
-    per-match details, the tuning parameters for synergy. Nothing to declare, and
-    nothing to forget.
-
-    The effective key is ``(dependency token, remaining arguments)``.
-    """
+    """Memoize a derivation over the versioned input `on`."""
+    # The key is (dependency token, every other argument).
     if maxsize < 1:
         raise ValueError(f"maxsize must be at least 1, got {maxsize}")
 
@@ -177,10 +126,8 @@ def derived[F: Callable[..., Any]](*, on: Dependency, maxsize: int) -> Callable[
         cache_obj: LRUCache[Any, Any] = LRUCache(maxsize=maxsize)
         lock = threading.Lock()
         binding, key_params = _resolve_binding(func, on)
-        # Which half of the token this call supplies is decided here, once, from
-        # the signature - CORPUS offers both, and asking it to guess per call is
-        # how `sorted_deduped_matches(replay_manager)` ended up trying to iterate
-        # a ReplayManager as if it were the corpus.
+        # Decided once from the signature: CORPUS offers both bindings, and guessing per
+        # call goes wrong.
         token_of = (
             on.token_from_value
             if binding is not None and binding.name == on.value_param
@@ -194,13 +141,9 @@ def derived[F: Callable[..., Any]](*, on: Dependency, maxsize: int) -> Callable[
                 tuple(p.extract(args, kwargs) for p in key_params),
             )
 
-        # condition= selects cachetools' single-flight wrapper: concurrent misses
-        # of the same key wait for the first computation instead of each running
-        # it. invalidate() sweeps and pokes the warm thread in the same call, so
-        # the warm thread and the request that triggered it race for exactly the
-        # same key by construction - and one of these is a multi-second recompute
-        # on a one-core dyno. The key is still computed outside the lock, which
-        # matters because computing it can hit the database.
+        # condition= makes concurrent misses of one key wait for the first. The warm
+        # thread and a request always race after an invalidate. The key is computed
+        # outside the lock because that can hit the database.
         wrapper = cached(
             cache=cache_obj,
             key=full_key,
@@ -234,26 +177,9 @@ def derived[F: Callable[..., Any]](*, on: Dependency, maxsize: int) -> Callable[
 
 
 def invalidate(*dependencies: Dependency) -> None:
-    """Mark inputs as changed. Every derivation over them re-derives on next read.
-
-    Two things happen, for two different reasons:
-
-    * **the epoch is bumped**, which is what makes this *correct*. Every key
-      carries the token, so entries from the previous generation stop being
-      addressable - including in a derivation added tomorrow that nobody thought
-      to mention here.
-    * **the derivations over that dependency are emptied**, which is only about
-      *memory*. Bumping alone leaves the superseded generation resident until the
-      LRU happens to evict it, and these entries are not small: one generation of
-      `sorted_deduped_matches` is roughly 20 MB of `MatchInfo` on a 512 MB dyno.
-      Sweeping caps it at one live generation. It buys no speed - the warm after
-      an invalidate was measured at the same ~10s with and without this sweep;
-      that cost is the recompute itself, which is the price of no longer serving
-      a stale answer.
-
-    No cache is named in either step - the registry is walked. Adding a new
-    derivation still requires no change here, which is the whole point.
-    """
+    """Mark inputs as changed; every derivation over them re-derives on next read."""
+    # The epoch bump is what makes it correct. Emptying the caches only saves memory: a
+    # superseded generation of matches is ~20 MB on a 512 MB dyno.
     for dependency in dependencies:
         epoch = dependency.bump()
         swept = 0
@@ -267,13 +193,7 @@ def invalidate(*dependencies: Dependency) -> None:
 
 
 def clear_all() -> None:
-    """Empty every registered cache outright. Tests only.
-
-    Production invalidation is ``invalidate()``: it is scoped to the input that
-    actually changed, and it bumps the epoch, which is what makes the result
-    correct rather than merely empty. This exists so a test can assert on
-    recomputation without depending on LRU eviction order.
-    """
+    """Empty every registered cache. Tests only; production uses `invalidate()`."""
     for derivation in REGISTRY:
         derivation.cache_clear()
 

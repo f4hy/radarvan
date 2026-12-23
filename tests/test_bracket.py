@@ -1,11 +1,5 @@
-"""Tests for the 9-16 entrant double-elimination bracket topology.
-
-The bracket size is always fixed at 16 (0-7 byes for 16-9 entrants) — these
-tests parametrize over the full supported range and assert the loss-
-accounting invariant (every match produces exactly one loss; a double-elim
-bracket for N entrants needs exactly 2*(N-1) losses to reach a champion, or
-2*(N-1)+1 with a grand-final reset) holds for every one of them.
-"""
+"""The double-elimination topology, for every size from 9 to 16 entrants."""
+# Every match makes one loss, so N entrants need 2*(N-1) of them, plus 1 with a reset.
 
 import pytest
 
@@ -90,11 +84,8 @@ def test_full_run_with_bracket_reset(num_players: int) -> None:
 
 
 def test_losers_round1_pairs_mirror_not_adjacent() -> None:
-    """LB round 1 must pair the first WB1 dropper against the last (and so on
-    inward), not adjacent droppers - otherwise two players who just met in
-    the same WB1 "half" would immediately rematch in the losers bracket.
-    Matches the pairing shape of standard double-elim bracket generators
-    (e.g. for 16 players: LB1 pairs WB1 losers (1,8), (2,7), (3,6), (4,5))."""
+    """LB round 1 pairs the first dropper with the last, and so on inward."""
+    # Adjacent droppers would rematch at once.
     topology = bracket.build_topology(16)
     lb1 = sorted(
         (m for m in topology.matches if m.bracket == "L" and m.round_number == 1),
@@ -122,19 +113,8 @@ def _source_key(src: bracket.Source) -> tuple[str, str] | tuple[str, int]:
 
 @pytest.mark.parametrize("num_players", ALL_PLAYER_COUNTS)
 def test_no_immediate_rematch(num_players: int) -> None:
-    """No match's two slots may both be reachable from the same earlier
-    match one hop apart - i.e. a player who just won or lost match X must
-    not be able to face the other player from X again in their very next
-    match. This is a purely structural (topology-only) check: for slot P
-    directly sourced from X (winner or loser of X) and slot Q sourced from
-    some match Z, Q risks an immediate rematch with P if Z's own two slots
-    include the complementary role of X (X's winner if P is X's loser, or
-    vice versa) - meaning Z could literally be "X's other finisher vs.
-    someone else", and if that someone else loses/wins Z, they land right
-    back across from P. The Grand Final is exempt: the WB champion facing
-    whoever climbs out of the entire losers bracket (even the person they
-    already beat in the WB final) is the intended design, not a bug - it's
-    exactly why the Grand Final Reset (GF-2) exists."""
+    """No match's two slots may be reachable from one earlier match."""
+    # The Grand Final is exempt: a rematch there is by design.
     topology = bracket.build_topology(num_players)
     by_id = {m.match_id: m for m in topology.matches}
 
@@ -167,13 +147,8 @@ def test_no_immediate_rematch(num_players: int) -> None:
 
 @pytest.mark.parametrize(
     "num_players,expected_lb1_games",
-    # Losers Round 1 pairs up every depth-1 dropper (see the module
-    # docstring): the real WB1 losers, plus any WB Round 2 match that was
-    # itself bye-vs-bye (both slots raw seeds, no WB1 dependency - equally
-    # "immediately available" as WB1). A WB2 match against a WB1 winner is
-    # depth 2 and doesn't arrive until Losers Round 2. Round 1's game count
-    # is floor(depth-1 dropper count / 2) - one dropper carries through
-    # unplayed if that count is odd.
+    # Losers Round 1 pairs every depth-1 dropper: WB1 losers and those of bye-vs-bye WB2
+    # matches. With an odd count, one carries through.
     [(9, 2), (10, 2), (11, 2), (12, 2), (13, 2), (14, 3), (15, 3), (16, 4)],
 )
 def test_losers_round1_game_count(num_players: int, expected_lb1_games: int) -> None:
@@ -183,14 +158,8 @@ def test_losers_round1_game_count(num_players: int, expected_lb1_games: int) -> 
 
 
 def test_losers_round1_pairs_wb1_against_bye_only_wb2() -> None:
-    """With only 2 real WB1 matches (10 players, 6 byes), the two real WB1
-    droppers must NOT be forced to play each other in Losers Round 1 just
-    because they're the only two real droppers around. Nor should they wait
-    for a WB2 match that depends on a WB1 winner (seed1 vs Winner(WB1-1),
-    seed2 vs Winner(WB1-2)) - those can't even be played yet. Each WB1 loser
-    should instead face the loser of a same-depth, bye-vs-bye WB2 match
-    (seed4 v seed5, seed3 v seed6) - the shape confirmed against a real
-    Challonge-generated 10-player bracket."""
+    """Each WB1 loser meets the loser of a bye-vs-bye WB2 match, not each other."""
+    # As in a real 10-player Challonge bracket.
     topology = bracket.build_topology(10)
     lb1 = {
         m.match_id: m
@@ -207,9 +176,8 @@ def test_losers_round1_pairs_wb1_against_bye_only_wb2() -> None:
         )
 
 
-def test_n12_matches_previously_hand_verified_shape() -> None:
-    """Regression check: the old fixed-12 topology (byes=4) is a special
-    case of the general algorithm and must produce the same shape."""
+def test_n12_matches_hand_verified_shape() -> None:
+    """The 12-player shape, verified by hand."""
     topology = bracket.build_topology(12)
     assert sorted(topology.bye_seeds) == [1, 2, 3, 4]
     lb_matches = [m for m in topology.matches if m.bracket == "L"]

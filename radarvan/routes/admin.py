@@ -1,21 +1,6 @@
-"""Admin / operational / debug endpoints.
-
-Two routers, because there are two kinds of caller:
-
-- ``router`` - read-only listings, at the normal tier: any visitor can call
-  them with the key the browser ships.
-- ``session_router`` - every mutating operation, plus reads that expose
-  uploader identifiers. Included in main.py *without* the API-key dependency
-  because the credential is a signed session cookie. The DebugData page's
-  row dump and reparse button carry ``ADMIN_LOGIN``; everything
-  else - scrape, backfill, bulk reparse, override, delete - carries
-  ``OPS_ADMIN``, which is what the
-  admin control panel drives.
-
-These used to sit on ``router`` behind an admin-tier ``X-API-Key``, which no
-browser can hold: the frontend ships one normal-tier key to every visitor. The
-gates still accept an admin key, so curl and ops scripts are unaffected.
-"""
+"""Admin, operational and debug endpoints."""
+# `router` is read-only and normal-tier. `session_router` has every mutation, plus reads
+# that expose uploaders, gated by cookie because browsers can't hold an admin key.
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, date, datetime, timedelta
@@ -65,10 +50,7 @@ logger = structlog.get_logger(__name__)
 
 router = APIRouter(tags=["admin"])
 
-# Admin actions driven from the UI. Included in main.py *without* the API-key
-# dependency: the browser sends a session cookie, not an admin key. Every route
-# here must carry `dependencies=OPS_ADMIN` (or `ADMIN_LOGIN` for what the
-# DebugData page uses) - the router itself has no gate of its own.
+# Has no gate of its own: every route here must carry OPS_ADMIN or ADMIN_LOGIN.
 session_router = APIRouter(tags=["admin"])
 
 
@@ -211,18 +193,11 @@ def reparse(
     match_id: int,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> MatchInfo | None:
-    """Rerun the replay parser on this match.
-
-    On the cookie-session router, not the API-key one: the DebugData page's
-    reparse button drives this, and the key the browser ships is normal-tier
-    by design. Authorization is the logged-in user being an admin.
-    """
+    """Rerun the replay parser on this match."""
     replay = matches.reparse_replay(match_id, replay_manager)
     replay_manager.compute_and_save_composition(match_id)
-    # No details_from_id.cache_clear() needed: details_from_id is keyed on CORPUS,
-    # which this bumps, so the pre-reparse entry is unreachable. The durable row is
-    # deleted inside reparse_replay - that tier is keyed on DETAILS_VERSION, which
-    # a reparse does not move.
+    # The in-process entry expires with CORPUS; reparse_replay deletes the durable row,
+    # whose version a reparse doesn't move.
     invalidate_match_caches()
     return replay
 
@@ -231,16 +206,7 @@ def reparse(
 def clear_details_cache(
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, int]:
-    """Drop every row of the durable MatchDetails cache and the in-process
-    derivation fronting it. A debugging hatch - normal invalidation is per-match
-    (reparse) or implicit via DETAILS_VERSION, and derivation changes should
-    bump the version rather than lean on this.
-
-    Invalidating the corpus is a wider hammer than `details_from_id` alone, and
-    deliberately so: reaching for a single cache by name is the vocabulary the
-    registry exists to remove, and this also kicks the re-warm that emptying the
-    durable tier makes worth doing.
-    """
+    """Empty the durable MatchDetails cache. For debugging; else bump the version."""
     deleted = replay_manager.delete_all_cached_details()
     invalidate_match_caches()
     logger.info("cleared details cache", deleted=deleted)
@@ -254,9 +220,8 @@ def backfill_win_method(
     max_to_update: int = 5000,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, int]:
-    """Queue reading cncstats' `winMethod` into recordings stored before it was
-    kept. Runs in the background (one S3 read each); progress is logged, and
-    `/api/backfill/decided_winners` reports what is still missing."""
+    """Queue reading `winMethod` into recordings that lack it."""
+    # One S3 read each. `/api/backfill/decided_winners` reports what is still missing.
     missing = replay_manager.count_uris_missing_win_method(since)
     background_tasks.add_task(
         schedule.backfill_win_methods, db_manager, since, max_to_update
@@ -272,12 +237,9 @@ def backfill_decided_winners(
     dry_run: bool = True,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> DecidedWinnersResult:
-    """Rebuild matches whose result was an estimate from a recording of the same
-    game whose winner was decided by eliminations. Dry run by default; run
-    `/api/backfill/win_method` first so every recording's method is known.
-
-    Skipped and unchanged candidates stay candidates, so a rerun examines them
-    again: page through history with `since`/`until` rather than rerunning."""
+    """Rebuild matches with an estimated result from a decided recording."""
+    # A dry run by default. Run `/api/backfill/win_method` first. Skipped matches come up
+    # again, so page with `since`/`until` instead of rerunning.
     result = matches.promote_decided_recordings(
         replay_manager, since, until, max_to_update, dry_run
     )
@@ -325,11 +287,7 @@ def reparse_before_date(
     max_to_update: int = 10,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, int | list[int]]:
-    """Re-run cncstats on matches whose parsed JSON was last updated before `before`.
-
-    Calls cncstats for each match - slower than refresh_matches_from_json but picks
-    up new fields added to the parser output.
-    """
+    """Re-run cncstats on matches last parsed before `before`."""
     candidates = replay_manager.list_jsons_parsed_before(before, limit=max_to_update)
     logger.info("reparse_before_date", candidates=len(candidates), before=before)
     updated_ids: set[int] = set()
@@ -356,11 +314,7 @@ async def reparse_non_v2(
     max_concurrent: int = 8,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, int | list[int]]:
-    """Re-run cncstats on matches whose parsed JSON was last updated before `before`.
-
-    Calls cncstats for each match - slower than refresh_matches_from_json but picks
-    up new fields added to the parser output.
-    """
+    """Re-run cncstats on matches parsed in an older format."""
     candidates = replay_manager.list_jsons_non_v2(limit=max_to_update)
     logger.info("reparse_non_v2", candidates=len(candidates))
     # Extract plain values here, on the request's session: ORM objects must not
@@ -472,14 +426,7 @@ def backfill_tournament_games(
     replay_manager: ReplayManager = Depends(get_replay_manager),
     bracket_repo: BracketRepo = Depends(get_bracket_repo),
 ) -> dict[str, int]:
-    """Register the known tournaments and persist their game links.
-
-    Idempotent - re-running picks up games played since the last run and
-    leaves admin-set (``manual``) links untouched, so this is safe to call
-    repeatedly and is what the scrape job calls after registering matches.
-    Unlike the other backfills there's no ``max_to_update``: detection is one
-    in-memory pass over the already-cached match list, not per-match S3 work.
-    """
+    """Register the known tournaments and link their games. Safe to rerun."""
     all_matches = list(sorted_deduped_matches(replay_manager).values())
     counts = tournament_membership.sync_links(replay_manager, bracket_repo, all_matches)
     invalidate_match_caches()
@@ -487,13 +434,9 @@ def backfill_tournament_games(
 
 
 def _roles_from_json(json_s3_uri: str) -> list[tuple[PlayerKey, int]]:
-    """A match's players in header order, as (identity tuple, role) pairs.
-
-    Order is what `set_player_roles` pairs on; the identity tuple is its
-    fallback. Built the same way `replay_to_db_match` writes the rows, so the
-    caller can stamp roles onto existing match_players without rebuilding the
-    match.
-    """
+    """A match's players in header order, as (identity tuple, role) pairs."""
+    # Must be built as `replay_to_db_match` writes rows, because roles are paired by
+    # order.
     replay = replay_files.parse_json(json_s3_uri)
     return [
         ((p.name, p.color, int(p.team), int(p.general)), int(p.role_or_guess()))
@@ -507,13 +450,7 @@ def backfill_player_roles(
     max_concurrent: int = 16,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, int]:
-    """Stamp match_players.role from each match's already-parsed replay JSON.
-
-    Reads the stored S3 JSON - does NOT call cncstats - so this is free to run
-    in bulk. Idempotent and incremental: it only looks at matches that still
-    have a role-less player row, so it can be called repeatedly until
-    `remaining` is 0.
-    """
+    """Stamp missing player roles from stored JSON; rerun until `remaining` is 0."""
     candidates = replay_manager.list_matches_with_unset_roles(limit=max_to_update)
     logger.info("backfill_player_roles", candidates=len(candidates))
 
@@ -559,8 +496,7 @@ class MatchPair(NamedTuple):
 
 
 def _fetch_and_parse(json_s3_uri: str, replay_file_url: str) -> Match:
-    """Fetch JSON from S3 and convert to a Match - takes plain strings (no ORM
-    objects), so it's safe to run in worker threads."""
+    """Fetch JSON from S3 and convert to a Match; safe in worker threads."""
     replay = replay_files.with_filename(
         replay_files.parse_json(json_s3_uri),
         replay_file_url,
@@ -573,12 +509,9 @@ def refresh_matches_from_json(
     max_to_update: int = 10,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, int]:
-    """Re-parse existing JSON files from S3 and update DB matches if they differ.
-
-    Does NOT re-run cncstats - only reloads the already-parsed JSON from S3.
-    Phase 1 (S3 fetches) runs in parallel; Phase 2 (DB writes) runs serially.
-    Fetches up to max_to_update * 4 candidates to account for non-differing matches.
-    """
+    """Update matches that differ from their stored JSON, without cncstats."""
+    # Fetches in parallel, writes serially; reads extra candidates since many won't
+    # differ.
     all_matches = replay_manager.list_matches(0.0)
     # Extract plain strings here, on the request's session: ORM objects must not
     # cross into the worker threads (sessions aren't thread-safe, and attribute
@@ -634,12 +567,9 @@ def register_matches(
     max_to_update: int = 100,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, int]:
-    """Register Match rows for any ParsedReplayJson that has no corresponding Match.
-
-    `checked` counts replays read from S3, including ones declined as too
-    short - so `updated: 0` with a non-zero `checked` means "run me again",
-    not "queue drained".
-    """
+    """Register a Match for each parsed replay without one."""
+    # `checked` includes declined replays, so `updated: 0` with some checked means run
+    # again.
     outcome = matches.register_matches(replay_manager, max_to_update=max_to_update)
     if outcome.registered:
         invalidate_match_caches()

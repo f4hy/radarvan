@@ -1,18 +1,6 @@
-"""System-prompt text for the LLM-generated post-game set recap.
-
-The counterpart to ``commentary_prompts.GUIDELINES``: that one previews a
-set from lifetime data, this one retells a set that has finished, from the
-games themselves (see ``summary_data``). Kept as a separate string rather
-than a mode flag on the pre-game guidelines - almost every rule differs
-(nothing to hype, no ratings to talk around, and a hard requirement to cover
-every game in order), and the two only look similar in their formatting
-constraints, which the renderer imposes on both.
-
-Same discipline as the pre-game guidelines: domain/rule content only, no
-per-call interpolation (that's ``postgame_summary.build_user_message``'s
-job), and any rule added here should be traceable to something that actually
-went wrong in a real output.
-"""
+"""System prompt for the post-game set recap."""
+# Rules only; `postgame_summary.build_user_message` adds the data. Tie each new rule to
+# something that actually went wrong.
 
 from __future__ import annotations
 

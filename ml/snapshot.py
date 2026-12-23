@@ -1,16 +1,6 @@
-"""Pull the trainable matches from the DB into a frozen, versioned snapshot.
-
-Training never touches the live DB — it reads an immutable snapshot so runs are
-reproducible. We persist the full ``MatchInfo`` (lossless pydantic JSON) rather
-than pre-encoded features, so we can change feature engineering without
-re-pulling.
-
-Usage::
-
-    DATABASE_URL=... uv run python -m ml.snapshot [--out-dir ml/data]
-
-Writes ``snapshot-<UTCdate>.jsonl.gz`` + ``snapshot-<UTCdate>.manifest.json``.
-"""
+"""Pull the trainable matches from the DB into a frozen, versioned snapshot."""
+# Usage: DATABASE_URL=... uv run python -m ml.snapshot [--out-dir ml/data]
+# Stores full `MatchInfo`, so features can change without re-pulling.
 
 from __future__ import annotations
 
@@ -49,39 +39,18 @@ def _git_sha() -> str | None:
 
 
 def is_1v1(match: MatchInfo) -> bool:
-    """One home for the predicate, imported by ``ml.split`` too.
-
-    Lives here rather than in ``ml/split.py`` because split already imports
-    this module, and on the ``radarvan`` side it would have to sit on
-    ``MatchInfo`` (``game_composition`` can't see that type - api_types
-    imports it, not the other way around).
-    """
+    """Whether a match is a 1v1; shared with `ml.split`."""
     return match.composition is not None and match.composition.is_1v1
 
 
 def is_training_match(match: MatchInfo) -> bool:
-    """The snapshot's membership rule: exactly what moves ratings.
-
-    Which today means team games plus *tournament* 1v1s - see
-    ``player_rating.is_ratable_team_game``. Casual 1v1s are excluded: they're
-    mostly matchup practice, and letting them in was measured against a fixed
-    held-out set and cost team-game accuracy either way (see
-    ``model_design.md``, "Data hygiene / filtering").
-
-    Kept as its own name rather than calling ``is_ratable_team_game`` at the
-    call site because the two are free to diverge - there's no reason the model
-    must train on precisely the games that move a rating - and the manifest
-    records this name as the snapshot's provenance.
-    """
+    """The snapshot's membership rule: exactly what moves ratings."""
+    # Its own name because the two may diverge, and the manifest records it.
     return player_rating.is_ratable_team_game(match)
 
 
 def fetch_training_matches() -> list[MatchInfo]:
-    """Every match the model trains on — see ``is_training_match``.
-
-    Not "competitive matches": that names a different, wider set in this repo
-    (``cache.competitive_matches``, which does include casual 1v1s).
-    """
+    """Every match the model trains on; not the wider "competitive matches"."""
     constring = os.getenv("DATABASE_URL")
     if constring is None:
         raise RuntimeError("DATABASE_URL environment variable is not set")
@@ -103,11 +72,7 @@ def fetch_training_matches() -> list[MatchInfo]:
 
 
 def fetch_map_feature_table() -> dict[str, list[float]]:
-    """Numeric geometry features for *every* map with a MapData row.
-
-    Frozen into the snapshot so training is reproducible and serving can score
-    any map that has geometry (not just trained ones). Torch-free.
-    """
+    """Numeric geometry features for *every* map with a MapData row."""
     constring = os.getenv("DATABASE_URL")
     if constring is None:
         raise RuntimeError("DATABASE_URL environment variable is not set")

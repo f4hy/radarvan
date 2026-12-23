@@ -150,13 +150,9 @@ function DisplayGeneralStat(props: {
   )
 }
 
-// Row general (general_a) vs column general (general_b): the model's
-// predicted advantage for the row general in that draw, with both players
-// and the map forced to the model's UNK slot - a pure faction-vs-faction
-// signal, not tied to any specific players. Delta is expressed above/below
-// the grid's own median (always ~50% by construction - see the backend's
-// antisymmetric-head note) rather than as an absolute win probability, same
-// convention as the bracket popup's "best draws" list.
+// The model's predicted advantage for the row general over the column general,
+// with players and map unknown. Shown relative to the grid's median, which is
+// always about 50%.
 
 // The grid is 12x12 of four-character numbers, so both edges have to stay put
 // while it scrolls: without them a cell in the middle is a number with no idea

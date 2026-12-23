@@ -1,12 +1,4 @@
-"""Which games move ratings: `player_rating.is_ratable_team_game`.
-
-Tournament 1v1s count - a bracket game is a real result between two people.
-Casual 1v1s don't: most are matchup practice, and they're concentrated enough
-(one pairing is over half of them) that rating them would rate a rivalry
-rather than the ladder. Everything else is unchanged, so the tests that matter
-are the 1v1 boundary and the proof that the tournament link can't launder a
-game that fails the gate for some other reason.
-"""
+"""Which games move ratings: team games and tournament 1v1s, not casual ones."""
 
 from datetime import date, datetime
 
@@ -121,11 +113,7 @@ def test_a_2v2_is_never_a_tournament_1v1() -> None:
 
 
 def test_ratings_move_for_a_tournament_1v1() -> None:
-    """End to end: the rating pass actually consumes the game.
-
-    `is_ratable_team_game` is the gate, but `build_teams` has to cope with
-    one-player teams for the game to reach the model at all.
-    """
+    """End to end: `build_teams` must cope with one-player teams."""
     result = player_rating.compute_player_ratings([_1v1(tournament=BRACKET)])
     assert result.game_counts["Skip"] == 1
     assert result.game_counts["Neo"] == 1

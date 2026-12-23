@@ -1,8 +1,4 @@
-"""Paths and hyperparameters for the match-outcome model.
-
-Plain dataclasses (no torch import here) so this module is cheap to import from
-the snapshot/split steps that don't need the model.
-"""
+"""Paths and hyperparameters for the match-outcome model; no torch import."""
 
 from __future__ import annotations
 
@@ -35,32 +31,20 @@ class ModelConfig:
     use_synergy: bool = True
     use_matchup: bool = True
 
-    # Feed the map into the per-player encoder at all. The map is shared by both
-    # teams, so it can only move the (antisymmetric) logit through its
-    # *interactions* with player/general - and a per-map embedding over ~180 maps,
-    # a third of them singletons, is the model's second-largest parameter block.
-    # Off is a real ablation to run, not a degenerate one.
+    # Feed the map to the per-player encoder. Both teams share it, so it only matters
+    # through interactions, and most maps are rare.
     use_map: bool = True
 
-    # Map representation: numeric geometry features (size, money/player,
-    # oils/player) projected to emb_map, vs a per-map-name embedding. Tested as a
-    # fix for map sparsity but it was *worse* on held-out dev — even on unseen
-    # maps — because map geometry enters a head-to-head symmetrically and mostly
-    # cancels in score(A)-score(B). Off by default (embedding wins); opt in with
-    # --map-features to experiment / to power map-feature analysis.
+    # Numeric map features instead of a per-map embedding. Off because it scored worse,
+    # even on unseen maps.
     use_map_features: bool = False
 
-    # Global (team-id base-rate) bias. The only NON-antisymmetric term: when on,
-    # swapping the two teams does not give complementary probabilities. Off by
-    # default so the model is order-invariant (team ordering is treated as
-    # arbitrary); enable with --global-bias to let it learn a host/spawn base rate.
+    # The only term that isn't antisymmetric: with it, swapping the teams doesn't give
+    # complementary odds.
     use_global_bias: bool = False
 
-    # Normalise every additive term by team size (score by |team|, synergy by
-    # the pair count, matchup by |A|*|B|) so the logit means the same thing in a
-    # 1v1 and a 4v4. With plain sum pooling a 4v4 gets four times the strength
-    # spread of a 1v1 purely from the pooling, and one shared temperature then
-    # cannot calibrate both. Measured on the rolling protocol; see model_design.md.
+    # Divide each term by team size, so the logit means the same in a 1v1 and a 4v4. One
+    # temperature can't calibrate both otherwise.
     size_norm: bool = True
 
     # Optional features (off by default; see model_design.md leakage note).
@@ -81,25 +65,14 @@ class TrainConfig:
     # Auxiliary regression heads (duration, etc.); weight 0 disables.
     aux_duration_weight: float = 0.0
     seed: int = 1234
-    # Fraction of the *train* split (its most recent tail) held out for early
-    # stopping, best-checkpoint selection and the temperature fit. Anything but
-    # 0 keeps dev.jsonl.gz out of fitting entirely; 0.0 restores the old
-    # behaviour of validating on dev, which is test-set model selection - see
-    # ml.dataset.MatchDataModule.
+    # The most recent share of train, held out for early stopping and the temperature
+    # fit. 0.0 validates on dev, which leaks.
     val_frac: float = 0.15
-    # After early stopping picks an epoch count on the held-out tail, refit from
-    # scratch on the *whole* train split for that many epochs. Holding a
-    # validation slice back costs the model its most recent games - exactly the
-    # ones recency weighting says matter most - and this buys them back without
-    # letting the validation set influence anything but the epoch count. The
-    # temperature stays the one fitted on the held-out slice.
+    # Then refit on all of train for the chosen number of epochs, to win back the most
+    # recent games. The temperature stays from the held-out fit.
     refit_on_full: bool = True
-    # Exponential down-weighting of old training games (half-life in days); None
-    # weights every game equally. Players drift — the median regular's win rate
-    # moves ~10 points between years, Skip's went 31% -> 45% across five — so a
-    # four-year-old game is evidence about a different player. 730d won the sweep
-    # under ml.rolling_eval on both log-loss and Brier (see model_design.md);
-    # 365-545d rank marginally higher on AUC but calibrate worse.
+    # Half-life in days for weighting old games down; None is uniform. Players change
+    # over the years. 730 won the sweep in ml.rolling_eval.
     recency_half_life_days: float | None = 730.0
 
 

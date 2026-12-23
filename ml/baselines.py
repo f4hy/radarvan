@@ -1,29 +1,6 @@
-"""The floors a 6,859-parameter net has to clear, scored on the same games.
-
-``model_design.md`` has always listed four baselines and only ever implemented
-two of them (coin flip, openskill). That mattered more than it sounds: openskill
-is a *badly calibrated* bar - on the rolling protocol its stated 90-97%
-favourites win 62% of the time and its log-loss is worse than a coin flip - so
-"beats openskill on log-loss" is nearly free, and clearing it says nothing about
-whether the extra capacity is earning its keep.
-
-The two added here are the ones that actually bite:
-
-``base_rate``
-    Predict the training block's own ``team_a`` win rate for everything. Free
-    accuracy from any base-rate asymmetry; nothing else.
-
-``bt_logistic``
-    L2-penalised Bradley-Terry: one signed indicator per player, mean-pooled
-    over the team, recency-weighted, and nothing else - no generals, no map, no
-    synergy, no interactions. **17 parameters on this corpus.** It is the
-    honest capacity floor for a model whose whole job is "who is on which
-    team", and on the rolling protocol it beats the full model on log-loss and
-    Brier. Anything that cannot clear it is not paying for its parameters.
-
-Torch-free and sklearn-free (a few Newton steps on a 17x17 system), so this can
-be imported from anywhere in ``ml/``.
-"""
+"""The baselines a model has to beat, scored on the same games."""
+# Openskill's log-loss is worse than a coin flip's, so beating it proves little. The
+# real bar is `bt_logistic`: one indicator per player, no generals and no map.
 
 from __future__ import annotations
 
@@ -82,11 +59,8 @@ def fmt_metrics(m: Metrics) -> str:
     )
 
 
-# Ridge strength on the summed (weighted) log-likelihood, i.e. the objective is
-# ``sum_i w_i * nll_i + 0.5 * L2 * ||beta||^2`` with the intercept unpenalised.
-# 1.0 matches scikit-learn's ``LogisticRegression(C=1.0)`` default, which is
-# what the sweep behind these numbers used; the corpus cannot separate anything
-# between C=0.5 and C=4 (see model_design.md).
+# Ridge strength on the summed log-likelihood; the intercept is unpenalised. Same as
+# scikit-learn's C=1.0. The corpus can't tell 0.5 from 4.
 L2 = 1.0
 
 # Half-life in days for down-weighting old training games, mirroring
@@ -96,12 +70,8 @@ RECENCY_HALF_LIFE_DAYS = 365.0
 
 
 def two_teams(match: MatchInfo) -> tuple[list[str], list[str], int] | None:
-    """``(team_a_names, team_b_names, label)`` for a usable 2-team game.
-
-    Team A is the lower team id and ``label`` is 1 when it won - the same
-    convention ``ml.features.encode_match`` uses, so probabilities from here and
-    from the model are directly comparable game by game.
-    """
+    """`(team_a_names, team_b_names, label)` for a usable 2-team game."""
+    # Team A is the lower team id, as in `ml.features.encode_match`.
     teams: dict[int, list[str]] = defaultdict(list)
     for p in match.roster().participants:
         teams[p.team].append(player_ids.resolve_player_name(p.name, p.color))
@@ -127,13 +97,8 @@ def base_rate_probs(
 def _design(
     matches: list[MatchInfo], index: dict[str, int]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Signed, team-size-normalised player indicators + labels + date ordinals.
-
-    Mean-pooling (``1/|team|`` per slot) rather than summing: with sum-pooling a
-    4v4's logit carries four times a 1v1's spread purely from the pooling, and
-    one set of coefficients cannot serve both. Measured - it is worth ~0.015
-    log-loss here, which is larger than any feature we tried to add.
-    """
+    """Signed player indicators, mean-pooled per team, with labels and dates."""
+    # Summing instead would give a 4v4 four times a 1v1's spread.
     rows, labels, dates = [], [], []
     for m in matches:
         got = two_teams(m)
@@ -165,12 +130,8 @@ def _recency_weights(dates: np.ndarray, half_life_days: float | None) -> np.ndar
 def _fit_logistic(
     x: np.ndarray, y: np.ndarray, w: np.ndarray, l2: float, iters: int = 50
 ) -> np.ndarray:
-    """Newton-Raphson on the ridge-penalised weighted log-likelihood.
-
-    Returns ``beta`` for ``[x, 1]``; the trailing intercept is unpenalised. The
-    system is one row per player, so a handful of exact Newton steps is both
-    faster and more reproducible than a first-order solver.
-    """
+    """Newton-Raphson on the ridge-penalised weighted log-likelihood."""
+    # Returns beta for `[x, 1]`; the trailing intercept is unpenalised.
     xi = np.hstack([x, np.ones((len(x), 1))])
     penalty = np.full(xi.shape[1], l2)
     penalty[-1] = 0.0
@@ -193,11 +154,8 @@ def bt_logistic_probs(
     l2: float = L2,
     half_life_days: float | None = RECENCY_HALF_LIFE_DAYS,
 ) -> tuple[list[float], list[int]]:
-    """P(team_a wins) from a recency-weighted, L2-penalised Bradley-Terry fit.
-
-    Fit on ``train`` only; players absent from train get no column, so they
-    contribute nothing - the same UNK behaviour the model's frozen vocab gives.
-    """
+    """P(team_a wins) from a recency-weighted, penalised Bradley-Terry fit."""
+    # Players absent from `train` contribute nothing.
     names = sorted({n for m in train if (g := two_teams(m)) for n in (*g[0], *g[1])})
     index = {name: i for i, name in enumerate(names)}
     x, y, dates = _design(train, index)

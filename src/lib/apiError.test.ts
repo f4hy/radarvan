@@ -5,11 +5,7 @@ import {
 } from "../api/transformers.gen"
 import { ApiError, errorMessage, readApiError } from "./apiError"
 
-/**
- * Every non-2xx reaches callers as an `ApiError` built by `readApiError`.
- * Everything a person can usefully read is in the response body, so this is
- * what stands between a failed request and a useless error panel.
- */
+/** Failed requests reach callers as an `ApiError` with the body's message. */
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -72,9 +68,8 @@ describe("errorMessage", () => {
 })
 
 describe("the response transformers parse dates", () => {
-  // The previous generator skipped dict-valued fields, so `atdate` here was
-  // declared `Date` and arrived as a string. Pinned so a regen that regresses
-  // that fails here rather than on the ratings page.
+  // A dict of arrays must have its dates parsed too, or `atdate` would arrive
+  // as a string despite its type.
   it("descends into dict-valued player_rating_overtime", async () => {
     const parsed = await getPlayerRatingsApiPlayerRatingsGetResponseTransformer(
       {

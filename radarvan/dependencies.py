@@ -1,8 +1,5 @@
-"""Shared FastAPI dependencies and module-level singletons.
-
-Imported by all routers. Keep this module side-effect free aside from the
-single DB engine + sessionmaker created at import time.
-"""
+"""Shared FastAPI dependencies and process-wide singletons."""
+# Importing this must do nothing beyond creating the engine and sessionmaker.
 
 from collections.abc import Callable
 from enum import StrEnum
@@ -36,9 +33,7 @@ conn_str = os.environ["DATABASE_URL"]
 db_manager = DatabaseManager(conn_str)
 IS_DEV = os.getenv("DEV") is not None
 
-# Secret used to sign the session cookie (Starlette SessionMiddleware). Set
-# SESSION_SECRET in every real environment; the random fallback keeps dev
-# working but invalidates all sessions on each process restart.
+# The random fallback signs everyone out on each restart.
 _session_secret = os.getenv("SESSION_SECRET")
 if not _session_secret:
     logger.warning("SESSION_SECRET not set; using an ephemeral per-process secret")
@@ -50,14 +45,10 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "/")
 
 
 class AccessTier(StrEnum):
-    """What an ``X-API-Key`` entitles its holder to.
+    """What an `X-API-Key` entitles its holder to: a privilege, not an HTTP method."""
 
-    Two tiers, not read/write: the split is *privilege*, not HTTP method.
-    ``NORMAL`` covers everything the app itself does, including mutations that
-    are part of normal play (uploading a replay). ``ADMIN`` covers operational
-    endpoints - reparses, backfills, overrides, deletes, cache clears - and is
-    opted into per route via ``Depends(require_admin_key)``.
-    """
+    # NORMAL covers what the app itself does, uploads included. ADMIN is opted into per
+    # route.
 
     NONE = "none"
     NORMAL = "normal"
@@ -65,12 +56,8 @@ class AccessTier(StrEnum):
 
 
 def _keys_from_env(name: str, legacy: str) -> set[str]:
-    """Read a comma-separated key list, falling back to the pre-rename var.
-
-    The tiers used to be API_KEY_READ/API_KEY_WRITE. An environment that only
-    sets the old names still authenticates (read->normal, write->admin) rather
-    than silently configuring *no* keys, which disables auth entirely.
-    """
+    """A comma-separated key list, falling back to the old variable name."""
+    # The fallback matters: finding no keys at all turns auth off.
     raw = os.getenv(name)
     if raw is None:
         raw = os.getenv(legacy)
@@ -103,12 +90,7 @@ async def verify_api_key(
     response: Response,
     key: str | None = Security(_api_key_header),
 ) -> None:
-    """Baseline gate: any valid key (normal or admin) may pass.
-
-    Applied to whole routers in main.py. It does not care about the HTTP
-    method - a route that needs more than this tags itself with
-    ``Depends(require_admin_key)``.
-    """
+    """Baseline gate: any valid key may pass, whatever the method."""
     if not _keys_configured():
         return
     tier = _resolve_tier(key)
@@ -135,14 +117,8 @@ async def require_admin_key(
     request: Request,
     key: str | None = Security(_api_key_header),
 ) -> None:
-    """Elevated gate: only an admin-tier key may pass.
-
-    Tag operational routes with ``dependencies=ADMIN_ONLY`` - reparse,
-    backfill, override, delete, recompute, and anything else that costs real
-    work or rewrites stored data. Layers on top of ``verify_api_key``
-    (which the router already carries); it repeats the tier check so it is
-    also correct on a router that isn't otherwise protected.
-    """
+    """Elevated gate: only an admin-tier key may pass."""
+    # Repeats the tier check so it also holds on an otherwise open router.
     if not _keys_configured():
         return
     tier = _resolve_tier(key)
@@ -168,13 +144,8 @@ ADMIN_ONLY = [Depends(require_admin_key)]
 
 
 async def has_admin_access(key: str | None = Security(_api_key_header)) -> bool:
-    """True when the caller holds an admin-tier API key.
-
-    For routes reachable at the normal tier that expose an admin-only *option*
-    (see routes/commentary.py's force_refresh, which forces a billed LLM
-    call). Mirrors the dependencies' stances: no keys configured at all, or
-    auth not enforced, means everything is permitted.
-    """
+    """Whether the caller holds an admin-tier key; true when auth isn't enforced."""
+    # For an admin-only option on a normal-tier route, like `force_refresh`.
     return _is_admin_key(key)
 
 
@@ -254,10 +225,7 @@ async def get_bracket_prediction_repo(
 def get_current_user(
     request: Request, repo: UserRepo = Depends(get_user_repo)
 ) -> db.User | None:
-    """Resolve the logged-in user from the signed session cookie, or None.
-
-    Requires SessionMiddleware (added in main.py) so ``request.session`` exists.
-    """
+    """The logged-in user from the signed session cookie, or None."""
     user_id = request.session.get("user_id")
     if user_id is None:
         return None
@@ -278,14 +246,8 @@ def _require_logged_in_admin(
     user: db.User | None,
     allowed: Callable[[str | None], bool],
 ) -> None:
-    """Shared body of the cookie-session admin gates.
-
-    ``allowed`` is the membership test for the stable Discord account ID - the only
-    thing that differs between the admin and operations-admin gates. Kept as
-    one function so the *order* of
-    the checks - key short-circuit, then 401, then 403 - can't drift apart
-    between them; the status codes are what the auth-notify webhook reports.
-    """
+    """Shared body of the cookie admin gates; `allowed` tests the Discord id."""
+    # Keep the order key, 401, 403: the auth webhook reports those codes.
     if _is_admin_key(request.headers.get(API_KEY_HEADER)):
         return
     if user is None:
@@ -298,23 +260,11 @@ async def require_admin_login(
     request: Request,
     user: db.User | None = Depends(get_current_user),
 ) -> None:
-    """Admin gate for routes a *browser* reaches: the caller must be logged in
-    as a configured admin Discord account.
-
-    Use this instead of ``require_admin_key`` when the action is driven from
-    the UI. The frontend ships a single API key to every visitor, so an
-    admin-tier key can't live there; the signed session cookie identifies an
-    actual person. Routes carrying this must be on a router included *without*
-    ``verify_api_key`` (the browser sends the cookie, not a key) - see
-    ``admin.session_router``.
-
-    An admin-tier API key is accepted too, so scripts and curl keep working;
-    that also means the gate is open in dev, where ``has_admin_access`` is
-    permissive because no keys are configured. The header is read off the
-    request rather than declared as a ``Security`` param on purpose - declaring
-    it would advertise APIKeyHeader as this route's security scheme in the
-    OpenAPI spec, when the credential callers actually send is the cookie.
-    """
+    """Admin gate for browser routes: a configured admin's Discord login."""
+    # The frontend ships one key to everyone, so it can't be admin-tier. Put these
+    # routes on a router without `verify_api_key`.
+    # An admin key also works, for scripts. It is read off the request, because
+    # declaring it would advertise the wrong security scheme.
     _require_logged_in_admin(request, user, player_ids.is_admin)
 
 
@@ -330,15 +280,7 @@ async def require_ops_admin(
     request: Request,
     user: db.User | None = Depends(get_current_user),
 ) -> None:
-    """Gate for the operational control panel: the caller must be logged in as
-    a configured operations-admin Discord account.
-
-    The same shape as ``require_admin_login`` (cookie session, admin-tier key
-    still accepted for curl/ops) against a narrower set. It is deliberately
-    *not* ``require_admin_login``: these routes scrape, reparse, backfill,
-    override and delete. Routes carrying this must be on a session router included without
-    ``verify_api_key``, since the browser sends a cookie and a normal-tier key.
-    """
+    """`require_admin_login`, but for the narrower set of operations admins."""
     _require_logged_in_admin(request, user, player_ids.is_ops_admin)
 
 
@@ -348,22 +290,11 @@ OPS_ADMIN = [Depends(require_ops_admin)]
 
 
 async def require_dev() -> None:
-    """404s unless running in dev mode (`DEV` env var set).
-
-    For routes that must be genuinely unreachable in prod, not just hidden
-    from the OpenAPI docs (`include_in_schema=IS_DEV`, used elsewhere, still
-    leaves the route routable). Apply via ``dependencies=[Depends(require_dev)]``.
-    """
+    """404 unless in dev: unreachable in prod, not just missing from the docs."""
     if not IS_DEV:
         raise HTTPException(status_code=404, detail="Not found")
 
 
 async def cache_short(response: Response) -> None:
-    """Mark a response privately cacheable for 60s.
-
-    For stats/listing endpoints derived from match data: fresh-ish is fine, it
-    needn't be up to the minute. ``private`` because these routes are gated by
-    X-API-Key and aren't safe for a shared/CDN cache to serve cross-client.
-    Apply via ``dependencies=[Depends(cache_short)]``.
-    """
+    """Let the browser cache the response for 60s; `private` as routes need a key."""
     response.headers["Cache-Control"] = "private, max-age=60"

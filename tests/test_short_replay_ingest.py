@@ -1,26 +1,6 @@
-"""A replay under the duration floor must never leave a match row behind.
-
-Both ingest paths - `POST /api/upload_replay` and the gentool scrape's
-`register_matches` - used to build the match, register it, compute its
-composition, and only *then* ask whether the replay was long enough. The row was
-already committed by that point (`register_match` commits on its own, so the
-request-scoped rollback never sees it), which left short games half-present:
-present in `matches`, absent from every listing, and counted by anything
-reconciling this database against cncstats.
-
-Four things are pinned here:
-
-1. **One floor.** Registration and listing agree at the boundary. They used to
-   disagree: `match_from_replay` rejected `< 2` while `list_matches` filtered
-   `> 2.0`, so a replay of exactly 2.0 minutes registered a row that no listing
-   would ever show.
-2. **Declining writes nothing.** No match row, no composition.
-3. **Declining is remembered.** The ReplayFile goes SKIPPED, so the scrape does
-   not re-read and re-validate that JSON from S3 on every run forever.
-4. **The ratchet.** A source scan asserting `register_match` is called from
-   exactly one place, so a third ingest path cannot reintroduce the bug by
-   forgetting a check. Point 4 is why the first three stay true.
-"""
+"""A replay under the duration floor must never leave a match row behind."""
+# Registration and listing share one floor. Declining writes nothing but a SKIPPED mark.
+# `register_match` is called from exactly one place.
 
 import ast
 import json
@@ -103,15 +83,10 @@ def listing_would_show(minutes: float) -> bool:
 def test_nothing_registers_that_a_listing_would_hide(
     base_replay: EnhancedReplayV2, minutes: float
 ) -> None:
-    """The registration floor and the listing floor are the same floor.
-
-    Asserted as an equivalence rather than against fixed expected values, so it
-    keeps holding if MIN_MATCH_MINUTES ever moves.
-    """
+    """Anything registered must be listed, wherever the floor is."""
     replay = replay_lasting(base_replay, minutes)
     shown = listing_would_show(minutes)
     assert (matches.match_from_replay(replay) is not None) is shown
-    # The predicate itself, at the boundary the old spellings disagreed about.
     assert utils.is_long_enough(replay) is shown
 
 
@@ -161,12 +136,7 @@ def test_long_replay_registers(base_replay: EnhancedReplayV2) -> None:
 
 @pytest.fixture
 def replay_repo() -> ReplayRepo:
-    """A ReplayRepo over the three tables the scrape queue touches.
-
-    SQLite, like `test_match_repo_race`, so this runs in CI. It cannot hold
-    `match_compostion` or `match_details_cache` (ARRAY and JSONB are
-    Postgres-only).
-    """
+    """A ReplayRepo over the scrape queue's three tables, on SQLite."""
     engine = create_engine("sqlite://")
     for model in (ReplayFile, ParsedReplayJson, Match, MatchPlayer):
         model.__table__.create(engine)
@@ -207,13 +177,7 @@ def test_a_parsed_replay_with_no_match_is_queued_for_registration(
 def test_declined_replay_leaves_the_registration_queue(
     replay_repo: ReplayRepo,
 ) -> None:
-    """The reason `mark_not_a_match` exists.
-
-    `list_jsons_awaiting_registration` selects parsed JSONs that have no match row, and
-    a declined replay never gets one - so without a terminal marker the scrape
-    would re-read and re-validate its JSON from S3 on every run, forever, for a
-    set that only grows.
-    """
+    """Or every scrape would re-read each declined replay from S3."""
     add_parsed_replay(replay_repo, "upload:aaa", "s3://bucket/aaa.json", match_id=1)
 
     assert replay_repo.mark_not_a_match("s3://bucket/aaa.json") is True
@@ -243,11 +207,7 @@ def test_marking_an_unknown_json_is_a_no_op(replay_repo: ReplayRepo) -> None:
 
 
 class FakeQueuedJson:
-    """Stand-in for a ParsedReplayJson row in the scrape's registration queue.
-
-    `replay_file` is always present: it is a non-null FK, and the queue query
-    inner-joins it to filter on status.
-    """
+    """A ParsedReplayJson row in the registration queue."""
 
     def __init__(self, match_id: int, tag: str) -> None:
         self.match_id = match_id
@@ -295,12 +255,7 @@ def test_scrape_declines_short_replays_without_registering(
 def test_every_copy_of_a_declined_game_gets_marked(
     base_replay: EnhancedReplayV2, scraped: dict[str, EnhancedReplayV2]
 ) -> None:
-    """Both players upload the same game and gentool has a copy too.
-
-    Each is its own ParsedReplayJson row, and each needs its own SKIPPED mark:
-    marking one and skipping the rest by match_id would leave the others in the
-    queue, re-read from S3 on every scrape.
-    """
+    """Each copy is its own row, so each needs its own SKIPPED mark."""
     queue = [FakeQueuedJson(7, "copy-a"), FakeQueuedJson(7, "copy-b")]
     for job in queue:
         scraped[job.replay_file_url] = replay_lasting(base_replay, 0.5)
@@ -330,11 +285,7 @@ def test_a_registered_game_is_only_registered_once(
 def test_declines_consume_the_work_budget(
     base_replay: EnhancedReplayV2, scraped: dict[str, EnhancedReplayV2]
 ) -> None:
-    """`max_to_update` bounds S3 reads, not just rows written.
-
-    Counting only registrations would let a capped ops call walk an unbounded
-    queue of short replays, reading and validating every one.
-    """
+    """`max_to_update` bounds S3 reads, not just rows written."""
     queue = [FakeQueuedJson(i, f"short-{i}") for i in range(10)]
     for job in queue:
         scraped[job.replay_file_url] = replay_lasting(base_replay, 0.5)
@@ -348,11 +299,7 @@ def test_declines_consume_the_work_budget(
 
 
 def register_match_call_sites() -> list[str]:
-    """Every module containing a `<something>.register_match(...)` call.
-
-    One pass over each file: nesting a walk per function would attribute a call
-    inside a closure to both enclosing defs, and miss one outside any def.
-    """
+    """Modules calling `<something>.register_match(...)`, one pass per file."""
     return sorted(
         {
             str(path.relative_to(PACKAGE_ROOT))
@@ -366,11 +313,6 @@ def register_match_call_sites() -> list[str]:
 
 
 def test_only_one_place_creates_a_match_from_a_replay() -> None:
-    """A new ingest path has to go through the floor, not around it.
-
-    `register_parsed_replay` is the single writer, so adding a caller cannot
-    reintroduce register-then-validate the way upload and the scrape each had
-    it. If this fails because you added a legitimate second writer, move the
-    duration decision with it rather than widening the list.
-    """
+    """`register_parsed_replay` applies the duration floor, so go through it."""
+    # If you add a real second writer, move the duration check with it.
     assert register_match_call_sites() == ["matches.py"]

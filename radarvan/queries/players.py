@@ -1,18 +1,4 @@
-"""Player read models - results shared by a route and at least one other caller.
-
-These build `api_types` objects, which is normally a route's job. They live here
-because they have a second consumer: `commentary.matchup_commentary` needs the
-same ratings payload, head-to-head detail and profile that `/api/player_ratings/`,
-`/api/player_head_to_head/` and `/api/player_profile/` return, and it used to get them by *calling the
-route handlers as functions* - passing `replay_manager=` into an HTTP handler and
-`asyncio.run`-ing an endpoint. That made the handler signature part of an internal
-API, so narrowing it (step 06) broke a module three layers away.
-
-The rule this follows: a handler may build its own response inline, right up until
-something other than HTTP wants the same answer. At that point the answer is a read
-model and belongs here, with the handler reduced to selecting a corpus and calling
-it.
-"""
+"""Player read models shared by a route and another caller, like commentary."""
 
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
@@ -43,10 +29,7 @@ from ..cache import competitive_matches, sorted_deduped_matches
 from ..db_utils import ReplayManager
 from ..dependencies import db_manager
 
-# How many of a pair's most recent shared games get kill data loaded for the
-# value-destroyed figures. Windowed because for the handful of extremely
-# long-running pairs (600+ shared games), even a single batched query transfers
-# enough kill-event JSON over the (remote) DB connection to take several seconds.
+# Capped because some pairs share 600+ games, whose kill events take seconds to load.
 H2H_VALUE_WINDOW = 40
 
 # Half a pixel of PlayerRatings.tsx's rating band: its fixed 0-50 y domain over
@@ -58,12 +41,9 @@ _CHART_EPS = 0.5 * 50 / 195
 def chart_history(
     entries: list[player_rating.NamedRating],
 ) -> list[player_rating.NamedRating]:
-    """Per-game history thinned to the points the mu±sigma band chart can show.
-
-    Each day's last game is always kept: the chart's labels and chips are per-day.
-    Each run between those is simplified on its own, since adding vertices to an
-    RDP result afterwards can push its error past eps.
-    """
+    """Per-game history thinned to the points the rating chart can show."""
+    # Keeps each day's last game. Each run between is simplified on its own, because
+    # adding points back afterwards can exceed eps.
     x = np.array([int(e.at.timestamp()) if e.at else 0 for e in entries])
     mu = np.array([e.mu for e in entries])
     sigma = np.array([e.sigma for e in entries])
@@ -143,16 +123,8 @@ def player_ratings_payload(game_list: list[MatchInfo]) -> PlayerRatingData:
 async def player_head_to_head_detail(
     game_list: list[MatchInfo], player1: PlayerName, player2: PlayerName
 ) -> HeadToHeadDetail:
-    """Detailed head-to-head record between two players (opposite-team games only).
-
-    Considers competitive games where both players took part on *different* teams;
-    the winner of each game is the side whose team won. Aggregates the overall
-    record, each player's record by the general they piloted, and the record by
-    map, plus the full game list (most recent first).
-
-    Also loads kill data for the most recent `H2H_VALUE_WINDOW` games featuring
-    both players, to compute value destroyed between them.
-    """
+    """Two players' record against each other, by general and map."""
+    # Value destroyed covers only their latest `H2H_VALUE_WINDOW` games.
     # Ask the roster, not every slot: a spectator whose account resolves to one
     # of these names would otherwise make a game they never played a candidate.
     # `participants` matches what compute_head_to_head itself reads.
@@ -179,8 +151,7 @@ async def player_head_to_head_detail(
 
 
 def player_profile_payload(replay_manager: ReplayManager, player: str) -> PlayerProfile:
-    """Live profile plus the persisted deep stats (``computed`` is None until the
-    batch recompute has run at the current PROFILE_VERSION)."""
+    """Live profile plus the persisted deep stats, if the batch has run."""
     # Same game set as the Player Stats page so the record and per-general
     # numbers on both pages agree. Synergy keeps the competitive set - that's
     # the population its (cached) model is fit on for every other endpoint.

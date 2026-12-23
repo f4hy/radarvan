@@ -1,12 +1,4 @@
-"""Deploy-time configuration: the `Procfile` release phase and what it needs.
-
-`release: alembic upgrade head` runs unattended on every Heroku deploy, and a
-failing release phase blocks the deploy. The invariants it rests on are all
-invisible from application code — nothing imports them, no other test touches
-them, and each one broke the phase when it was first set up. They are pinned
-here so a plausible-looking cleanup fails in CI rather than on a push to
-production.
-"""
+"""What the `Procfile` release phase needs; if it fails, the deploy is blocked."""
 
 import tomllib
 from pathlib import Path
@@ -39,11 +31,7 @@ def test_the_web_process_survives_alongside_it() -> None:
 
 
 def test_alembic_is_a_runtime_dependency_not_a_dev_one() -> None:
-    """Heroku's buildpack installs `uv sync --no-dev`.
-
-    In the dev group, alembic is simply absent from the slug and the release
-    phase dies with "alembic: not found" - taking the deploy with it.
-    """
+    """Heroku installs `uv sync --no-dev`, so a dev dependency would be missing."""
     project = _pyproject()
     runtime = " ".join(project["project"]["dependencies"])
     dev = " ".join(project.get("dependency-groups", {}).get("dev", []))
@@ -52,12 +40,7 @@ def test_alembic_is_a_runtime_dependency_not_a_dev_one() -> None:
 
 
 def test_alembic_env_normalizes_the_legacy_postgres_scheme() -> None:
-    """Heroku's addon-managed DATABASE_URL uses `postgres://`.
-
-    SQLAlchemy 2.x has no dialect under that name. Normalizing in
-    `bootstrap_db.py` does not help here: `alembic upgrade` re-reads the raw
-    environment variable in its own process.
-    """
+    """Heroku's DATABASE_URL uses `postgres://`, which SQLAlchemy doesn't know."""
     env = (ROOT / "alembic" / "env.py").read_text()
     assert 'sqlalchemy_url(os.environ["DATABASE_URL"])' in env
 

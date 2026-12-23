@@ -1,13 +1,5 @@
-"""`create_teams` - team-split enumeration, balance scoring, and the fudge table.
-
-`balance_teams` itself only had `tests/test_balance_teams_hold.py`, which stubs
-the computation to test the route's six-hour hold. Nothing exercised the maths.
-
-Two of these functions are pure and are tested directly. The two that need
-ratings use `corpus.rated_corpus()`: the default 15-game corpus sits under
-`player_rating.MIN_GAMES` (45), so every rating derived from it is filtered out
-and an assertion about "the balanced split" would pass against an empty table.
-"""
+"""`create_teams`: enumerating splits, scoring balance, and the fudge table."""
+# Uses `rated_corpus()`, since the default corpus has no ratings.
 
 import pytest
 
@@ -24,8 +16,7 @@ FOUR = frozenset({"Skip", "CoreDawg", "Syn", "Pancake"})
 
 
 def test_every_partition_is_generated_exactly_once() -> None:
-    """4 players into pairs is 3 distinct splits, not 6 - {A,B} and {C,D} is one
-    partition, and the recursion pins the first player to avoid the mirror."""
+    """4 players into pairs is 3 distinct splits, not 6."""
     parts = list(create_teams.partition_into_teams(["a", "b", "c", "d"], 2))
     assert len(parts) == 3
     normalized = {tuple(sorted(tuple(sorted(t)) for t in p)) for p in parts}
@@ -107,14 +98,7 @@ def test_a_lopsided_split_scores_worse_than_an_even_one() -> None:
 
 
 def test_every_player_on_a_team_is_counted() -> None:
-    """The bug this guards: dropping a player made a 2v2 read as a 1v2.
-
-    A 25-mu newcomer beside a 25-mu regular is a dead-even 2v2. Skipping them -
-    which is what reading the MIN_GAMES-gated table used to do - leaves one mu
-    against two, and `predict_win` sums each side, so it scores that as a rout.
-    The balancer then went looking for a strong partner to "fix" a team that was
-    already balanced.
-    """
+    """Dropping a player would score an even 2v2 as a 1v2 rout."""
     rated = _rated(known1=25.0, known2=25.0, known3=25.0, newcomer=25.0)
     even = create_teams.rate_team_partition(
         [["known1", "newcomer"], ["known2", "known3"]], rated
@@ -125,9 +109,7 @@ def test_every_player_on_a_team_is_counted() -> None:
 
 
 def test_rate_roster_gives_an_unknown_name_the_newcomer_prior() -> None:
-    """`rate_roster` is what makes a hole impossible - it rates the roster, not
-    the players it happens to recognise, so a name nobody has seen still comes
-    back with a rating (under its own name, not the prior's empty one)."""
+    """A name nobody has seen gets the prior, under its own name."""
     computed = player_rating.compute_player_ratings(rated_corpus())
     rated = create_teams.rate_roster(["Skip", "NotAPlayer"], computed)
 
@@ -171,12 +153,7 @@ def test_balance_teams_reports_calibrated_odds(rated_games) -> None:
 
 
 def test_balance_teams_covers_every_distinct_split(rated_games) -> None:
-    """Four players make three distinct 2v2 splits; each must be represented.
-
-    Compared as sets: the stored tuples take their element order from iterating
-    a frozenset, so `("Skip", "Syn")` and `("Syn", "Skip")` are both reachable
-    for the same team (see the note in the module docstring).
-    """
+    """Four players make three distinct 2v2 splits; each must be represented."""
     scores = create_teams.balance_teams(rated_games, player_list=FOUR)
     splits = {frozenset(team) for team in scores}
     all_splits = {
@@ -200,12 +177,7 @@ def test_balance_teams_returns_the_closest_matchup_first(rated_games) -> None:
 
 
 def test_balance_teams_resolves_aliases(rated_games) -> None:
-    """`skp` is `Skip`, so the same rosters and the same probabilities come back.
-
-    Compared as {frozenset(team): score} rather than directly: the stored tuple's
-    element order comes from frozenset iteration, so it is not stable between two
-    differently-spelled inputs even when the teams are identical.
-    """
+    """`skp` is `Skip`, so the same rosters and probabilities come back."""
 
     def normalized(player_list):
         return {
@@ -236,12 +208,7 @@ def test_create_balanced_teams_picks_the_evenest_split(rated_games) -> None:
 
 
 def test_every_split_is_scored_even_with_strangers_on_the_roster(rated_games) -> None:
-    """Two known players plus two strangers still makes three scored matchups.
-
-    Strangers used to be dropped from their team, which both mis-scored the
-    splits that kept them apart and left the all-stranger split unscorable. They
-    now take the newcomer prior, so every split is a real 2v2.
-    """
+    """Strangers take the newcomer prior, so every split is a real 2v2."""
     roster = frozenset({"Skip", "CoreDawg", "NotAPlayer", "AlsoNotAPlayer"})
     scores = create_teams.balance_teams(rated_games, player_list=roster)
     assert len(scores) == 3, f"three 2v2 matchups expected, got {scores}"
@@ -249,13 +216,7 @@ def test_every_split_is_scored_even_with_strangers_on_the_roster(rated_games) ->
 
 
 def test_a_newcomer_is_not_a_missing_player(rated_games) -> None:
-    """The reported bug: a sub-MIN_GAMES player was deleted from their team.
-
-    `compute_player_ratings().ratings` is gated at MIN_GAMES, so reading it
-    left the newcomer's side one body short and `predict_win` - which sums each
-    side's mu - called the matchup a rout. Every split is now a plausible
-    probability rather than a near-certainty.
-    """
+    """A player under MIN_GAMES still counts, so no split is a near-certainty."""
     roster = frozenset({"Skip", "CoreDawg", "Syn", "Pancake", "Neo", "AFreshFace"})
     scores = create_teams.balance_teams(rated_games, player_list=roster)
     assert scores, "no splits were scored at all"
@@ -266,21 +227,14 @@ def test_a_newcomer_is_not_a_missing_player(rated_games) -> None:
 
 
 def test_team_member_order_is_deterministic(rated_games) -> None:
-    """Element order used to come from iterating a frozenset, so it depended on
-    PYTHONHASHSEED - the same roster rendered as "Skip,Syn" on one dyno and
-    "Syn,Skip" after a restart, because the route joins these with a comma."""
+    """Iterating a frozenset would make the order depend on PYTHONHASHSEED."""
     scores = create_teams.balance_teams(rated_games, player_list=FOUR)
     for team in scores:
         assert list(team) == sorted(team), f"{team} is not in a canonical order"
 
 
 def test_each_matchup_is_reported_once(rated_games) -> None:
-    """Both halves of a dead-even matchup used to be stored.
-
-    `combinations` yields each even split from either side, and both branches
-    were `>= 0.5`, so a 0.500/0.500 pairing landed twice - the UI listed the two
-    halves of one matchup as if they were separate options.
-    """
+    """`combinations` yields an even split from both sides; report it once."""
     scores = create_teams.balance_teams(rated_games, player_list=FOUR)
     for team in scores:
         complement = tuple(sorted(FOUR - set(team)))

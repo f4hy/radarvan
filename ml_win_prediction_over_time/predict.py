@@ -1,15 +1,6 @@
-"""CPU inference + evaluation for the win-probability-over-time model.
-
-Produce a win-probability curve for a single match::
-
-    DATABASE_URL=... uv run --group ml python -m ml_win_prediction_over_time.predict \\
-        <run_dir> --match-id 12345
-
-Evaluate a run on its split's dev set, by game phase, against the baselines in
-``baselines.py`` (coin flip and a memoryless logistic on the current scoreboard)::
-
-    uv run --group ml python -m ml_win_prediction_over_time.predict <run_dir> --eval
-"""
+"""Win-probability curve for one match, or evaluation against the baselines."""
+# Usage: uv run --group ml python -m ml_win_prediction_over_time.predict <run_dir>
+# (--match-id 12345 | --eval)
 
 from __future__ import annotations
 
@@ -153,18 +144,9 @@ def model_curves(
 
 
 def evaluate(run_dir: Path) -> dict[str, object]:
-    """Log-loss by game phase for the model and the baselines it has to clear.
-
-    Reported per phase rather than as one pooled number, because pooling hides
-    the only interesting part. Late in a decided game every predictor looks
-    brilliant; what separates them is the first half, when the answer is not yet
-    written on the scoreboard. The pooled figure is dominated by whichever games
-    ran long.
-
-    Both the flat and the late-weighted log-loss are shown: training optimises
-    the weighted one (``TrainConfig.late_weight``), so quoting only the flat one
-    scores the model on something it was not asked to do.
-    """
+    """Log-loss by game phase for the model and its baselines."""
+    # By phase because late in a decided game every predictor looks good. Weighted too,
+    # as that is what training optimises.
     module, stats, _, temperature = load_run(run_dir)
     split_dir = run_dir.parent.parent
     dev = encode_all(split_dir / "dev.jsonl.gz")

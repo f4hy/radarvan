@@ -170,8 +170,7 @@ export default function MapVoting() {
     </Snackbar>
   )
 
-  // Both reads get a real error state — this page used to set an error string
-  // and then return <Loading /> above the snackbar that would have shown it.
+  // Both reads show their own errors.
   const countsFallback = queryFallback(countsQuery, "the player counts")
   if (countsFallback) return countsFallback
   if (selected !== null) {

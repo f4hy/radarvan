@@ -2,20 +2,13 @@ import { expect, test } from "@playwright/test"
 import { heading } from "./harness"
 import { mockApi } from "./mockApi"
 
-/**
- * What the app does when something goes wrong, and what it does when nothing
- * has changed. Both used to be untested and both were wrong.
- */
+/** What the app does when a request fails, and when nothing has changed. */
 
 test.describe("a failed read is shown, not swallowed", () => {
   test("shows the server's own message, with a retry", async ({ page }) => {
-    // The old convention was `data === null means loading`, which had no room
-    // for "failed": an errored request left the page in its skeleton forever,
-    // and on four pages the early return sat above the snackbar that would have
-    // reported it, so nobody ever saw the failure at all.
-    // mockApi first: Playwright matches routes in reverse registration order,
-    // so the catch-all has to be registered *before* the specific override or
-    // it swallows it.
+    // A failed request must show an error, not an endless skeleton. mockApi
+    // goes first: Playwright matches routes in reverse registration order, so
+    // the catch-all would otherwise swallow the override.
     await mockApi(page)
     await page.route("**/api/team_stats/**", (route) =>
       route.fulfill({
@@ -94,8 +87,7 @@ test.describe("a failed read is shown, not swallowed", () => {
 })
 
 test("navigating back to a page serves it from cache", async ({ page }) => {
-  // Before the query client, the router unmounting a page threw its data away,
-  // so going away and back was a full refetch of something that had not changed.
+  // Going away and back within the stale time must not refetch.
   const mock = await mockApi(page)
   await page.goto("/team-stats")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Team Stats")
@@ -115,8 +107,7 @@ test("navigating back to a page serves it from cache", async ({ page }) => {
 })
 
 test("a broken page keeps the rest of the app usable", async ({ page }) => {
-  // There was no error boundary at all: one bad field on one card unmounted the
-  // whole tree, nav included, and left a blank white page.
+  // One bad field on one card must not take down the page or the nav.
   await mockApi(page)
   await page.route("**/api/duration_distribution/**", (route) =>
     route.fulfill({

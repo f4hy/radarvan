@@ -1,8 +1,4 @@
-"""Torch ``Dataset`` / collate / Lightning ``DataModule`` over feature sequences.
-
-Sequences are ragged (games differ in length), so collate pads to the batch-max
-length and emits a float mask; the model and loss ignore padded timesteps.
-"""
+"""Torch dataset over feature sequences, padding ragged games under a mask."""
 
 from __future__ import annotations
 
@@ -67,14 +63,8 @@ def encode_all(path: Path) -> list[SeqMatch]:
 
 
 class WinProbDataModule(L.LightningDataModule):
-    """Loads a ``split-*`` directory (train/dev jsonl + feature_stats.json).
-
-    ``val_frac`` carves the validation set out of the *train* split (its most
-    recent tail, since the split file is time-ordered) so that early stopping and
-    the best-checkpoint pick never see ``dev.jsonl.gz`` - the set
-    ``predict.py --eval`` then reports on. Validating on dev is test-set model
-    selection; ``ml/dataset.py`` carries the same fix and the same reasoning.
-    """
+    """Loads a `split-*` directory (train/dev jsonl and feature_stats.json)."""
+    # Validation is the most recent `val_frac` of train, so dev never drives selection.
 
     def __init__(
         self,

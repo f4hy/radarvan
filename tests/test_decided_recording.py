@@ -1,11 +1,5 @@
-"""A match's result comes from an elimination-decided recording when one exists.
-
-Every player's client uploads the same game, and cncstats records how it chose
-each recording's winner (`winMethod`). A leaver's recording, or one that runs
-past the end, can carry an estimate that names the wrong team (403646949,
-396079323); the recordings decided by `deathEvents` agree with each other. So
-the first upload no longer decides the result when a decided one follows.
-"""
+"""A match's result comes from an elimination-decided recording if it has one."""
+# A leaver's recording can carry an estimate that names the wrong team.
 
 import json
 from datetime import UTC, date, datetime
@@ -198,8 +192,7 @@ def replay() -> EnhancedReplayV2:
 
 
 def _row_like(replay: EnhancedReplayV2, uri: str, flip_winners: bool) -> Match:
-    """The match row `replay` would build, optionally with the winners reversed
-    (as an estimated recording of the same game might have it)."""
+    """The match row `replay` would build, optionally with the winners reversed."""
     row = matches.replay_to_db_match(replay, uri)
     if flip_winners:
         for p in row.players:

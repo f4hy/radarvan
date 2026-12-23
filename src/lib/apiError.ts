@@ -1,11 +1,6 @@
 /**
- * What every failed API call throws (`apiConfig.apiFetch` raises it on any
- * non-2xx), with FastAPI's `{"detail": ...}` already rendered into `message`.
- *
- * `detail` is a string for a raised HTTPException (the 409 vote-limit message,
- * "Admin API key required", …) and a list of error objects for a request that
- * failed validation; both are rendered rather than one falling back to the
- * status line.
+ * What every failed API call throws, with FastAPI's `detail` as the message.
+ * `detail` is a string for an HTTPException and a list for a validation error.
  */
 export class ApiError extends Error {
   readonly status: number

@@ -77,13 +77,7 @@ def test_new_output_header_players(new_output_replay: EnhancedReplayV2) -> None:
 
 
 def test_hunted_events_null_parses(new_output_data: dict) -> None:
-    """cncstats sends `"huntedEvents": null` for pre-statsVersion-3 stats.
-
-    Go marshals a nil slice to `null`, so a `[]` default would never fire -
-    pydantic only falls back to a default for a *missing* key, and `null` is a
-    present value that fails `list` validation. Parsing every older replay
-    raised ValidationError until the field was made nullable.
-    """
+    """Go sends a nil slice as `null`, which a default doesn't catch."""
     payload = {
         **new_output_data,
         "stats": {**new_output_data["stats"], "huntedEvents": None},

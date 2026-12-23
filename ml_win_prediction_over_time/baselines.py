@@ -1,31 +1,7 @@
-"""The bars the sequence model has to clear, scored on the same timesteps.
-
-``predict.py --eval`` used to compare the GRU against ``log(2)`` and nothing
-else. For a *mid-game* model that is close to no bar at all: by minute 15 one
-side is usually visibly ahead on kills and army value, so almost any function of
-the current scoreboard beats a coin flip by a mile. The question that matters is
-whether watching the game unfold beats the two cheap answers:
-
-``coin_flip``
-    0.5 everywhere. Log-loss ln 2.
-
-``static_logistic``
-    An L2-penalised logistic on the *current* standardised feature row, fit over
-    every training timestep and applied independently at each timestep - no
-    recurrence, no memory of how the game got here. If the GRU cannot beat this,
-    it is an expensive way to read a scoreboard.
-
-``prior_only``
-    The frozen roster prior held flat for the whole match: does watching add
-    anything to knowing who is playing?
-
-``gbdt``
-    Gradient-boosted trees on the current row plus its change over the last one
-    and two minutes. Nonlinear, with a little hand-built memory: if the GRU
-    cannot beat this, its recurrence is not earning anything.
-
-Torch-free (numpy + a Newton solve + sklearn), so this imports cleanly anywhere.
-"""
+"""The baselines the sequence model has to beat, on the same timesteps."""
+# Mid-game, any function of the scoreboard beats a coin flip. The real bars are
+# `static_logistic` and `gbdt`, which don't watch the game unfold, and `prior_only`,
+# which knows only who is playing.
 
 from __future__ import annotations
 
@@ -33,8 +9,7 @@ import numpy as np
 
 from .features import FEATURE_NAMES, FeatureStats, SeqMatch, with_deltas
 
-# Ridge strength on the summed log-likelihood, matching
-# ``sklearn.linear_model.LogisticRegression(C=1.0)``.
+# Ridge strength on the summed log-likelihood, as in scikit-learn's C=1.0.
 L2 = 1.0
 
 

@@ -1,12 +1,4 @@
-"""`MatchRepo.register_match` under the concurrent-upload race.
-
-Both players' clients upload their own recording of the same match when it
-ends, and the files aren't byte-identical, so both requests get past the
-hash-dedup check and race into `register_match`. This reproduces the race
-deterministically: two sessions on the same DB, interleaved so both do their
-"does this match exist?" check before either has inserted, then both attempt
-the insert. See `radarvan/repositories/matches.py`.
-"""
+"""`register_match` when both players' clients upload the same match at once."""
 
 from datetime import datetime, UTC
 
@@ -61,15 +53,7 @@ def test_second_registration_after_commit_returns_existing(engine) -> None:
 
 
 def _repo_racing_another_insert(engine, monkeypatch, match_id: int) -> MatchRepo:
-    """A MatchRepo whose existence check has a concurrent winner injected.
-
-    `register_match`'s only race window is between its own `session.get`
-    existence check and its `flush`/`commit` of the insert. To reproduce that
-    deterministically (no real threads, and sqlite has no MVCC snapshot to
-    fool a second `get` the way Postgres does) we patch that exact `get` call:
-    the moment it reports "no existing row", a second session commits one for
-    real, so the subsequent flush hits the actual unique-constraint conflict.
-    """
+    """A MatchRepo where another session inserts right after the existence check."""
     session = Session(engine)
     original_get = session.get
 
@@ -87,10 +71,7 @@ def _repo_racing_another_insert(engine, monkeypatch, match_id: int) -> MatchRepo
 def test_concurrent_registration_is_deduplicated_not_raised(
     engine, monkeypatch
 ) -> None:
-    # Simulates the real race: another request's session commits the same
-    # match_id in the instant between our existence check reporting "not
-    # found" and our own insert. register_match must catch the resulting
-    # IntegrityError and return the row the other request created, not raise.
+    # register_match must return the other request's row, not raise.
     repo = _repo_racing_another_insert(engine, monkeypatch, match_id=1)
 
     match, created = repo.register_match(_match(1))

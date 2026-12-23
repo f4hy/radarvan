@@ -31,11 +31,7 @@ class Player(BaseModel):
     role: PlayerRole | None = None
 
     def role_or_guess(self) -> PlayerRole:
-        """The recorded role, or a name-based guess for un-backfilled rows.
-
-        Prefer going through ``MatchInfo.roster()`` - this exists for the two
-        places that hold a lone Player with no match around it.
-        """
+        """The recorded role, or a name-based guess. Prefer `MatchInfo.roster()`."""
         return resolve_role(
             self.role, self.name, self.color, is_observer=self.team == Team.OBSERVER
         )
@@ -45,14 +41,7 @@ class Player(BaseModel):
 
 
 class TournamentTag(BaseModel):
-    """The tournament a match counted toward, if any.
-
-    Denormalized onto MatchInfo from the ``tournament_games`` link so callers
-    can tell tournament games apart without a second query. ``stage`` is the
-    bracket match id ("WB2-2") and is None for round-robin games. Identity
-    only - the display name lives on the tournament (``/api/tournaments``)
-    rather than being copied onto every match of every listing.
-    """
+    """The tournament a match counted toward; `stage` is None for round-robin games."""
 
     model_config = ConfigDict(frozen=True, populate_by_name=True)
 
@@ -82,19 +71,12 @@ class MatchInfo(BaseModel):
 
     @functools.cached_property
     def _roster(self) -> MatchRoster:
-        # Cached because has_ai is a computed_field (so this runs on every
-        # serialization) and the stats modules re-derive the same match's
-        # roster several times per pass - map_summary alone asked ~5x per
-        # match. Safe to cache: MatchInfo is frozen and nothing mutates
-        # .players.
+        # Cached because has_ai re-derives it on every serialization. Safe: MatchInfo is
+        # frozen.
         return MatchRoster.from_players(self.players)
 
     def roster(self) -> MatchRoster:
-        """This match's players, partitioned by role.
-
-        **The** way to ask who observed, who played, and who was AI. Do not
-        write a bare `team`/name check at a call site - see CLAUDE.md.
-        """
+        """The players by role: the only way to ask who played, observed or was AI."""
         return self._roster
 
     @computed_field  # type: ignore[prop-decorator]
@@ -124,8 +106,7 @@ class WinnerOverride(BaseModel):
 
 
 class DecidedWinnerChange(BaseModel):
-    """One match rebuilt (or, in a dry run, that would be) from its
-    elimination-decided recording."""
+    """One match rebuilt, or that would be, from its elimination-decided recording."""
 
     match_id: int
     game_date: date
@@ -247,11 +228,7 @@ class ReplayWithoutPlayerStats(BaseModel):
 
 
 class ReplayDownload(BaseModel):
-    """A presigned .rep URL plus the name the browser should save it under.
-
-    The name travels with the URL because it is derived from the match (date,
-    sides, map) rather than from the S3 key, which is a content hash.
-    """
+    """A presigned .rep URL plus the filename to save it under."""
 
     model_config = ConfigDict(frozen=True, populate_by_name=True)
 

@@ -1,17 +1,6 @@
-"""Serve win predictions from an N-model ONNX ensemble - torch-free.
-
-The production app has no torch; ONNX Runtime + numpy is all we need at serving
-time. Feature encoding reuses ``ml.features`` (the same torch-free encoder used
-for training) so there is no train/serve skew. Every prediction runs through
-all N replicates in ``ML_ENSEMBLE_DIR`` and reports the mean plus the spread
-across replicates (``*_std``) - with ~1,000 training matches a single model's
-point estimate isn't trustworthy on its own (see ``ml.bootstrap_matrix``: most
-individual general-matchup effects turned out to be within noise). The
-replicates share one vocab (frozen from the same split each was resampled
-from - see ``ml.bootstrap_matrix``), so one encoding feeds every session.
-Sessions are loaded once and cached. See ``ml/model_design.md``,
-``ml/export.py`` and ``ml/bootstrap_matrix.py``.
-"""
+"""Serve win predictions from the ONNX ensemble, without torch."""
+# Encodes with `ml.features`, as training does. Reports the mean and spread over all
+# replicates, because one model's estimate isn't trustworthy on so few matches.
 
 from __future__ import annotations
 
@@ -51,12 +40,8 @@ class ModelUnavailable(RuntimeError):
 
 
 def cpu_session(path: Path) -> ort.InferenceSession:
-    """A single-threaded CPU session.
-
-    By default every session starts its own intra/inter-op thread pools, sized
-    to the host's cores - 96 idle threads across our 32 sessions. These models
-    are too small for a split inference to beat one thread.
-    """
+    """A single-threaded CPU session."""
+    # The default starts a thread pool per session, for models too small to need one.
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
@@ -123,8 +108,7 @@ def _feed(enc: EncodedMatch) -> dict[str, np.ndarray]:
         "b_mask": b["mask"],
         "fmt": np.array([enc.fmt], dtype=np.int64),
     }
-    # The map input is either a numeric feature vector or a name index, depending
-    # on how the loaded model was trained (see ml/export.py).
+    # The map input is a feature vector or a name index, depending on the model.
     if "map_feat" in _input_names():
         feed["map_feat"] = np.array([enc.map_feat], dtype=np.float32)
     else:
@@ -142,15 +126,8 @@ def _ensemble_probs(feed: dict[str, np.ndarray]) -> list[float]:
 def predict_features_raw(
     map_name: str, players: list[tuple[str, General, int]]
 ) -> list[float]:
-    """Raw per-replicate P(team A wins), one value per ensemble model.
-
-    For callers that need the actual distribution (e.g. an empirical
-    percentile interval) rather than just the mean/std summary
-    ``predict_features``/``MatchPrediction`` carry - see
-    ``ml.bootstrap_matrix``, whose percentile-based significance test this
-    mirrors. A normal approximation from mean+std alone under-detects here:
-    the per-cell distributions are visibly non-normal at n=30.
-    """
+    """Raw P(team A wins), one value per ensemble model."""
+    # For percentile intervals: the spread is visibly not normal.
     vocab = _vocab()
     built = [
         Player(name=name, general=general, team=team, color="")
@@ -164,12 +141,7 @@ def predict_features_raw(
 
 
 def predict_match_info(match: MatchInfo) -> MatchPrediction:
-    """Predict the winner of a (2-team) match. Raises ValueError if not encodable.
-
-    ``prob_team_a_wins`` is the mean across the ensemble; ``prob_team_a_wins_std``
-    is the spread across replicates - a large std means the ensemble disagrees
-    with itself, i.e. this particular prediction shouldn't be trusted much.
-    """
+    """Predict the winner of a two-team match. ValueError if not encodable."""
     vocab = _vocab()
     enc = encode_match(match, vocab)
     if enc is None:
@@ -205,11 +177,7 @@ def predict_match_info(match: MatchInfo) -> MatchPrediction:
 
 
 def build_match_info(map_name: str, players: list[Player]) -> MatchInfo:
-    """Assemble a minimal MatchInfo from raw features for prediction.
-
-    The winner is a placeholder (the lowest team id) only so ``encode_match``
-    accepts it; it does not affect the prediction.
-    """
+    """A minimal MatchInfo from raw features; its winner is a placeholder."""
     roster = game_composition.MatchRoster.from_players(players)
     team_ids = sorted({s.team for s in roster.participants})
     if len(team_ids) != 2:
@@ -232,11 +200,7 @@ def build_match_info(map_name: str, players: list[Player]) -> MatchInfo:
 def _notify_prediction(
     pred: MatchPrediction, actual: str | None, *, expect_actual: bool
 ) -> None:
-    """Build and emit the notify() message for a prediction.
-
-    ``expect_actual`` distinguishes a played match (report the actual winner, or
-    "no decisive winner" when missing) from a hypothetical matchup (no actual).
-    """
+    """Notify a prediction; `expect_actual` marks a match that was really played."""
     predicted = "A" if pred.favored_team == pred.team_a else "B"
     team_a = ", ".join(pred.team_a_players)
     team_b = ", ".join(pred.team_b_players)
@@ -262,12 +226,7 @@ def _notify_prediction(
 
 
 def predict_and_notify(match: MatchInfo) -> None:
-    """Best-effort: predict a freshly-registered match and notify pred vs actual.
-
-    Called from the match-registration paths. Any failure - model files absent,
-    game not a 2-team game, notify webhook error - is swallowed so registration
-    is never affected.
-    """
+    """Predict a new match and notify predicted vs actual. Never raises."""
     try:
         if not model_available():
             return
@@ -288,12 +247,7 @@ def predict_and_notify(match: MatchInfo) -> None:
 def predict_and_notify_features(
     map_name: str, players: list[tuple[str, General, int]]
 ) -> MatchPrediction | None:
-    """Best-effort: predict a hypothetical matchup from features and notify.
-
-    Used by pre-game query endpoints (e.g. map_summary) where there is no actual
-    result. Returns the prediction (so callers can surface it) or None on any
-    failure, which is swallowed.
-    """
+    """Predict a hypothetical matchup and notify; None on any failure."""
     try:
         if not model_available():
             return None

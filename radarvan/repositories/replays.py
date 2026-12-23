@@ -1,8 +1,4 @@
-"""ReplayFile + ParsedReplayJson repository.
-
-The original .rep file (ReplayFile) and its parsed JSON (ParsedReplayJson) are
-almost always queried together, so they share a repo.
-"""
+"""Replay files and their parsed JSON, almost always queried together."""
 
 from collections import defaultdict
 from collections.abc import Iterator
@@ -55,9 +51,8 @@ def is_upload(json_s3_uri: str) -> bool:
 
 
 def canonical_replay_sort_key(row: ParsedReplayJson) -> tuple[bool, bool, int]:
-    """Preference order among one match's recordings: an upload, then one whose
-    winner was decided by eliminations, then the longest. Mirrors
-    ``_canonical_order`` - keep the two in sync."""
+    """Best recording first: an upload, then a decided one, then the longest."""
+    # Keep in sync with `_canonical_order`.
     return (
         is_upload(row.json_s3_uri),
         row.win_method == DECIDED_BY_ELIMINATION,
@@ -118,8 +113,7 @@ class ReplayRepo(BaseRepo):
         return self.session.scalar(statement)
 
     def list_uris_missing_win_method(self, since: date, limit: int) -> list[str]:
-        """Recordings with no stored `win_method`, newest first, among matches
-        that have more than one (a lone recording has nothing to be ranked against)."""
+        """Recordings without a `win_method`, in matches with several, newest first."""
         stmt = (
             _missing_win_method(since)
             .order_by(ParsedReplayJson.game_timestamp.desc())
@@ -148,18 +142,13 @@ class ReplayRepo(BaseRepo):
     def register_replay(
         self, from_url: str, s3_uri: str, file_hash: str | None
     ) -> ReplayFile:
-        """Register a new replay scraped from a known source URL.
-
-        ``file_hash`` is None when these exact bytes are already registered
-        under a different URL - the column is uniquely constrained, so only the
-        first row to claim a hash may carry it (see ``save_replay_if_missing``).
-        """
+        """Register a new replay scraped from a known source URL."""
+        # `file_hash` is None when another URL already registered the same bytes.
         logger.info("registering replay", from_url=from_url, s3_uri=s3_uri)
         prefix2 = "https://generals-public.s3.us-east-2.amazonaws.com/reps/"
         if prefix2 in from_url:
-            # One-off import of bill's replays from the generals-public bucket
-            # (no per-file date/player in the key). NOTE: strptime's %B wins
-            # over %m, so this literal parses to 2025-12-01, not October.
+            # One-off import with no per-file date. strptime's %B beats %m, so this is
+            # 2025-12-01.
             date_str = "2025_10_December"
             player_id = "5211058E5C33"
         else:
@@ -270,10 +259,7 @@ class ReplayRepo(BaseRepo):
         num_time_stamps: int,
         has_player_stats: bool,
     ) -> bool:
-        """Update the time-stamp count and stats flag for a ParsedReplayJson row.
-
-        Returns True if the row existed and was updated, False if not found.
-        """
+        """Update a row's time-stamp count and stats flag. False if not found."""
         statement = (
             update(ParsedReplayJson)
             .where(ParsedReplayJson.json_s3_uri == json_s3_uri)
@@ -340,17 +326,9 @@ class ReplayRepo(BaseRepo):
         return list(self.session.scalars(stmt))
 
     def list_jsons_awaiting_registration(self) -> list[ParsedReplayJson]:
-        """Return ParsedReplayJson rows still waiting to become a Match.
-
-        Not "every json without a match": rows marked SKIPPED are excluded,
-        because `register_parsed_replay` already looked at that replay and
-        declined it. Without that the scrape would re-read and re-validate every
-        declined replay's JSON from S3 on every run, forever, over a set that
-        only grows.
-
-        `contains_eager` populates `replay_file` from the join the filter needs
-        anyway, so the caller's `j.replay_file.is_dev` costs no extra query.
-        """
+        """Parsed replays still waiting to become a Match."""
+        # Excludes SKIPPED ones, or every scrape would re-read each declined replay from
+        # S3.
         stmt = (
             select(ParsedReplayJson)
             .join(ParsedReplayJson.replay_file)
@@ -366,12 +344,7 @@ class ReplayRepo(BaseRepo):
         return list(self.session.scalars(stmt).all())
 
     def mark_not_a_match(self, json_s3_uri: str) -> bool:
-        """Record that this parsed replay was judged not to be a match.
-
-        `reset_match` puts a ReplayFile back to PENDING, and a re-parse that
-        rewrites the JSON sets PARSED again, so either one puts the replay back
-        in front of `register_parsed_replay` for a fresh decision.
-        """
+        """Mark a parsed replay as not a match. A reset or re-parse undoes it."""
         parsed = self.get_parsed_file(json_s3_uri)
         if parsed is None:
             return False
@@ -406,8 +379,7 @@ class ReplayRepo(BaseRepo):
     def list_jsons_parsed_before(
         self, before: date, limit: int
     ) -> list[ParsedReplayJson]:
-        """Return one ParsedReplayJson per match_id where no record for that match
-        has been updated at or after `before`, picking the most recently updated."""
+        """The newest JSON of each match with none updated since `before`."""
         recently_updated_match_ids = select(ParsedReplayJson.match_id).where(
             func.coalesce(ParsedReplayJson.updated_at, ParsedReplayJson.created_at)
             >= before

@@ -18,11 +18,9 @@ def _sides(game: MatchInfo) -> dict[int, tuple[str, ...]]:
 
 
 def roster_history(games: list[MatchInfo], roster: frozenset[str]) -> RosterHistory:
-    """`games` is the competitive corpus.
-
-    Pairs count every game two of the roster shared a team in, whoever else was
-    playing; splits count only games between exactly these players.
-    """
+    """How a roster has done together, over the competitive corpus."""
+    # Pairs count any game they shared a team in; splits only games between exactly
+    # these players.
     pairs: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
     splits: dict[tuple[tuple[str, ...], ...], list[int]] = {}
     for game in games:

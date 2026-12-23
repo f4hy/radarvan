@@ -1,18 +1,5 @@
-"""Export a trained model to ONNX for portable, torch-free CPU inference.
-
-ONNX Runtime is a small, fast CPU dependency that needs no torch at serving time
-(the production app has no torch), so the exported ``model.onnx`` is the most
-deployment-light artifact. The calibration temperature is baked in — the model's
-single output is the calibrated ``prob_team_a``.
-
-Usage::
-
-    uv run python -m ml.export                 # most recently trained run
-    uv run python -m ml.export <run_dir>       # a specific run bundle
-
-Writes ``<run_dir>/model.onnx`` + ``<run_dir>/onnx_meta.json`` (input spec).
-Encode inputs with the run's ``vocab.json`` exactly as ``ml.features`` does.
-"""
+"""Export a trained model to ONNX, with its calibration temperature baked in."""
+# Usage: uv run python -m ml.export [run_dir] (default: the latest run)
 
 from __future__ import annotations
 
@@ -98,10 +85,8 @@ class _ExportWrapper(nn.Module):
         )
         terms = self.model.explain(batch)
         prob, raw = terms["prob_team_a"], terms["raw_logit"]
-        # When starting position is disabled (the default) the model ignores
-        # a_start/b_start, so ONNX would prune them as dead inputs. Add a zero
-        # contribution to keep all 12 inputs live, so the ONNX interface always
-        # matches what ml.dataset.collate produces, in every config.
+        # ONNX prunes unused inputs, so add zero times the start positions to keep all
+        # 12.
         if self.model.start_emb is None:
             keep = 0.0 * (a_start.sum() + b_start.sum()).to(raw.dtype)
             prob, raw = prob + keep, raw + keep

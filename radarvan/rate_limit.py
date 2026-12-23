@@ -1,13 +1,4 @@
-"""Rate-limit storage abstraction.
-
-The HTTP concern (radarvan.middleware.RateLimitMiddleware) is decoupled from
-*where* hit counts live via the `RateLimitStore` protocol. Today the only
-backend is in-memory (per worker process). A shared backend - Redis or the DB -
-can be dropped in later by implementing the same `check` method, e.g. a Redis
-sorted-set sliding window (ZADD/ZREMRANGEBYSCORE/ZCARD) or an INCR-with-expiry
-fixed window. The middleware passes the window in on each call, so a backend
-never hardcodes it.
-"""
+"""Rate-limit storage; implement `RateLimitStore.check` for a shared backend."""
 
 from __future__ import annotations
 
@@ -20,12 +11,9 @@ from typing import Protocol
 
 @dataclass(frozen=True)
 class RateLimitDecision:
-    """Outcome of recording one request against a key.
+    """Outcome of recording one request against a key."""
 
-    `retry_after` is the seconds until a slot frees (0 when allowed) and carries
-    NO jitter - the caller adds jitter when forming the Retry-After header so the
-    store stays a pure counter.
-    """
+    # `retry_after` is the seconds until a slot frees; the caller adds the jitter.
 
     allowed: bool
     limit: int
@@ -34,12 +22,9 @@ class RateLimitDecision:
 
 
 class RateLimitStore(Protocol):
-    """Records a request against `key` and decides if it's within `limit`.
+    """Records a request against `key` and decides if it's within `limit`."""
 
-    Implementations must be safe to call concurrently and should treat the
-    record-and-decide as a single atomic step (so two simultaneous requests
-    can't both slip past the limit).
-    """
+    # Must do both as one atomic step, or two simultaneous requests can slip past.
 
     def check(
         self, key: str, limit: int, window_seconds: float
@@ -47,13 +32,7 @@ class RateLimitStore(Protocol):
 
 
 class InMemoryRateLimitStore:
-    """Per-process sliding-window store: a deque of hit timestamps per key.
-
-    Accurate within one worker; not shared across workers/dynos (each enforces
-    its own share - acceptable for a single web dyno, and a safe degradation if
-    scaled out). Thread-safe because sync endpoints run in uvicorn's threadpool.
-    Idle keys are swept periodically so memory doesn't grow with one-off clients.
-    """
+    """Per-process sliding-window store, thread-safe, sweeping idle keys."""
 
     def __init__(self, prune_interval_seconds: float = 60.0) -> None:
         self._hits: dict[str, deque[float]] = defaultdict(deque)

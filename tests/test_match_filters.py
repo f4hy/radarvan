@@ -1,9 +1,4 @@
-"""The Matches page's player/map/format filters (``matches.filter_matches``).
-
-Each of the three is independent and optional. The interesting cases are the
-two the page would get subtly wrong on its own: a spectator is not a player of
-the match, and an in-game alias is not a different person.
-"""
+"""The Matches page's player, map and format filters."""
 
 from radarvan.api_types import Team
 from radarvan.matches import filter_matches
@@ -68,12 +63,7 @@ def test_an_unknown_player_matches_nothing() -> None:
 
 
 def test_a_spectator_is_not_a_player_of_the_match() -> None:
-    """Filtering by a name only finds games that name actually played.
-
-    An observer changing an answer about a match is the failure this codebase
-    has hit twice (see CLAUDE.md); here it would put a night in someone's
-    history because they watched it.
-    """
+    """Watching a game must not put it in someone's history."""
     watched = corpus.match(4, day=8, extra_players=(corpus.observer("Gorn"),))
     played = corpus.match(
         5, day=9, team_one=("Gorn", "CoreDawg"), team_two=corpus.TEAM_TWO
@@ -82,12 +72,7 @@ def test_a_spectator_is_not_a_player_of_the_match() -> None:
 
 
 def test_an_alias_finds_the_player_it_resolves_to() -> None:
-    """Clients send in-game aliases; the roster answers in canonical names.
-
-    The route types the query param as ``PlayerName`` so this resolution
-    happens at validation - the check here is that the two ends agree once it
-    has, which is what makes "Scottagorn" show up under "Gorn".
-    """
+    """ "Scottagorn" must show up under "Gorn"."""
     from radarvan.player_ids import resolve_player_name
 
     games = [

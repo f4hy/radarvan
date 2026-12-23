@@ -271,12 +271,7 @@ export type BracketFactionGame = {
 /**
  * BracketMatchGames
  *
- * The games played for one bracket match, plus what else it could be.
- *
- * ``linked`` is what's persisted. ``candidates`` is what the detector would
- * propose but nobody has confirmed - shown to tournament admins so they can
- * link a game the automatic rule missed (a mismatched alias, a game played
- * on a different night than scheduled).
+ * A bracket match's linked games, plus unconfirmed ones for admins to link.
  */
 export type BracketMatchGames = {
     /**
@@ -430,12 +425,7 @@ export type BracketPredictionLeaderboardEntry = {
 /**
  * BracketSummaryResponse
  *
- * The AI-generated post-game recap of one completed bracket set.
- *
- * ``summary`` is null while the set isn't recappable yet - not finished, or
- * finished but with fewer replays linked than games played. ``ready`` says
- * which of those it is, so the UI can promise a recap that's coming instead
- * of showing nothing. ``pending`` means it is being written; poll until it clears.
+ * The AI recap of a completed set, or why there isn't one.
  */
 export type BracketSummaryResponse = {
     /**
@@ -722,8 +712,7 @@ export type DateMessage = {
 /**
  * DecidedWinnerChange
  *
- * One match rebuilt (or, in a dry run, that would be) from its
- * elimination-decided recording.
+ * One match rebuilt, or that would be, from its elimination-decided recording.
  */
 export type DecidedWinnerChange = {
     /**
@@ -879,11 +868,7 @@ export type DraftResult = {
 /**
  * DurationBucket
  *
- * One histogram bar: games whose duration is in [start, end) minutes.
- *
- * The final bucket is the overflow bin and is half-open the other way -
- * ``end_minutes`` is null and it holds everything at or beyond ``start``, so
- * one four-hour marathon widens the tail label instead of the whole axis.
+ * Games lasting [start, end) minutes; the last bucket has no end.
  */
 export type DurationBucket = {
     /**
@@ -903,10 +888,7 @@ export type DurationBucket = {
 /**
  * DurationDistribution
  *
- * The histogram, its summary stats, and the same stats per game format.
- *
- * ``by_format`` is computed over whatever corpus reached the route, so it
- * collapses to a single entry when the caller passed ``game_format``.
+ * The histogram and its summary stats, overall and per game format.
  */
 export type DurationDistribution = {
     /**
@@ -1110,11 +1092,7 @@ export type Faction = typeof Faction[keyof typeof Faction];
 /**
  * FactionMatchupOption
  *
- * One (player1_general, player2_general) draw and its predicted outcome.
- *
- * ``prob_player1_wins_std`` is the spread across the N-model ensemble for
- * this cell (see ``ml.bootstrap_matrix``) - how much replicates disagree,
- * not how far the mean is from 50%.
+ * One draw of generals and its odds; `_std` is spread across the ensemble.
  */
 export type FactionMatchupOption = {
     player1_general: General;
@@ -1132,8 +1110,7 @@ export type FactionMatchupOption = {
 /**
  * FactionMatchupPrediction
  *
- * Every general-vs-general draw for a hypothetical player1 vs player2
- * matchup, ranked by how favorable it is to player1 (best first).
+ * Every general-vs-general draw for two players, best for player1 first.
  */
 export type FactionMatchupPrediction = {
     /**
@@ -1165,11 +1142,7 @@ export type FactionMatchupPrediction = {
 /**
  * FactionMatrix
  *
- * The full general-vs-general grid with both players and the map forced
- * to the model's UNK slot - i.e. a pure faction-vs-faction signal, not tied
- * to any specific players. ``median_prob_a_wins`` is the median across all
- * cells; callers derive "above/below median" from it rather than reading
- * ``prob_a_wins`` as an absolute probability.
+ * The general-vs-general grid with players and map unknown to the model.
  */
 export type FactionMatrix = {
     /**
@@ -1197,13 +1170,7 @@ export type FactionMatrix = {
 /**
  * FactionMatrixCell
  *
- * One (general_a, general_b) cell of the player-agnostic faction matrix.
- *
- * ``prob_a_wins`` is the ensemble mean; ``prob_a_wins_std`` is the spread
- * across replicates. ``significant`` is True when the cell's ~90% empirical
- * interval across the ensemble excludes 0.5 - i.e. this general pairing
- * looks real rather than indistinguishable from a coin flip given how
- * little training data there is (see ``ml.bootstrap_matrix``).
+ * One general-vs-general cell of the player-agnostic matrix.
  */
 export type FactionMatrixCell = {
     general_a: General;
@@ -1225,11 +1192,7 @@ export type FactionMatrixCell = {
 /**
  * FavoriteObject
  *
- * A peer-normalized signature (or avoided) object for a player.
- *
- * Rates are per-game on the general the object was scored against; ``score``
- * is the smoothed ratio player_rate/peer_rate (>1 = builds it more than
- * peers playing the same general).
+ * An object a player builds more, or less, than peers on the same general.
  */
 export type FavoriteObject = {
     /**
@@ -1334,7 +1297,7 @@ export type Freeze = {
 /**
  * GameComposition
  *
- * Detailed composition information about an RTS game.
+ * What kind of match it was, and who was in it.
  */
 export type GameComposition = {
     /**
@@ -1422,9 +1385,7 @@ export type GameNightAwards = {
 /**
  * GameNightBackfill
  *
- * The plan of one backfill run over the last N game nights.
- *
- * Queued nights are generated in the background after the response; results land in the logs and Discord.
+ * The plan of a recap backfill; queued nights run after the response.
  */
 export type GameNightBackfill = {
     /**
@@ -1448,12 +1409,7 @@ export type GameNightBackfill = {
 /**
  * GameNightBackfillNight
  *
- * What the backfill did about one night in the window, and why.
- *
- * Every night considered gets a row, including the ones left alone - the
- * point of the report is to show what a run *would* have spent on, so the
- * operator can widen the budget deliberately rather than by rerunning
- * blind.
+ * What the backfill did about one night; skipped nights get a row too.
  */
 export type GameNightBackfillNight = {
     /**
@@ -1473,11 +1429,7 @@ export type GameNightBackfillNight = {
 /**
  * GameNightHighlight
  *
- * One notable thing that happened, ready to render as a card.
- *
- * ``kind`` is a stable slug ("longest_game", "upset", "first_blood", ...)
- * the frontend maps to an icon; ``title`` and ``detail`` are already
- * human-readable, so an unrecognised kind still renders correctly.
+ * One notable thing that happened; the UI maps the `kind` slug to an icon.
  */
 export type GameNightHighlight = {
     /**
@@ -1509,9 +1461,7 @@ export type GameNightHighlight = {
 /**
  * GameNightMvp
  *
- * The public Game Night view of a night's MVP, always under the default rule.
- *
- * Deliberately no shares or scores: the page shows the name and record only.
+ * The public view of a night's MVP: name and record, deliberately no scores.
  */
 export type GameNightMvp = {
     /**
@@ -1543,12 +1493,7 @@ export type GameNightMvp = {
 /**
  * GameNightPlayerLine
  *
- * One player's night: their record and what they played.
- *
- * Computed over the night's *decided competitive* games only, so it agrees
- * with every other W/L surface in the app (see the "two match sets" note in
- * CLAUDE.md). Observers never appear - a spectator slot is not a game
- * played.
+ * One player's night, over decided competitive games only.
  */
 export type GameNightPlayerLine = {
     /**
@@ -1584,12 +1529,7 @@ export type GameNightPlayerLine = {
 /**
  * GameNightRecap
  *
- * Everything the recap page shows for one game night.
- *
- * ``match_count`` counts every match played that night; ``counted_matches``
- * is the decided-competitive subset the player lines and most highlights are
- * computed over. The two differ when the night included comp-stomps,
- * unfinished games, or games with an unknown player.
+ * Everything the recap page shows for one night.
  */
 export type GameNightRecap = {
     /**
@@ -1657,9 +1597,7 @@ export type GameNightRecap = {
 /**
  * GameNightSummaryStatus
  *
- * Whether a night's LLM summary exists, without shipping its text.
- *
- * Used by the ops panel to see what the nightly job has and hasn't written.
+ * Whether a night's LLM summary exists, without its text.
  */
 export type GameNightSummaryStatus = {
     /**
@@ -1770,9 +1708,7 @@ export type General = typeof General[keyof typeof General];
 /**
  * GeneralMatchupCell
  *
- * Actual 1v1 record between two generals - `a_wins`/`b_wins` are wins for
- * whichever human piloted `general_a`/`general_b` respectively in those
- * games, so `a_wins + b_wins` is the total games seen for this pair.
+ * 1v1 record between two generals; `a_wins` is wins by `general_a`'s player.
  */
 export type GeneralMatchupCell = {
     generalA: General;
@@ -1941,11 +1877,7 @@ export type GeneralWL = {
 /**
  * GeneralWinRatePoint
  *
- * One point in a player's running win-rate-over-time series for a general.
- *
- * ``wins``/``losses`` are cumulative as of this game (not just this game's
- * result), so plotting ``win_rate`` against ``game_number`` traces how the
- * player's record on this general evolved.
+ * A player's cumulative record on a general as of one game.
  */
 export type GeneralWinRatePoint = {
     /**
@@ -2008,8 +1940,7 @@ export type HeadToHead = {
 /**
  * HeadToHeadDetail
  *
- * Detailed head-to-head record between two players in opposite-team games,
- * plus how often they've been teammates instead.
+ * Two players' record against each other, plus how often they were teammates.
  */
 export type HeadToHeadDetail = {
     /**
@@ -2279,10 +2210,7 @@ export type MapDataPayload = {
 /**
  * MapDownload
  *
- * A presigned .map URL plus the name the browser should save it under.
- *
- * The name travels with the URL because it is derived from the canonical
- * map name rather than from the S3 key, which is a content hash.
+ * A presigned .map URL plus the filename to save it under.
  */
 export type MapDownload = {
     /**
@@ -2298,11 +2226,7 @@ export type MapDownload = {
 /**
  * MapEventOutput
  *
- * A single map-positioned, time-stamped event for replay playback.
- *
- * `kind` is one of "build" (structure completed) or "capture" (neutral/enemy
- * structure taken). `player_name` is the owner after the event; `name` is the
- * cleaned object name. Kill events are served separately via `kill_events`.
+ * A map-positioned "build" or "capture"; `player_name` owns it afterwards.
  */
 export type MapEventOutput = {
     /**
@@ -2393,13 +2317,7 @@ export type MapMatchCount = {
 /**
  * MapPlayerRecords
  *
- * One map, and how everyone who played it did on it.
- *
- * ``map_key`` is ``replay_files.map_key`` - the normalized join key a
- * caller can match against its own map list; ``map_name`` is the raw
- * basename as stored on the match, for display when nothing matches.
- * ``total_games`` counts games, not player-results, so it isn't the sum of
- * the per-player records.
+ * Every player's record on one map.
  */
 export type MapPlayerRecords = {
     /**
@@ -2680,9 +2598,7 @@ export type MapsByPlayerCount = {
 /**
  * MatchBlurbBackfill
  *
- * The plan of one blurb backfill run over the last N closed game nights.
- *
- * Queued calls run in the background after the response; results land in the logs and Discord.
+ * The plan of a blurb backfill; queued calls run after the response.
  */
 export type MatchBlurbBackfill = {
     /**
@@ -2987,11 +2903,7 @@ export type MatchListing = {
 /**
  * MatchNarrative
  *
- * A match retold as an ordered list of beats.
- *
- * ``beats`` is empty when the match has no parsed details yet; ``headline``
- * and the match metadata are still populated from the match row, so the UI
- * always has something to show.
+ * A match retold as ordered beats; empty when it has no parsed details yet.
  */
 export type MatchNarrative = {
     /**
@@ -3027,10 +2939,7 @@ export type MatchNarrative = {
 /**
  * MatchNetstats
  *
- * Everything the clients logged about one match, keyed by the match seed.
- *
- * `freezes` is one player's view (`freezes_view_slot`, the log that lists
- * every peer); each client logs only the waits it saw itself.
+ * What the clients logged about one match.
  */
 export type MatchNetstats = {
     /**
@@ -3078,14 +2987,7 @@ export type MatchPowers = {
 /**
  * MatchPrediction
  *
- * Win prediction from the N-model ONNX ensemble.
- *
- * Teams are labelled A/B by ascending team id (the model's canonical ordering);
- * ``prob_team_a_wins`` is the mean calibrated probability that team A wins
- * across the ensemble. ``prob_team_a_wins_std`` is the spread across
- * replicates (see ``ml.bootstrap_matrix``) - a large value means the
- * ensemble disagrees with itself and this prediction shouldn't be trusted
- * much, which matters given how little training data there is.
+ * Win prediction from the ONNX ensemble; team A is the lower team id.
  */
 export type MatchPrediction = {
     /**
@@ -3155,10 +3057,7 @@ export type Matches = {
 /**
  * MatchupCommentaryPromptPreview
  *
- * The exact system + user content that would be sent to the active LLM
- * provider, plus character counts - for inspecting/trimming payload size
- * without spending a real API call. Shared by both dev-only preview
- * endpoints (pre-game matchup, post-game recap); see routes/commentary.py.
+ * The exact prompt the active LLM provider would get, for free inspection.
  */
 export type MatchupCommentaryPromptPreview = {
     /**
@@ -3381,13 +3280,6 @@ export type MvpSettings = {
  * NarrativeBeat
  *
  * One sentence of the story, optionally pinned to a minute.
- *
- * ``kind`` groups beats for styling and is one of: "setup" (map, format,
- * lineup - no minute), "first_blood", "milestone" (rank 5, search &
- * destroy), "superweapon", "turning_point" (biggest win-probability swing),
- * "collapse" (went hunted, lost power), "economy", "damage", "tempo" (APM),
- * "result". The frontend maps it to an icon; an unknown kind must render as a
- * plain bullet rather than break the list.
  */
 export type NarrativeBeat = {
     /**
@@ -3578,14 +3470,7 @@ export type ObjectSummary = {
 /**
  * ObjectUsageStat
  *
- * One object's per-game usage rate for a player against the peer
- * distribution - every other profiled player who played the same general.
- *
- * Unlike ``FavoriteObject`` (top signature picks only), this covers every
- * unit/building/upgrade the player has enough games to compare, so ``z_score``
- * can be small or negative - it's a browsable reference, not a highlight reel.
- * ``peer_stddev_per_game`` is the population stddev across those peers;
- * ``z_score`` is None when it's 0 (every peer had the identical rate).
+ * A player's per-game rate for one object against peers on the same general.
  */
 export type ObjectUsageStat = {
     /**
@@ -3969,8 +3854,7 @@ export type PlayerPowers = {
 /**
  * PlayerProfile
  *
- * Full profile for one player: live MatchInfo-derived stats plus the
- * persisted deep stats (None until the batch recompute has run).
+ * Live stats plus the persisted deep stats (None until the batch has run).
  */
 export type PlayerProfile = {
     /**
@@ -4019,9 +3903,6 @@ export type PlayerProfile = {
  * PlayerProfileComputed
  *
  * MatchDetails-derived deep stats for one player.
- *
- * Computed as a batch across all profiled players (percentiles are relative
- * to that population) and persisted per player; see radarvan.player_profile.
  */
 export type PlayerProfileComputed = {
     favoriteUnit?: FavoriteObject | null;
@@ -4200,10 +4081,6 @@ export type PlayerRecord = {
  * PlayerRole
  *
  * The kind of slot a player occupied.
- *
- * HUMAN and CPU are both *competitors* - they play the game and belong to a
- * team. OBSERVER covers spectators and any slot the header doesn't report as
- * human or computer (empty/disconnected slots).
  */
 export const PlayerRole = {
     0: 0,
@@ -4215,10 +4092,6 @@ export const PlayerRole = {
  * PlayerRole
  *
  * The kind of slot a player occupied.
- *
- * HUMAN and CPU are both *competitors* - they play the game and belong to a
- * team. OBSERVER covers spectators and any slot the header doesn't report as
- * human or computer (empty/disconnected slots).
  */
 export type PlayerRole = typeof PlayerRole[keyof typeof PlayerRole];
 
@@ -4366,10 +4239,7 @@ export type PlayerSummary = {
 /**
  * PlayerSynergy
  *
- * A pair's wins together minus the rating model's pregame expectation.
- *
- * ``solo_a``/``solo_b`` are each player's per-game excess without the other.
- * See ``SYNERGY_METHODOLOGY.md``.
+ * A pair's wins together minus the rating model's expectation.
  */
 export type PlayerSynergy = {
     /**
@@ -4465,13 +4335,7 @@ export type PlayerWrapped = {
 /**
  * PowerPick
  *
- * One `PurchaseScience` order: a generals point spent.
- *
- * Deliberately just the raw id and when it was bought. The *name* of a
- * science is a property of the game's science list, not of this match, and
- * `generals_powers` resolves it at read time - so identifying an id we
- * currently can't name is a one-line table edit rather than a
- * DETAILS_VERSION bump and a re-derivation of every cached match.
+ * One generals point spent, as the raw id `generals_powers` names at read time.
  */
 export type PowerPick = {
     /**
@@ -4487,11 +4351,7 @@ export type PowerPick = {
 /**
  * PowerRow
  *
- * One power, for one player, on one general - against the group baseline.
- *
- * The baseline is every *other* player on the same general, not the whole
- * group including this player. With a roster this small, leaving someone in
- * their own comparison flattens exactly the signal the row exists to show.
+ * One player's use of one power on one general, against everyone else on it.
  */
 export type PowerRow = {
     /**
@@ -4701,10 +4561,7 @@ export type PushMapsResponse = {
 /**
  * RatingUpset
  *
- * A game where the rating model's favored team lost.
- *
- * Win probabilities are the model's pre-game prediction for each team using the
- * converged ratings; ``surprise`` is the favorite's edge over the actual winner.
+ * A game the rating model's favorite lost; `surprise` is the favorite's edge.
  */
 export type RatingUpset = {
     /**
@@ -4788,10 +4645,7 @@ export type ReparseMapsResponse = {
 /**
  * ReplayDownload
  *
- * A presigned .rep URL plus the name the browser should save it under.
- *
- * The name travels with the URL because it is derived from the match (date,
- * sides, map) rather than from the S3 key, which is a content hash.
+ * A presigned .rep URL plus the filename to save it under.
  */
 export type ReplayDownload = {
     /**
@@ -5664,13 +5518,7 @@ export type TournamentResult = {
 /**
  * TournamentTag
  *
- * The tournament a match counted toward, if any.
- *
- * Denormalized onto MatchInfo from the ``tournament_games`` link so callers
- * can tell tournament games apart without a second query. ``stage`` is the
- * bracket match id ("WB2-2") and is None for round-robin games. Identity
- * only - the display name lives on the tournament (``/api/tournaments``)
- * rather than being copied onto every match of every listing.
+ * The tournament a match counted toward; `stage` is None for round-robin games.
  */
 export type TournamentTag = {
     /**
@@ -5694,11 +5542,7 @@ export type TournamentTag = {
 /**
  * UnitDamageStat
  *
- * A player's own highest per-game value-destroyed rate for one unit on
- * one general - their own best, not peer-normalized (see FavoriteObject /
- * PlayerProfileComputed.signature_damage_dealer for the peer-relative
- * pick). "Value destroyed" is build cost of everything killed with this
- * unit - the damage-dealt proxy, since replays don't carry raw HP.
+ * A player's own highest value-destroyed rate for one unit on one general.
  */
 export type UnitDamageStat = {
     /**
@@ -5727,11 +5571,7 @@ export type UnitDamageStat = {
 /**
  * UnusualPick
  *
- * A pick rate that stands out from the rest of the group.
- *
- * `surprise` is the gap in pick rate scaled by how much evidence there is for
- * it - a binomial z-score against the group's rate. It exists so one game of
- * something odd doesn't outrank a habit held over thirty.
+ * A pick rate that stands out; `surprise` is its z-score against the group.
  */
 export type UnusualPick = {
     general: General;
@@ -5842,11 +5682,7 @@ export type WinLoss = {
 /**
  * WinProbOverTime
  *
- * Win-probability-over-time for one match (sequence ONNX model).
- *
- * ``points`` is ordered by time; ``prob_team_a`` is P(team A wins) given the
- * game up to that window. Team A is the lower team id (the model's canonical
- * ordering).
+ * P(team A wins) over one match; team A is the lower team id.
  */
 export type WinProbOverTime = {
     /**
@@ -6024,12 +5860,7 @@ export type AuthStatusWritable = {
 /**
  * BracketMatchGames
  *
- * The games played for one bracket match, plus what else it could be.
- *
- * ``linked`` is what's persisted. ``candidates`` is what the detector would
- * propose but nobody has confirmed - shown to tournament admins so they can
- * link a game the automatic rule missed (a mismatched alias, a game played
- * on a different night than scheduled).
+ * A bracket match's linked games, plus unconfirmed ones for admins to link.
  */
 export type BracketMatchGamesWritable = {
     /**

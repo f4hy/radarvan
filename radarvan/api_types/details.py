@@ -25,18 +25,12 @@ class KillEventOutput(BaseModel):
     killer: str
     victim: str
     damage_type: str = Field(alias="damageType")
-    # Build cost of the destroyed object (0 when unknown). Used to size kill
-    # markers in the replay view by value destroyed.
+    # Build cost of the destroyed object (0 when unknown); sizes the kill markers.
     value: int = 0
 
 
 class MapEventOutput(BaseModel):
-    """A single map-positioned, time-stamped event for replay playback.
-
-    `kind` is one of "build" (structure completed) or "capture" (neutral/enemy
-    structure taken). `player_name` is the owner after the event; `name` is the
-    cleaned object name. Kill events are served separately via `kill_events`.
-    """
+    """A map-positioned "build" or "capture"; `player_name` owns it afterwards."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -176,14 +170,7 @@ class TimelineEvent(BaseModel):
 
 
 class PowerPick(BaseModel):
-    """One `PurchaseScience` order: a generals point spent.
-
-    Deliberately just the raw id and when it was bought. The *name* of a
-    science is a property of the game's science list, not of this match, and
-    `generals_powers` resolves it at read time - so identifying an id we
-    currently can't name is a one-line table edit rather than a
-    DETAILS_VERSION bump and a re-derivation of every cached match.
-    """
+    """One generals point spent, as the raw id `generals_powers` names at read time."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -207,17 +194,13 @@ class PlayerPowers(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    # Alias-resolved (see player_ids.resolve_player_name), so this is directly
-    # comparable to a name written canonically anywhere else in the app. The
-    # replay's raw spelling is not kept - nothing downstream wants it, and
-    # keeping both is how two rows for one player happen.
+    # Alias-resolved, so comparable to any canonical name.
     player_name: str = Field(alias="playerName")
     # The replay's own spelling, e.g. "FactionAmericaLaserGeneral".
     faction: str
     general: General
-    # Minutes this player was in the game - their elimination if they were
-    # eliminated, else the match length. The denominator for a per-minute rate,
-    # so someone wiped out at 4 minutes isn't averaged over a 25-minute game.
+    # Minutes until elimination, else match length: the denominator for per-minute
+    # rates.
     minutes: Minute
     picks: list[PowerPick] = Field(default_factory=list)
     uses: list[PowerUse] = Field(default_factory=list)
@@ -268,12 +251,9 @@ class MatchDetails(BaseModel):
     stats_data: dict[str, dict[Minute, dict[str, int]]] = Field(
         description="at a time map each player to xp"
     )
-    # Cumulative income broken down by source ("supply", "oil_derrick", ...),
-    # as {source: {minute: {player: value}}}. Sparse: an all-zero source and a
-    # player who never earned from a source are omitted (absent means zero), and
-    # each player has rows only at their own simplified points, every one of
-    # their sources present there - interpolate between them. Empty for replays
-    # predating cncstats incomeBySource support.
+    # Cumulative income as {source: {minute: {player: value}}}. Sparse: absent means
+    # zero, and each player has rows only at their own points, so interpolate. Empty for
+    # older replays.
     income_by_source: dict[str, dict[Minute, dict[str, int]]] = Field(
         default_factory=dict, alias="incomeBySource"
     )
@@ -313,10 +293,8 @@ class MatchDetails(BaseModel):
     timeline_events: list[TimelineEvent] = Field(
         default_factory=list, alias="timelineEvents"
     )
-    # Generals-power picks and activations, per player. A compact projection so
-    # the powers page can aggregate the whole corpus from one JSONB column
-    # instead of pulling every match's timeline. None for replays that predate
-    # the field or carry no player summary.
+    # Powers picked and used per player, kept compact so the powers page can read one
+    # column. None for older replays.
     powers: MatchPowers | None = None
     # None if the model isn't deployed or the match has no decisive 2-team winner.
     win_prob_over_time: WinProbOverTime | None = Field(

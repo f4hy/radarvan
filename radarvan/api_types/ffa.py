@@ -15,13 +15,11 @@ class FFAPlayerStat(BaseModel):
     games: int
     wins: int
     win_rate: float = Field(alias="winRate")
-    # Expected wins if every player in each FFA were equally likely (sum of 1/N
-    # over the player's games). Lets us judge a win rate against the field size.
+    # Expected wins if every FFA were a coin flip between its players (sum of 1/N).
     expected_wins: float = Field(alias="expectedWins")
     # Actual wins divided by expected wins: 1.0 == exactly average, >1 over-performing.
     dominance: float
-    # True for an AI row, which only appears when the caller asked for CPU games.
-    # The page marks these instead of linking them to a player profile.
+    # An AI row, present only when the caller asked for CPU games.
     is_cpu: bool = Field(default=False, alias="isCpu")
 
 

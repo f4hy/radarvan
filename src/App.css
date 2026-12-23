@@ -1,7 +1,7 @@
-/* Intentionally minimal: page layout is owned by the MUI theme (theme.ts) and
- * the per-page containers. Nothing global should set alignment or color — a
- * stray `text-align: center` here silently centers every caption, empty state
- * and paragraph in the app, which is what this file used to do. */
+/*
+ * Minimal on purpose: the MUI theme and each page own layout. Alignment or
+ * colour set here would affect every caption and paragraph in the app.
+ */
 .App {
   min-height: 100vh;
 }

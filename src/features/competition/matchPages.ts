@@ -96,8 +96,8 @@ function findPage(match: BracketMatchOutput) {
   )
 }
 
-// Links for a finished bracket: the recap of its last Grand Final match, and
-// the tournament story when one was written for that final.
+// A finished bracket's links: the last Grand Final's recap, and the tournament
+// story if there is one.
 export function championPageLinks(
   matches: BracketMatchOutput[],
 ): { finalRecap: string; story: string | null } | null {

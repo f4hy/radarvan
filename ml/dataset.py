@@ -1,9 +1,4 @@
-"""Torch ``Dataset`` / collate / Lightning ``DataModule`` over encoded matches.
-
-Teams are ragged (1v1 .. 3v3+), so collate pads each team to the batch-max team
-size and emits a float mask; the model pools/cross-products under the mask so
-padded slots contribute nothing.
-"""
+"""Torch dataset over encoded matches, padding ragged teams under a mask."""
 
 from __future__ import annotations
 
@@ -56,8 +51,7 @@ class MatchDataset(Dataset[EncodedMatch]):
 def _pad_team(
     teams: list[list[tuple[int, int, int, int]]], max_t: int
 ) -> tuple[torch.Tensor, ...]:
-    """Stack a list of teams (each a list of (player,general,faction,start) tuples)
-    into [B, max_t] tensors + mask."""
+    """Stack teams of (player, general, faction, start) into [B, max_t] and a mask."""
     b = len(teams)
     player = torch.zeros((b, max_t), dtype=torch.long)
     general = torch.zeros((b, max_t), dtype=torch.long)
@@ -110,22 +104,9 @@ def encode_all(matches_path: Path, vocab: Vocab) -> list[EncodedMatch]:
 
 
 class MatchDataModule(L.LightningDataModule):
-    """Loads a ``split-*`` directory (train/dev jsonl + vocab).
-
-    ``recency_half_life_days`` down-weights older *training* games. The
-    validation set is always left uniform: val_loss drives early stopping and
-    cross-run comparison, so it has to keep meaning the same thing whatever the
-    half-life is.
-
-    **``val_frac`` carves validation out of train, and dev never enters
-    fitting.** Validating on ``dev.jsonl.gz`` would make early stopping, the
-    best-checkpoint pick and the temperature fit all *select on the set we then
-    report* - straightforward test-set model selection, and it inflated every
-    rolling-origin number this repo published. The most recent ``val_frac`` of
-    train is the honest stand-in: it is the slice closest in time to dev, i.e.
-    the best available proxy for the shift dev measures. Pass ``val_frac=0.0``
-    only to reproduce the old (leaky) behaviour.
-    """
+    """Loads a `split-*` directory (train/dev jsonl and vocab)."""
+    # Validation is the most recent `val_frac` of train and is never weighted.
+    # Validating on dev would select on the set we report.
 
     def __init__(
         self,

@@ -1,20 +1,5 @@
 #!/usr/bin/env python
-"""Development-only DB schema diagram, via eralchemy2.
-
-Renders the schema as an ER diagram. Dev tooling: nothing in the app imports
-this and it ships no route.
-
-    make schema        # build/db_schema.svg + build/db_schema.md (mermaid)
-    make schema-open   # ... and open the SVG
-    make schema-live   # read the real database instead of the ORM models
-
-By default it reads the ORM models in ``radarvan/db.py``, so no database
-connection is needed. ``--live`` renders whatever is actually in
-``$DATABASE_URL`` instead, which is how you spot drift from the models.
-
-Output format follows the file extension - eralchemy2 handles .svg, .png, .pdf,
-.dot, .er and .md (mermaid, paste-able into GitHub).
-"""
+"""Development-only DB schema diagram: `make schema`, `make schema-live`."""
 
 from __future__ import annotations
 

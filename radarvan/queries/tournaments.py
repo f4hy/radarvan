@@ -9,11 +9,7 @@ from ..repositories import TournamentRepo
 def linked_games(
     replay_manager: ReplayManager, tournament_repo: TournamentRepo, tournament_id: int
 ) -> list[MatchInfo]:
-    """The matches linked to one tournament, newest first.
-
-    Links whose match is missing from the listing are skipped - the link table
-    has no FK to matches on purpose (see db.TournamentGame).
-    """
+    """The matches linked to one tournament, newest first; missing ones skipped."""
     known = sorted_deduped_matches(replay_manager)
     linked = [
         known[link.match_id]

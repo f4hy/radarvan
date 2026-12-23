@@ -1,10 +1,4 @@
-"""Structlog + stdlib logging configuration.
-
-Our code logs via structlog; third-party libraries (uvicorn, sqlalchemy, ...)
-log via stdlib logging. Both are rendered through the same
-``ProcessorFormatter`` so output is consistent and contextvars bound in the
-request middleware (``request_id``, ``client``) are merged into every line.
-"""
+"""Structlog and stdlib logging, rendered by one formatter."""
 
 import json
 import logging
@@ -28,12 +22,7 @@ def _stringify_keys(value: Any) -> Any:
 
 
 def _json_serializer(obj: Any, **kwargs: Any) -> str:
-    """json.dumps with default=str, falling back to key-coercion.
-
-    ``default=str`` only stringifies non-serializable *values*; a dict keyed by
-    a tuple/enum still raises. The fallback path keeps the log line instead of
-    dropping it. We override any ``default`` JSONRenderer injected with ``str``.
-    """
+    """json.dumps with default=str, coercing keys it can't serialize."""
     kwargs["default"] = str
     try:
         return json.dumps(obj, **kwargs)
@@ -59,11 +48,7 @@ def _shorten_level(
 
 
 def configure_logging(dev: bool = False) -> None:
-    """Configure structlog and route stdlib logging through it.
-
-    ``dev=True`` renders a colorized, human-friendly console; otherwise emits
-    one JSON object per line (good for grepping Heroku logs by request_id).
-    """
+    """Route stdlib logging through structlog; console in `dev`, else JSON lines."""
     timestamper: Processor = (
         _dev_timestamp if dev else structlog.processors.TimeStamper(fmt="iso")
     )
@@ -95,10 +80,7 @@ def configure_logging(dev: bool = False) -> None:
             "info": default_styles["info"],
             "debug": default_styles["debug"],
         }
-        # Reorder the default columns so the logger name sits right after the
-        # level, before the event message. We reuse the columns the renderer
-        # builds (which already bake in level_styles) and just resequence them.
-        # pad_event_to=20 keeps a modest fixed-width event column.
+        # Reorder the default columns to put the logger name right after the level.
         base = structlog.dev.ConsoleRenderer(level_styles=level_styles, pad_event_to=20)
         cols = {c.key: c for c in base.columns}
         console = structlog.dev.ConsoleRenderer(

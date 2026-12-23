@@ -58,14 +58,9 @@ def get_dates(
     game_format: str | None = None,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[date, float]:
-    """Every game night we have matches for, with how many were played.
-
-    The three optional filters narrow which matches are counted, so a filtered
-    request returns only the nights that still have one and a count of what
-    survived. They are the same three that ``/api/matches/by_date`` takes, on
-    purpose: the Matches page sends its filter set to both, which is what keeps
-    a night's headline count equal to the number of matches it expands to.
-    """
+    """Every game night we have matches for, with how many were played."""
+    # Takes the same filters as `/api/matches/by_date`, so a night's count matches its
+    # list.
     replays = filter_matches(
         list(sorted_deduped_matches(replay_manager).values()),
         player=player,
@@ -86,11 +81,7 @@ def get_matches_by_date(
     game_format: str | None = None,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> Matches:
-    """A night's matches, newest first, and each player's record over the ones that count.
-
-    When exclude_dev is set, matches sourced from a "dev-" zulu build are omitted.
-    The player/map/format filters match ``/api/dates`` - see the note there.
-    """
+    """A night's matches, newest first, with each player's record over counted ones."""
     narrowed = functools.partial(
         filter_matches,
         player=player,
@@ -162,13 +153,8 @@ def get_match_details(
     response: Response,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> MatchDetails:
-    """Get details about a particular match.
-
-    Result is cached in-process (see cache.details_from_id, invalidated on
-    reparse/upload). Short browser hold only - a reparse or a WinnerOverride
-    rewrites these details behind an unchanged URL. An unparsed match returns
-    empty and is not cached, so it picks up data once processed.
-    """
+    """Details of one match; empty until its replay is parsed."""
+    # Short browser hold only: a reparse or override changes them behind the same URL.
     details = details_from_id(match_id, replay_manager)
     if details is None:
         response.headers["Cache-Control"] = "no-cache"
@@ -182,14 +168,7 @@ def get_build_orders(
     response: Response,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, BuildOrder]:
-    """Per-player build orders for a match (the same data the match details page shows).
-
-    Keyed by player name; each value has the player's first-10 buildings, units,
-    and upgrades in chronological order. Projected from the cached MatchDetails
-    (see cache.details_from_id), so it shares the durable, versioned details
-    cache and runs no extra computation. An unparsed match returns {} uncached
-    so it picks up data once processed.
-    """
+    """Per-player build orders for a match; empty until its replay is parsed."""
     details = details_from_id(match_id, replay_manager)
     if details is None:
         response.headers["Cache-Control"] = "no-cache"
@@ -204,18 +183,8 @@ def get_match_narrative(
     replay_manager: ReplayManager = Depends(get_replay_manager),
     blurbs: MatchBlurbRepo = Depends(get_match_blurb_repo),
 ) -> MatchNarrative:
-    """The match retold as an ordered list of beats.
-
-    A projection of the cached ``MatchDetails`` (see ``match_narrative``), so
-    it shares the durable, versioned details cache and runs no extra
-    computation - the same arrangement as ``get_build_orders`` above. The
-    beats are deterministic; the only model text is the stored ``blurb``,
-    attached when a row exists and never generated here.
-
-    A match that isn't in the corpus returns an empty narrative uncached; one
-    whose replay hasn't been parsed yet returns the headline with no beats, and
-    picks up the rest once details exist.
-    """
+    """The match retold as ordered beats; a headline only until it is parsed."""
+    # Never generates: the LLM `blurb` is attached only if one is stored.
     match = sorted_deduped_matches(replay_manager).get(match_id)
     if match is None:
         response.headers["Cache-Control"] = "no-cache"
@@ -244,11 +213,6 @@ def get_duration_distribution(
         description="Games at or beyond this land in the overflow bar",
     ),
 ) -> DurationDistribution:
-    """How long our games run: a histogram plus per-format order statistics.
-
-    Computed over the competitive corpus, so it excludes comp-stomps and
-    unfinished games - a disconnect at minute two is not a two-minute game, and
-    a spike of them in the first bar would hide the real distribution. The
-    ``game_format`` filter comes with the corpus dependency.
-    """
+    """How long our games run: a histogram and stats per format."""
+    # Competitive games only, or early disconnects would swamp the first bar.
     return durations_module.duration_distribution(games, bucket_minutes, max_minutes)

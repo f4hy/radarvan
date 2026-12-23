@@ -1,11 +1,4 @@
-"""OpenTelemetry tracing setup.
-
-Wiring is a no-op unless ``OTEL_EXPORTER_OTLP_ENDPOINT`` is set - the SDK's
-OTLP exporter otherwise defaults to ``http://localhost:4318`` and would just
-burn retries against nothing in every environment that hasn't configured a
-collector yet. Set the endpoint (and ``OTEL_EXPORTER_OTLP_HEADERS`` for
-authenticated backends like Honeycomb/Grafana Cloud) to turn tracing on.
-"""
+"""OpenTelemetry tracing setup; off unless OTEL_EXPORTER_OTLP_ENDPOINT is set."""
 
 import os
 import re
@@ -86,11 +79,7 @@ def flush_spans(timeout_ms: int = 30_000) -> None:
 
 
 def configure_tracing() -> None:
-    """Install the global tracer provider and instrument HTTP, Postgres and S3.
-
-    Server spans come from FastAPI's native telemetry, which reads this global
-    provider per request.
-    """
+    """Install the global tracer provider and instrument HTTP, Postgres and S3."""
     endpoint = os.environ.get(_OTLP_ENDPOINT_ENV)
     if not endpoint:
         logger.info("tracing disabled: OTEL_EXPORTER_OTLP_ENDPOINT not set")

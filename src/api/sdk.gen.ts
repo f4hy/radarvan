@@ -74,17 +74,7 @@ export const getReplayByUrlApiReplayGet = <ThrowOnError extends boolean = true>(
 /**
  * Upload Replay
  *
- * Upload a .rep file, save it to S3, parse it, and return the match info.
- *
- * Optional source identifiers are stored on the ReplayFile row:
- * - mac_id: gentool-style MAC-based identifier
- * - board_id: stable identifier not tied to a network interface
- * - player_name: in-game name the uploader played under
- * - client_version: version string of the uploading client
- * - source_tag: free-form uploader-supplied label
- *
- * The optional X-Zulu-Build request header is captured on the ReplayFile; when
- * it starts with "dev-" the replay and its match are flagged is_dev.
+ * Upload a .rep file, parse it, and return the match info.
  */
 export const uploadReplayApiUploadReplayPost = <ThrowOnError extends boolean = true>(options: Options<uploadReplayApiUploadReplayPostData, ThrowOnError>): RequestResult<uploadReplayApiUploadReplayPostResponses, uploadReplayApiUploadReplayPostErrors, ThrowOnError> => (options.client ?? client).post<uploadReplayApiUploadReplayPostResponses, uploadReplayApiUploadReplayPostErrors, ThrowOnError>({
     ...formDataBodySerializer,
@@ -133,12 +123,6 @@ export const replaysWithoutPlayerstatsApiReplaysWithoutPlayerstatsGet = <ThrowOn
  * Get Dates
  *
  * Every game night we have matches for, with how many were played.
- *
- * The three optional filters narrow which matches are counted, so a filtered
- * request returns only the nights that still have one and a count of what
- * survived. They are the same three that ``/api/matches/by_date`` takes, on
- * purpose: the Matches page sends its filter set to both, which is what keeps
- * a night's headline count equal to the number of matches it expands to.
  */
 export const getDatesApiDatesGet = <ThrowOnError extends boolean = true>(options?: Options<getDatesApiDatesGetData, ThrowOnError>): RequestResult<getDatesApiDatesGetResponses, getDatesApiDatesGetErrors, ThrowOnError> => (options?.client ?? client).get<getDatesApiDatesGetResponses, getDatesApiDatesGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -149,10 +133,7 @@ export const getDatesApiDatesGet = <ThrowOnError extends boolean = true>(options
 /**
  * Get Matches By Date
  *
- * A night's matches, newest first, and each player's record over the ones that count.
- *
- * When exclude_dev is set, matches sourced from a "dev-" zulu build are omitted.
- * The player/map/format filters match ``/api/dates`` - see the note there.
+ * A night's matches, newest first, with each player's record over counted ones.
  */
 export const getMatchesByDateApiMatchesByDateDateGet = <ThrowOnError extends boolean = true>(options: Options<getMatchesByDateApiMatchesByDateDateGetData, ThrowOnError>): RequestResult<getMatchesByDateApiMatchesByDateDateGetResponses, getMatchesByDateApiMatchesByDateDateGetErrors, ThrowOnError> => (options.client ?? client).get<getMatchesByDateApiMatchesByDateDateGetResponses, getMatchesByDateApiMatchesByDateDateGetErrors, ThrowOnError>({
     responseTransformer: getMatchesByDateApiMatchesByDateDateGetResponseTransformer,
@@ -205,12 +186,7 @@ export const getMatchByIdApiMatchMatchIdGet = <ThrowOnError extends boolean = tr
 /**
  * Get Match Details
  *
- * Get details about a particular match.
- *
- * Result is cached in-process (see cache.details_from_id, invalidated on
- * reparse/upload). Short browser hold only - a reparse or a WinnerOverride
- * rewrites these details behind an unchanged URL. An unparsed match returns
- * empty and is not cached, so it picks up data once processed.
+ * Details of one match; empty until its replay is parsed.
  */
 export const getMatchDetailsApiDetailsMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<getMatchDetailsApiDetailsMatchIdGetData, ThrowOnError>): RequestResult<getMatchDetailsApiDetailsMatchIdGetResponses, getMatchDetailsApiDetailsMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<getMatchDetailsApiDetailsMatchIdGetResponses, getMatchDetailsApiDetailsMatchIdGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -221,13 +197,7 @@ export const getMatchDetailsApiDetailsMatchIdGet = <ThrowOnError extends boolean
 /**
  * Get Build Orders
  *
- * Per-player build orders for a match (the same data the match details page shows).
- *
- * Keyed by player name; each value has the player's first-10 buildings, units,
- * and upgrades in chronological order. Projected from the cached MatchDetails
- * (see cache.details_from_id), so it shares the durable, versioned details
- * cache and runs no extra computation. An unparsed match returns {} uncached
- * so it picks up data once processed.
+ * Per-player build orders for a match; empty until its replay is parsed.
  */
 export const getBuildOrdersApiBuildOrdersMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<getBuildOrdersApiBuildOrdersMatchIdGetData, ThrowOnError>): RequestResult<getBuildOrdersApiBuildOrdersMatchIdGetResponses, getBuildOrdersApiBuildOrdersMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<getBuildOrdersApiBuildOrdersMatchIdGetResponses, getBuildOrdersApiBuildOrdersMatchIdGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -238,17 +208,7 @@ export const getBuildOrdersApiBuildOrdersMatchIdGet = <ThrowOnError extends bool
 /**
  * Get Match Narrative
  *
- * The match retold as an ordered list of beats.
- *
- * A projection of the cached ``MatchDetails`` (see ``match_narrative``), so
- * it shares the durable, versioned details cache and runs no extra
- * computation - the same arrangement as ``get_build_orders`` above. The
- * beats are deterministic; the only model text is the stored ``blurb``,
- * attached when a row exists and never generated here.
- *
- * A match that isn't in the corpus returns an empty narrative uncached; one
- * whose replay hasn't been parsed yet returns the headline with no beats, and
- * picks up the rest once details exist.
+ * The match retold as ordered beats; a headline only until it is parsed.
  */
 export const getMatchNarrativeApiNarrativeMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<getMatchNarrativeApiNarrativeMatchIdGetData, ThrowOnError>): RequestResult<getMatchNarrativeApiNarrativeMatchIdGetResponses, getMatchNarrativeApiNarrativeMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<getMatchNarrativeApiNarrativeMatchIdGetResponses, getMatchNarrativeApiNarrativeMatchIdGetErrors, ThrowOnError>({
     responseTransformer: getMatchNarrativeApiNarrativeMatchIdGetResponseTransformer,
@@ -260,12 +220,7 @@ export const getMatchNarrativeApiNarrativeMatchIdGet = <ThrowOnError extends boo
 /**
  * Get Duration Distribution
  *
- * How long our games run: a histogram plus per-format order statistics.
- *
- * Computed over the competitive corpus, so it excludes comp-stomps and
- * unfinished games - a disconnect at minute two is not a two-minute game, and
- * a spike of them in the first bar would hide the real distribution. The
- * ``game_format`` filter comes with the corpus dependency.
+ * How long our games run: a histogram and stats per format.
  */
 export const getDurationDistributionApiDurationDistributionGet = <ThrowOnError extends boolean = true>(options?: Options<getDurationDistributionApiDurationDistributionGetData, ThrowOnError>): RequestResult<getDurationDistributionApiDurationDistributionGetResponses, getDurationDistributionApiDurationDistributionGetErrors, ThrowOnError> => (options?.client ?? client).get<getDurationDistributionApiDurationDistributionGetResponses, getDurationDistributionApiDurationDistributionGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -287,12 +242,7 @@ export const getPlayerByDiscordIdApiV1PlayersByDiscordIdDiscordIdGet = <ThrowOnE
 /**
  * Get Player Stats
  *
- * Get player stats.
- *
- * `game_format` stays a parameter here rather than coming from the corpus
- * dependency: `player_stats.get_player_stats` filters per game *category*
- * internally, which is finer-grained than `filter_by_format`. `months_back`
- * (on `WindowedAllGames`) is optional and defaults to all-time.
+ * Win/loss stats per player.
  */
 export const getPlayerStatsApiPlayerstatsGet = <ThrowOnError extends boolean = true>(options?: Options<getPlayerStatsApiPlayerstatsGetData, ThrowOnError>): RequestResult<getPlayerStatsApiPlayerstatsGetResponses, getPlayerStatsApiPlayerstatsGetErrors, ThrowOnError> => (options?.client ?? client).get<getPlayerStatsApiPlayerstatsGetResponses, getPlayerStatsApiPlayerstatsGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -303,8 +253,7 @@ export const getPlayerStatsApiPlayerstatsGet = <ThrowOnError extends boolean = t
 /**
  * Get Player Colors
  *
- * Each player's most common actual in-game color, keyed by player name -
- * used as their primary identity color in the UI (see PlayerChip).
+ * Each player's usual in-game color, used as their color in the UI.
  */
 export const getPlayerColorsApiPlayerColorsGet = <ThrowOnError extends boolean = true>(options?: Options<getPlayerColorsApiPlayerColorsGetData, ThrowOnError>): RequestResult<getPlayerColorsApiPlayerColorsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<getPlayerColorsApiPlayerColorsGetResponses, unknown, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -326,12 +275,7 @@ export const getPlayerTeamGameCountsApiPlayerGameCountsTeamGet = <ThrowOnError e
 /**
  * Get Player Game Counts
  *
- * Get all player names with their total game count, sorted by count descending.
- *
- * Counts games *played*: spectating is not playing, and the sibling
- * ``/api/player_team_game_counts/`` already counts competitors (via
- * ``player_stats.get_player_stats``), so reading every slot here made the two
- * endpoints answer the same question differently.
+ * Every player's number of games played (not watched), most first.
  */
 export const getPlayerGameCountsApiPlayerGameCountsGet = <ThrowOnError extends boolean = true>(options?: Options<getPlayerGameCountsApiPlayerGameCountsGetData, ThrowOnError>): RequestResult<getPlayerGameCountsApiPlayerGameCountsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<getPlayerGameCountsApiPlayerGameCountsGetResponses, unknown, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -354,11 +298,7 @@ export const getPlayerRatingsApiPlayerRatingsGet = <ThrowOnError extends boolean
 /**
  * Get Rating Upsets
  *
- * Upsets: games where the model's favored team lost.
- *
- * Sorted by surprise (the favorite's win-probability edge over the actual
- * winner) descending. Optionally restricted to the last ``within_days`` days
- * and to a ``min_surprise`` threshold; the top ``limit`` are returned.
+ * Games the model's favorite lost, biggest surprise first.
  */
 export const getRatingUpsetsApiPlayerRatingsUpsetsGet = <ThrowOnError extends boolean = true>(options?: Options<getRatingUpsetsApiPlayerRatingsUpsetsGetData, ThrowOnError>): RequestResult<getRatingUpsetsApiPlayerRatingsUpsetsGetResponses, getRatingUpsetsApiPlayerRatingsUpsetsGetErrors, ThrowOnError> => (options?.client ?? client).get<getRatingUpsetsApiPlayerRatingsUpsetsGetResponses, getRatingUpsetsApiPlayerRatingsUpsetsGetErrors, ThrowOnError>({
     responseTransformer: getRatingUpsetsApiPlayerRatingsUpsetsGetResponseTransformer,
@@ -381,11 +321,7 @@ export const getPlayerSynergyApiPlayerRatingsSynergyGet = <ThrowOnError extends 
 /**
  * Get Player Skills
  *
- * Alternative skill estimate via Whole-History Rating (Coulom 2008).
- *
- * Each player's skill is a function of time (one rating per date played) with a
- * Gaussian random-walk prior on changes; team Bradley-Terry likelihood for outcomes.
- * Returns each player's rating at their most recent game, mean-centered across players.
+ * Whole-History Rating skill per player, as of their latest game.
  */
 export const getPlayerSkillsApiPlayerSkillsGet = <ThrowOnError extends boolean = true>(options?: Options<getPlayerSkillsApiPlayerSkillsGetData, ThrowOnError>): RequestResult<getPlayerSkillsApiPlayerSkillsGetResponses, getPlayerSkillsApiPlayerSkillsGetErrors, ThrowOnError> => (options?.client ?? client).get<getPlayerSkillsApiPlayerSkillsGetResponses, getPlayerSkillsApiPlayerSkillsGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -418,13 +354,7 @@ export const getHeadToHeadApiPlayerRatingsHeadToHeadGet = <ThrowOnError extends 
 /**
  * Get Player Head To Head
  *
- * Detailed head-to-head record between two players (opposite-team games only).
- *
- * Considers competitive games where both players took part on *different* teams;
- * the winner of each game is the side whose team won. Aggregates the overall
- * record, each player's record by the general they piloted, and the record by
- * map, plus the full game list (most recent first), and the value destroyed
- * between them over their most recent shared games.
+ * Two players' record against each other, by general and map.
  */
 export const getPlayerHeadToHeadApiPlayerHeadToHeadGet = <ThrowOnError extends boolean = true>(options: Options<getPlayerHeadToHeadApiPlayerHeadToHeadGetData, ThrowOnError>): RequestResult<getPlayerHeadToHeadApiPlayerHeadToHeadGetResponses, getPlayerHeadToHeadApiPlayerHeadToHeadGetErrors, ThrowOnError> => (options.client ?? client).get<getPlayerHeadToHeadApiPlayerHeadToHeadGetResponses, getPlayerHeadToHeadApiPlayerHeadToHeadGetErrors, ThrowOnError>({
     responseTransformer: getPlayerHeadToHeadApiPlayerHeadToHeadGetResponseTransformer,
@@ -436,10 +366,7 @@ export const getPlayerHeadToHeadApiPlayerHeadToHeadGet = <ThrowOnError extends b
 /**
  * Balance Teams
  *
- * Win probability for every way of splitting `players` into two teams.
- *
- * Held for six hours per roster: the same players get the same numbers back
- * even if games have landed in between.
+ * Win odds for every way of splitting `players` in two, held for six hours.
  */
 export const balanceTeamsApiBalanceTeamsGet = <ThrowOnError extends boolean = true>(options?: Options<balanceTeamsApiBalanceTeamsGetData, ThrowOnError>): RequestResult<balanceTeamsApiBalanceTeamsGetResponses, balanceTeamsApiBalanceTeamsGetErrors, ThrowOnError> => (options?.client ?? client).get<balanceTeamsApiBalanceTeamsGetResponses, balanceTeamsApiBalanceTeamsGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -474,8 +401,7 @@ export const partitionTeamsApiPartitionTeamsTeamSizeGet = <ThrowOnError extends 
 /**
  * Get Eligible Players
  *
- * Players with a full profile: enough games for favorites/badges to mean
- * anything. Populates the profile page's player picker.
+ * Players with enough games for a full profile, for the page's picker.
  */
 export const getEligiblePlayersApiPlayerProfileEligiblePlayersGet = <ThrowOnError extends boolean = true>(options?: Options<getEligiblePlayersApiPlayerProfileEligiblePlayersGetData, ThrowOnError>): RequestResult<getEligiblePlayersApiPlayerProfileEligiblePlayersGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<getEligiblePlayersApiPlayerProfileEligiblePlayersGetResponses, unknown, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -486,8 +412,7 @@ export const getEligiblePlayersApiPlayerProfileEligiblePlayersGet = <ThrowOnErro
 /**
  * Get Player Profile
  *
- * Full profile for one player; ``computed`` is None until the batch
- * recompute has run at the current PROFILE_VERSION.
+ * One player's profile; `computed` is None until the batch has run.
  */
 export const getPlayerProfileApiPlayerProfileGet = <ThrowOnError extends boolean = true>(options: Options<getPlayerProfileApiPlayerProfileGetData, ThrowOnError>): RequestResult<getPlayerProfileApiPlayerProfileGetResponses, getPlayerProfileApiPlayerProfileGetErrors, ThrowOnError> => (options.client ?? client).get<getPlayerProfileApiPlayerProfileGetResponses, getPlayerProfileApiPlayerProfileGetErrors, ThrowOnError>({
     responseTransformer: getPlayerProfileApiPlayerProfileGetResponseTransformer,
@@ -499,12 +424,7 @@ export const getPlayerProfileApiPlayerProfileGet = <ThrowOnError extends boolean
 /**
  * Get Generals Stats
  *
- * Get generals stats.
- *
- * Still takes a `ReplayManager` alongside the corpus: the value-destroyed
- * totals are read from the `Statistic` rows the nightly superlatives recompute
- * persists, which is a stored projection rather than something derived from
- * the match list.
+ * Win/loss and value-destroyed totals per general.
  */
 export const getGeneralsStatsApiGeneralstatsGet = <ThrowOnError extends boolean = true>(options?: Options<getGeneralsStatsApiGeneralstatsGetData, ThrowOnError>): RequestResult<getGeneralsStatsApiGeneralstatsGetResponses, getGeneralsStatsApiGeneralstatsGetErrors, ThrowOnError> => (options?.client ?? client).get<getGeneralsStatsApiGeneralstatsGetResponses, getGeneralsStatsApiGeneralstatsGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -516,11 +436,6 @@ export const getGeneralsStatsApiGeneralstatsGet = <ThrowOnError extends boolean 
  * Get General Matchups
  *
  * Actual win/loss for every pair of generals that has faced off.
- *
- * Same `gameFormat`/`monthsBack`-filtered corpus as `/api/generalstats`, so
- * picking 1v1 up there narrows this to genuine one-on-one results; "All"
- * pools every team size together (see `general_stats.get_general_matchups`
- * for how a team game turns into pairwise samples).
  */
 export const getGeneralMatchupsApiGeneralstatsMatchupsGet = <ThrowOnError extends boolean = true>(options?: Options<getGeneralMatchupsApiGeneralstatsMatchupsGetData, ThrowOnError>): RequestResult<getGeneralMatchupsApiGeneralstatsMatchupsGetResponses, getGeneralMatchupsApiGeneralstatsMatchupsGetErrors, ThrowOnError> => (options?.client ?? client).get<getGeneralMatchupsApiGeneralstatsMatchupsGetResponses, getGeneralMatchupsApiGeneralstatsMatchupsGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -532,17 +447,6 @@ export const getGeneralMatchupsApiGeneralstatsMatchupsGet = <ThrowOnError extend
  * Get Power Stats
  *
  * One player's generals-power habits, against the rest of the group.
- *
- * Takes a `ReplayManager` rather than a corpus dependency: the whole answer
- * comes from `queries.power_stats`, which folds the corpus once per corpus
- * version and keeps only counters. Declaring `CompetitiveGames` here would
- * build the match list on every request for a handler that never looks at it,
- * and would key the fold by game format - four full passes over
- * `match_details_cache` instead of one.
- *
- * `player` is an `api_types.PlayerName`, so an in-game alias ("skp") is
- * resolved to the canonical name at validation, matching the names the
- * projection stores.
  */
 export const getPowerStatsApiPowerStatsGet = <ThrowOnError extends boolean = true>(options?: Options<getPowerStatsApiPowerStatsGetData, ThrowOnError>): RequestResult<getPowerStatsApiPowerStatsGetResponses, getPowerStatsApiPowerStatsGetErrors, ThrowOnError> => (options?.client ?? client).get<getPowerStatsApiPowerStatsGetResponses, getPowerStatsApiPowerStatsGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -612,9 +516,7 @@ export const getMapSummaryApiMapSummaryPost = <ThrowOnError extends boolean = tr
 /**
  * Get Map Match Counts
  *
- * List every map that appears in our match history, with its match count.
- *
- * Sorted by match count descending.
+ * Every map in our match history with its match count, most played first.
  */
 export const getMapMatchCountsApiMapMatchCountsGet = <ThrowOnError extends boolean = true>(options?: Options<getMapMatchCountsApiMapMatchCountsGetData, ThrowOnError>): RequestResult<getMapMatchCountsApiMapMatchCountsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<getMapMatchCountsApiMapMatchCountsGetResponses, unknown, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -636,11 +538,7 @@ export const getMapsByPlayerCountApiMapsByPlayerCountGet = <ThrowOnError extends
 /**
  * Delete Map Data
  *
- * Delete the MapData row for a map (geometry + CRC + sync state). Dev-only.
- *
- * Does not touch the `.map`/`.tga`/`.webp` assets in S3 or any match history -
- * only the derived MapData row. For an orphaned map (no matches reference it),
- * that's a full removal.
+ * Delete a map's MapData row, but not its S3 files. Dev-only.
  */
 export const deleteMapDataApiMapDataMapNameDelete = <ThrowOnError extends boolean = true>(options: Options<deleteMapDataApiMapDataMapNameDeleteData, ThrowOnError>): RequestResult<deleteMapDataApiMapDataMapNameDeleteResponses, deleteMapDataApiMapDataMapNameDeleteErrors, ThrowOnError> => (options.client ?? client).delete<deleteMapDataApiMapDataMapNameDeleteResponses, deleteMapDataApiMapDataMapNameDeleteErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -652,8 +550,6 @@ export const deleteMapDataApiMapDataMapNameDelete = <ThrowOnError extends boolea
  * Get Map Data
  *
  * Stored geometry for one map.
- *
- * Short browser hold only - an upload or a re-parse rewrites geometry in place.
  */
 export const getMapDataApiMapDataMapNameGet = <ThrowOnError extends boolean = true>(options: Options<getMapDataApiMapDataMapNameGetData, ThrowOnError>): RequestResult<getMapDataApiMapDataMapNameGetResponses, getMapDataApiMapDataMapNameGetErrors, ThrowOnError> => (options.client ?? client).get<getMapDataApiMapDataMapNameGetResponses, getMapDataApiMapDataMapNameGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -688,13 +584,7 @@ export const listMissingMapsEndpointApiMissingMapsGet = <ThrowOnError extends bo
 /**
  * Map Reparse Status
  *
- * How much work `POST /api/reparse_maps` has left: stale rows + missing maps.
- *
- * `stale_maps` compares each MapData row's stored `mapparse_bin_hash` against
- * the current binary's hash (recomputed from the file, so a rebuild is
- * detected without a manual version bump). `missing_maps` is maps referenced
- * by matches with no MapData row at all. Both are what `reparse_maps` works
- * through; call it repeatedly (it's resumable) until both hit 0.
+ * How much work `POST /api/reparse_maps` has left.
  */
 export const mapReparseStatusApiMapReparseStatusGet = <ThrowOnError extends boolean = true>(options?: Options<mapReparseStatusApiMapReparseStatusGetData, ThrowOnError>): RequestResult<mapReparseStatusApiMapReparseStatusGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<mapReparseStatusApiMapReparseStatusGetResponses, unknown, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -705,9 +595,7 @@ export const mapReparseStatusApiMapReparseStatusGet = <ThrowOnError extends bool
 /**
  * Get Map Download
  *
- * Return a presigned S3 URL for a map's raw `.map` file, and its save name.
- *
- * Resolves to the canonical `MapData.map_name` first, same as `get_map_image`.
+ * A presigned URL for a map's `.map` file, and its save name.
  */
 export const getMapDownloadApiMapDownloadMapNameGet = <ThrowOnError extends boolean = true>(options: Options<getMapDownloadApiMapDownloadMapNameGetData, ThrowOnError>): RequestResult<getMapDownloadApiMapDownloadMapNameGetResponses, getMapDownloadApiMapDownloadMapNameGetErrors, ThrowOnError> => (options.client ?? client).get<getMapDownloadApiMapDownloadMapNameGetResponses, getMapDownloadApiMapDownloadMapNameGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -732,8 +620,7 @@ export const randomizeDraftApiDraftRandomizePost = <ThrowOnError extends boolean
 /**
  * Get Opening Book
  *
- * Serve the opening book from the DB, computed by the nightly/manual
- * superlatives recompute (see computed_stats.recompute).
+ * The opening book, as computed by the nightly recompute.
  */
 export const getOpeningBookApiOpeningBookGet = <ThrowOnError extends boolean = true>(options?: Options<getOpeningBookApiOpeningBookGetData, ThrowOnError>): RequestResult<getOpeningBookApiOpeningBookGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<getOpeningBookApiOpeningBookGetResponses, unknown, ThrowOnError>({
     responseTransformer: getOpeningBookApiOpeningBookGetResponseTransformer,
@@ -758,9 +645,6 @@ export const getSuperlativesApiSuperlativesGet = <ThrowOnError extends boolean =
  * Is Tournament Game
  *
  * The slug of the tournament this match counted toward, or None.
- *
- * Reads the persisted link rather than re-deriving membership, so an
- * admin's manual link (or exclusion) is reflected here too.
  */
 export const isTournamentGameApiIsTournamentGameMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<isTournamentGameApiIsTournamentGameMatchIdGetData, ThrowOnError>): RequestResult<isTournamentGameApiIsTournamentGameMatchIdGetResponses, isTournamentGameApiIsTournamentGameMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<isTournamentGameApiIsTournamentGameMatchIdGetResponses, isTournamentGameApiIsTournamentGameMatchIdGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -772,9 +656,6 @@ export const isTournamentGameApiIsTournamentGameMatchIdGet = <ThrowOnError exten
  * List Tournaments
  *
  * Every tournament ever run, newest first, with its linked game count.
- *
- * Counts come from an aggregate over the link table, so this page doesn't
- * depend on the match cache being warm.
  */
 export const listTournamentsApiTournamentsGet = <ThrowOnError extends boolean = true>(options?: Options<listTournamentsApiTournamentsGetData, ThrowOnError>): RequestResult<listTournamentsApiTournamentsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<listTournamentsApiTournamentsGetResponses, unknown, ThrowOnError>({
     responseTransformer: listTournamentsApiTournamentsGetResponseTransformer,
@@ -787,9 +668,6 @@ export const listTournamentsApiTournamentsGet = <ThrowOnError extends boolean = 
  * Tournament Games For
  *
  * The matches linked to one tournament, newest first.
- *
- * Driven off the persisted links, so this answers "every game of this
- * tournament" for a finished bracket whose live state has since been reset.
  */
 export const tournamentGamesForApiTournamentsSlugGamesGet = <ThrowOnError extends boolean = true>(options: Options<tournamentGamesForApiTournamentsSlugGamesGetData, ThrowOnError>): RequestResult<tournamentGamesForApiTournamentsSlugGamesGetResponses, tournamentGamesForApiTournamentsSlugGamesGetErrors, ThrowOnError> => (options.client ?? client).get<tournamentGamesForApiTournamentsSlugGamesGetResponses, tournamentGamesForApiTournamentsSlugGamesGetErrors, ThrowOnError>({
     responseTransformer: tournamentGamesForApiTournamentsSlugGamesGetResponseTransformer,
@@ -894,17 +772,7 @@ export const predictFromFeaturesApiPredictPost = <ThrowOnError extends boolean =
 /**
  * Predict Faction Matchup
  *
- * Rank every general-vs-general draw for a hypothetical 1v1 between
- * player1 and player2, by running the win-prediction model once per
- * (player1_general, player2_general) combination - 12x12 = 144 calls.
- *
- * Backs the "best possible draws" section of Bracket.tsx's MatchupPopup,
- * which calls this on every popup open - hence ``_faction_grid`` being a
- * derivation; ``compute_ms`` is near-zero on a cache hit.
- *
- * No map is known before the draw; omit map_name to use a placeholder the
- * model treats as "unknown" (see ``_UNKNOWN_MAP_PLACEHOLDER``), or pass a
- * real map name to fix it.
+ * Every general-vs-general draw for a 1v1, with player1's odds.
  */
 export const predictFactionMatchupApiPredictFactionMatchupGet = <ThrowOnError extends boolean = true>(options: Options<predictFactionMatchupApiPredictFactionMatchupGetData, ThrowOnError>): RequestResult<predictFactionMatchupApiPredictFactionMatchupGetResponses, predictFactionMatchupApiPredictFactionMatchupGetErrors, ThrowOnError> => (options.client ?? client).get<predictFactionMatchupApiPredictFactionMatchupGetResponses, predictFactionMatchupApiPredictFactionMatchupGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -915,11 +783,7 @@ export const predictFactionMatchupApiPredictFactionMatchupGet = <ThrowOnError ex
 /**
  * Predict Faction Matrix
  *
- * The full 12x12 general-vs-general grid with both players and the map
- * forced to the model's UNK slot - a pure faction-vs-faction signal with no
- * player identity or map mixed in. Same 144-call approach as
- * faction_matchup, just with placeholder inputs instead of a real pair of
- * players.
+ * The general-vs-general grid with players and map unknown to the model.
  */
 export const predictFactionMatrixApiPredictFactionMatrixGet = <ThrowOnError extends boolean = true>(options?: Options<predictFactionMatrixApiPredictFactionMatrixGetData, ThrowOnError>): RequestResult<predictFactionMatrixApiPredictFactionMatrixGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<predictFactionMatrixApiPredictFactionMatrixGetResponses, unknown, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -952,27 +816,7 @@ export const scenarioPredictApiScenarioPredictGet = <ThrowOnError extends boolea
 /**
  * Get Matchup Commentary
  *
- * Generate (or return the cached) pre-game hype commentary for a 1v1
- * matchup.
- *
- * A GET so the normal-tier API key the browser ships with can reach it - the
- * bracket UI needs to show this to everyone, and a cache hit is free and
- * instant. A cache *miss* still triggers a real, billed LLM call, so the
- * two things that would make that spend unbounded are fenced off:
- *
- * - ``round_name`` must be one a bracket actually produces
- * (``bracket.known_round_names()``); the cache key is
- * (player1, player2, round_name) and all three must be enumerable, or a
- * caller could mint fresh keys forever. Player names are already bounded
- * by ``PlayerName``'s alias resolution.
- * - ``bypass_cache``/``force_refresh`` both skip the cache read and always
- * call the LLM, so they require the admin-tier key. They differ in
- * whether the result is then persisted: ``force_refresh`` overwrites the
- * cached row, ``bypass_cache`` does not touch it. If both are set,
- * ``bypass_cache`` wins (no write).
- *
- * A miss answers ``pending`` and generates in the background. Only
- * ``bypass_cache`` generates inline, since it has nowhere to put the result.
+ * Pre-game hype for a 1v1 matchup. A cache miss bills an LLM call.
  */
 export const getMatchupCommentaryApiMatchupCommentaryGet = <ThrowOnError extends boolean = true>(options: Options<getMatchupCommentaryApiMatchupCommentaryGetData, ThrowOnError>): RequestResult<getMatchupCommentaryApiMatchupCommentaryGetResponses, getMatchupCommentaryApiMatchupCommentaryGetErrors, ThrowOnError> => (options.client ?? client).get<getMatchupCommentaryApiMatchupCommentaryGetResponses, getMatchupCommentaryApiMatchupCommentaryGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -983,12 +827,7 @@ export const getMatchupCommentaryApiMatchupCommentaryGet = <ThrowOnError extends
 /**
  * Get Matchup Commentary Prompt Preview
  *
- * Dev-only: assemble the exact system + user content that would be sent
- * to the active LLM provider for this matchup, without calling the API -
- * for inspecting and trimming payload size/cost. E.g.:
- *
- * curl -s "http://localhost:8000/api/matchup_commentary/prompt_preview?player1=X&player2=Y&round_name=Test" \
- * | jq -r .userMessage > /tmp/prompt.json
+ * Dev-only: the exact prompt for this matchup, without calling the API.
  */
 export const getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGet = <ThrowOnError extends boolean = true>(options: Options<getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetData, ThrowOnError>): RequestResult<getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetResponses, getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetErrors, ThrowOnError> => (options.client ?? client).get<getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetResponses, getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -999,26 +838,7 @@ export const getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewG
 /**
  * Get Bracket Summary
  *
- * Generate (or return the cached) post-game recap of one bracket set.
- *
- * A GET, for the same reason the pre-game commentary route is one: the
- * bracket UI shows this to everyone and a cache hit is free. A cache *miss*
- * still triggers a real, billed LLM call, so the same two fences apply:
- *
- * - The key is (tournament, bracket stage), both of which the server
- * resolves itself from ``match_id`` - a caller can't mint fresh keys, and
- * ``_recappable_set`` refuses everything that isn't a finished set with
- * all of its games on record. ``ready=false`` is the "nothing to say yet"
- * answer, and costs nothing.
- * - ``bypass_cache``/``force_refresh`` always call the LLM, so they need
- * the admin-tier key. They differ in whether the result is then
- * persisted: ``force_refresh`` overwrites the cached row, ``bypass_cache``
- * does not touch it. If both are set, ``bypass_cache`` wins (no write).
- * ``force_refresh`` is the answer to a recap whose games an admin
- * relinked afterwards.
- *
- * A miss answers ``pending`` and generates in the background, as the
- * pre-game route does.
+ * Post-game recap of one bracket set. A cache miss bills an LLM call.
  */
 export const getBracketSummaryApiBracketSummaryMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<getBracketSummaryApiBracketSummaryMatchIdGetData, ThrowOnError>): RequestResult<getBracketSummaryApiBracketSummaryMatchIdGetResponses, getBracketSummaryApiBracketSummaryMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<getBracketSummaryApiBracketSummaryMatchIdGetResponses, getBracketSummaryApiBracketSummaryMatchIdGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -1029,13 +849,7 @@ export const getBracketSummaryApiBracketSummaryMatchIdGet = <ThrowOnError extend
 /**
  * Get Bracket Summary Prompt Preview
  *
- * Dev-only: assemble the exact system + user content that would be sent
- * to the active LLM provider for this set's recap, without calling the API.
- *
- * A distinct top-level path rather than a sibling of
- * ``/api/bracket_summary/{match_id}`` - the OpenAPI generator merges a
- * static route with a parameterized sibling sharing its prefix (see
- * CLAUDE.md).
+ * Dev-only: the exact prompt for this set's recap, without calling the API.
  */
 export const getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetData, ThrowOnError>): RequestResult<getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetResponses, getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetResponses, getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetErrors, ThrowOnError>({
     security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -1046,12 +860,7 @@ export const getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGet = 
 /**
  * Get Game Night Recap
  *
- * The recap for one game night.
- *
- * ``night`` is the game-night date key (``utils.game_night_date``), the same
- * one ``/api/dates/`` returns - not a calendar UTC date. A night with no
- * games returns a zeroed recap rather than a 404, so the page can render
- * "nothing was played" for a date somebody typed in.
+ * The recap for one game night, by its date key from `/api/dates/`.
  */
 export const getGameNightRecapApiGameNightNightGet = <ThrowOnError extends boolean = true>(options: Options<getGameNightRecapApiGameNightNightGetData, ThrowOnError>): RequestResult<getGameNightRecapApiGameNightNightGetResponses, getGameNightRecapApiGameNightNightGetErrors, ThrowOnError> => (options.client ?? client).get<getGameNightRecapApiGameNightNightGetResponses, getGameNightRecapApiGameNightNightGetErrors, ThrowOnError>({
     responseTransformer: getGameNightRecapApiGameNightNightGetResponseTransformer,
@@ -1099,11 +908,6 @@ export const getGameNightNetstatsApiGameNightNetstatsNightGet = <ThrowOnError ex
  * List Game Night Summaries
  *
  * Game nights that have a stored LLM recap, newest first.
- *
- * Lets a listing badge the nights that have one without fetching each night's
- * recap. A distinct top-level path rather than a static sibling of
- * ``/api/game_night/{night}`` - the OpenAPI generator silently merges those
- * (see the maps note in CLAUDE.md).
  */
 export const listGameNightSummariesApiGameNightSummariesGet = <ThrowOnError extends boolean = true>(options?: Options<listGameNightSummariesApiGameNightSummariesGetData, ThrowOnError>): RequestResult<listGameNightSummariesApiGameNightSummariesGetResponses, listGameNightSummariesApiGameNightSummariesGetErrors, ThrowOnError> => (options?.client ?? client).get<listGameNightSummariesApiGameNightSummariesGetResponses, listGameNightSummariesApiGameNightSummariesGetErrors, ThrowOnError>({
     responseTransformer: listGameNightSummariesApiGameNightSummariesGetResponseTransformer,
@@ -1127,11 +931,7 @@ export const getGameNightSummaryStatusApiGameNightStatusNightGet = <ThrowOnError
 /**
  * Get Map Image
  *
- * Return a map's WebP, served same-origin from an in-process cache.
- *
- * Resolves to the canonical `MapData.map_name` first (case-/whitespace-
- * insensitive), since that's stored as the exact S3 asset base name; falls
- * back to case-insensitive variant guesses in S3 for maps with no MapData row.
+ * A map's WebP, served same-origin from an in-process cache.
  */
 export const getMapImageApiMapImageMapNameGet = <ThrowOnError extends boolean = true>(options: Options<getMapImageApiMapImageMapNameGetData, ThrowOnError>): RequestResult<getMapImageApiMapImageMapNameGetResponses, getMapImageApiMapImageMapNameGetErrors, ThrowOnError> => (options.client ?? client).get<getMapImageApiMapImageMapNameGetResponses, getMapImageApiMapImageMapNameGetErrors, ThrowOnError>({ url: '/api/map_image/{map_name}', ...options });
 
@@ -1220,11 +1020,7 @@ export const setVoteApiMapVotePlayerCountPost = <ThrowOnError extends boolean = 
 /**
  * Choose Map
  *
- * Run the authoritative weighted-random draw for this player count.
- *
- * Only the votes of the players in ``req.players`` are counted, so the draw
- * reflects who's actually playing. Returns the chosen map (with its CRC, when
- * stored) plus every voted/vetoed map (with tallies) for the reveal + spin.
+ * Draw a map, weighted by the votes of the players in `req.players`.
  */
 export const chooseMapApiMapVotePlayerCountChoosePost = <ThrowOnError extends boolean = true>(options: Options<chooseMapApiMapVotePlayerCountChoosePostData, ThrowOnError>): RequestResult<chooseMapApiMapVotePlayerCountChoosePostResponses, chooseMapApiMapVotePlayerCountChoosePostErrors, ThrowOnError> => (options.client ?? client).post<chooseMapApiMapVotePlayerCountChoosePostResponses, chooseMapApiMapVotePlayerCountChoosePostErrors, ThrowOnError>({
     url: '/api/map_vote/{player_count}/choose',
@@ -1256,10 +1052,7 @@ export const getWrappedApiWrappedPlayerGet = <ThrowOnError extends boolean = tru
 /**
  * Upload Maps
  *
- * Preview (commit=false) or save (commit=true) uploaded maps.
- *
- * Provide either a `.tga` + `.map` pair, or a `.zip` of folders that each hold
- * a `.map` and a `.tga` (any other files in a folder are ignored).
+ * Preview or commit maps: a `.tga` + `.map` pair, or a `.zip` of folders.
  */
 export const uploadMapsApiMapUploadPost = <ThrowOnError extends boolean = true>(options?: Options<uploadMapsApiMapUploadPostData, ThrowOnError>): RequestResult<uploadMapsApiMapUploadPostResponses, uploadMapsApiMapUploadPostErrors, ThrowOnError> => (options?.client ?? client).post<uploadMapsApiMapUploadPostResponses, uploadMapsApiMapUploadPostErrors, ThrowOnError>({
     ...formDataBodySerializer,
@@ -1274,13 +1067,7 @@ export const uploadMapsApiMapUploadPost = <ThrowOnError extends boolean = true>(
 /**
  * Get Bracket
  *
- * The current bracket tournament, or None if none has been created yet.
- *
- * Before ``reveal_at``, player placements are withheld from the response
- * (see ``queries.bracket``) - only the roster and blank bracket
- * shape are visible. ``preview=true`` bypasses that gate, but only for a
- * logged-in tournament admin; it's a per-request opt-in (an admin's own
- * "peek early" button), not a way to reveal the bracket for everyone.
+ * The current bracket, or None. Placements are withheld before `reveal_at`.
  */
 export const getBracketApiBracketGet = <ThrowOnError extends boolean = true>(options?: Options<getBracketApiBracketGetData, ThrowOnError>): RequestResult<getBracketApiBracketGetResponses, getBracketApiBracketGetErrors, ThrowOnError> => (options?.client ?? client).get<getBracketApiBracketGetResponses, getBracketApiBracketGetErrors, ThrowOnError>({
     responseTransformer: getBracketApiBracketGetResponseTransformer,
@@ -1328,12 +1115,7 @@ export const setBracketRevealAtApiBracketRevealAtPost = <ThrowOnError extends bo
 /**
  * Set Bracket Match
  *
- * Update a match's scheduled date/time / best-of / score (admin only).
- *
- * PATCH semantics: only fields present in the request body change; omitted
- * fields keep their stored values, and an explicit null clears a field.
- * ``scheduled_at`` can be set (or cleared) independently of best_of/scores -
- * e.g. an admin scheduling a match ahead of time, before it's been played.
+ * Update a match's schedule, best-of or score (admin only).
  */
 export const setBracketMatchApiBracketMatchIdPost = <ThrowOnError extends boolean = true>(options: Options<setBracketMatchApiBracketMatchIdPostData, ThrowOnError>): RequestResult<setBracketMatchApiBracketMatchIdPostResponses, setBracketMatchApiBracketMatchIdPostErrors, ThrowOnError> => (options.client ?? client).post<setBracketMatchApiBracketMatchIdPostResponses, setBracketMatchApiBracketMatchIdPostErrors, ThrowOnError>({
     responseTransformer: setBracketMatchApiBracketMatchIdPostResponseTransformer,
@@ -1348,17 +1130,7 @@ export const setBracketMatchApiBracketMatchIdPost = <ThrowOnError extends boolea
 /**
  * Get Bracket Games
  *
- * The games actually played for one bracket match.
- *
- * A distinct top-level path rather than ``/api/bracket/{match_id}/games``
- * for the same reason ``/api/bracket_eligible_players`` is - the OpenAPI
- * generator merges sibling paths sharing a parameterized prefix.
- *
- * Readable without an account once the bracket is revealed - which games
- * were played is what the Matches page already shows. Before ``reveal_at``
- * it returns nothing: both the linked MatchInfos and the detector
- * candidates name the two players, which is exactly what the redaction
- * withholds from ``GET /api/bracket``. Editing is admin-gated below.
+ * The games played for one bracket match; empty before `reveal_at`.
  */
 export const getBracketGamesApiBracketGamesMatchIdGet = <ThrowOnError extends boolean = true>(options: Options<getBracketGamesApiBracketGamesMatchIdGetData, ThrowOnError>): RequestResult<getBracketGamesApiBracketGamesMatchIdGetResponses, getBracketGamesApiBracketGamesMatchIdGetErrors, ThrowOnError> => (options.client ?? client).get<getBracketGamesApiBracketGamesMatchIdGetResponses, getBracketGamesApiBracketGamesMatchIdGetErrors, ThrowOnError>({
     responseTransformer: getBracketGamesApiBracketGamesMatchIdGetResponseTransformer,
@@ -1369,12 +1141,7 @@ export const getBracketGamesApiBracketGamesMatchIdGet = <ThrowOnError extends bo
 /**
  * Set Bracket Games
  *
- * Link matches to this bracket match (admin only).
- *
- * Written as ``manual`` links, which the auto-detector will never overwrite
- * or remove. Replaces the full set for this stage: anything previously
- * linked and not in ``match_ids`` is excluded rather than deleted, so a
- * later detector run doesn't just put it back.
+ * Replace the games linked to this bracket match (admin only).
  */
 export const setBracketGamesApiBracketGamesMatchIdPost = <ThrowOnError extends boolean = true>(options: Options<setBracketGamesApiBracketGamesMatchIdPostData, ThrowOnError>): RequestResult<setBracketGamesApiBracketGamesMatchIdPostResponses, setBracketGamesApiBracketGamesMatchIdPostErrors, ThrowOnError> => (options.client ?? client).post<setBracketGamesApiBracketGamesMatchIdPostResponses, setBracketGamesApiBracketGamesMatchIdPostErrors, ThrowOnError>({
     responseTransformer: setBracketGamesApiBracketGamesMatchIdPostResponseTransformer,
@@ -1389,12 +1156,7 @@ export const setBracketGamesApiBracketGamesMatchIdPost = <ThrowOnError extends b
 /**
  * Get Bracket Map Records
  *
- * Each map's per-player records across every game linked to the bracket.
- *
- * Derived from the same persisted links ``/api/bracket_games`` reads, so an
- * admin's manual link or exclusion is reflected here too. Empty before
- * ``reveal_at`` for the same reason ``get_bracket_games`` is: the records
- * name who played whom.
+ * Each map's per-player records across the bracket; empty before `reveal_at`.
  */
 export const getBracketMapRecordsApiBracketMapRecordsGet = <ThrowOnError extends boolean = true>(options?: Options<getBracketMapRecordsApiBracketMapRecordsGetData, ThrowOnError>): RequestResult<getBracketMapRecordsApiBracketMapRecordsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<getBracketMapRecordsApiBracketMapRecordsGetResponses, unknown, ThrowOnError>({ url: '/api/bracket_map_records', ...options });
 
@@ -1415,23 +1177,14 @@ export const getBracketFactionGamesApiBracketFactionGamesGet = <ThrowOnError ext
 /**
  * Get Bracket Predictions
  *
- * Community "who wins this match" prediction tallies for every match
- * with both players known - a hype feature, not authoritative (the real
- * result lives in BracketMatchState via resolve_bracket). Reads are open;
- * casting (POST) requires login. Withheld entirely before the bracket is
- * revealed, same as player placements.
+ * Community prediction tallies per match; withheld before the reveal.
  */
 export const getBracketPredictionsApiBracketPredictionsGet = <ThrowOnError extends boolean = true>(options?: Options<getBracketPredictionsApiBracketPredictionsGetData, ThrowOnError>): RequestResult<getBracketPredictionsApiBracketPredictionsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<getBracketPredictionsApiBracketPredictionsGetResponses, unknown, ThrowOnError>({ url: '/api/bracket_predictions', ...options });
 
 /**
  * Get Bracket Prediction Leaderboard
  *
- * Ranked "who's called the most winners" standings for the active
- * tournament - only counts predictions against matches that have
- * completed, so an unfinished bracket's leaderboard only grows, it never
- * reshuffles into an incomplete-looking mid-guess state. Empty (not 404)
- * before a tournament exists or before it's revealed, same as
- * ``get_bracket_predictions``.
+ * Who has called the most winners so far, over completed matches.
  */
 export const getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGet = <ThrowOnError extends boolean = true>(options?: Options<getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGetData, ThrowOnError>): RequestResult<getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGetResponses, unknown, ThrowOnError>({ url: '/api/bracket_prediction_leaderboard', ...options });
 
@@ -1504,10 +1257,6 @@ export const backfillMatchCompositionApiBackfillCompositionPost = <ThrowOnError 
  * Reparse
  *
  * Rerun the replay parser on this match.
- *
- * On the cookie-session router, not the API-key one: the DebugData page's
- * reparse button drives this, and the key the browser ships is normal-tier
- * by design. Authorization is the logged-in user being an admin.
  */
 export const reparseApiReparseMatchIdPost = <ThrowOnError extends boolean = true>(options: Options<reparseApiReparseMatchIdPostData, ThrowOnError>): RequestResult<reparseApiReparseMatchIdPostResponses, reparseApiReparseMatchIdPostErrors, ThrowOnError> => (options.client ?? client).post<reparseApiReparseMatchIdPostResponses, reparseApiReparseMatchIdPostErrors, ThrowOnError>({
     responseTransformer: reparseApiReparseMatchIdPostResponseTransformer,
@@ -1518,36 +1267,21 @@ export const reparseApiReparseMatchIdPost = <ThrowOnError extends boolean = true
 /**
  * Clear Details Cache
  *
- * Drop every row of the durable MatchDetails cache and the in-process
- * derivation fronting it. A debugging hatch - normal invalidation is per-match
- * (reparse) or implicit via DETAILS_VERSION, and derivation changes should
- * bump the version rather than lean on this.
- *
- * Invalidating the corpus is a wider hammer than `details_from_id` alone, and
- * deliberately so: reaching for a single cache by name is the vocabulary the
- * registry exists to remove, and this also kicks the re-warm that emptying the
- * durable tier makes worth doing.
+ * Empty the durable MatchDetails cache. For debugging; else bump the version.
  */
 export const clearDetailsCacheApiClearDetailsCachePost = <ThrowOnError extends boolean = true>(options?: Options<clearDetailsCacheApiClearDetailsCachePostData, ThrowOnError>): RequestResult<clearDetailsCacheApiClearDetailsCachePostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<clearDetailsCacheApiClearDetailsCachePostResponses, unknown, ThrowOnError>({ url: '/api/clear_details_cache/', ...options });
 
 /**
  * Backfill Win Method
  *
- * Queue reading cncstats' `winMethod` into recordings stored before it was
- * kept. Runs in the background (one S3 read each); progress is logged, and
- * `/api/backfill/decided_winners` reports what is still missing.
+ * Queue reading `winMethod` into recordings that lack it.
  */
 export const backfillWinMethodApiBackfillWinMethodPost = <ThrowOnError extends boolean = true>(options: Options<backfillWinMethodApiBackfillWinMethodPostData, ThrowOnError>): RequestResult<backfillWinMethodApiBackfillWinMethodPostResponses, backfillWinMethodApiBackfillWinMethodPostErrors, ThrowOnError> => (options.client ?? client).post<backfillWinMethodApiBackfillWinMethodPostResponses, backfillWinMethodApiBackfillWinMethodPostErrors, ThrowOnError>({ url: '/api/backfill/win_method', ...options });
 
 /**
  * Backfill Decided Winners
  *
- * Rebuild matches whose result was an estimate from a recording of the same
- * game whose winner was decided by eliminations. Dry run by default; run
- * `/api/backfill/win_method` first so every recording's method is known.
- *
- * Skipped and unchanged candidates stay candidates, so a rerun examines them
- * again: page through history with `since`/`until` rather than rerunning.
+ * Rebuild matches with an estimated result from a decided recording.
  */
 export const backfillDecidedWinnersApiBackfillDecidedWinnersPost = <ThrowOnError extends boolean = true>(options: Options<backfillDecidedWinnersApiBackfillDecidedWinnersPostData, ThrowOnError>): RequestResult<backfillDecidedWinnersApiBackfillDecidedWinnersPostResponses, backfillDecidedWinnersApiBackfillDecidedWinnersPostErrors, ThrowOnError> => (options.client ?? client).post<backfillDecidedWinnersApiBackfillDecidedWinnersPostResponses, backfillDecidedWinnersApiBackfillDecidedWinnersPostErrors, ThrowOnError>({
     responseTransformer: backfillDecidedWinnersApiBackfillDecidedWinnersPostResponseTransformer,
@@ -1572,20 +1306,14 @@ export const reparseRecentApiReparseRecentPost = <ThrowOnError extends boolean =
 /**
  * Reparse Before Date
  *
- * Re-run cncstats on matches whose parsed JSON was last updated before `before`.
- *
- * Calls cncstats for each match - slower than refresh_matches_from_json but picks
- * up new fields added to the parser output.
+ * Re-run cncstats on matches last parsed before `before`.
  */
 export const reparseBeforeDateApiReparseBeforeDatePost = <ThrowOnError extends boolean = true>(options: Options<reparseBeforeDateApiReparseBeforeDatePostData, ThrowOnError>): RequestResult<reparseBeforeDateApiReparseBeforeDatePostResponses, reparseBeforeDateApiReparseBeforeDatePostErrors, ThrowOnError> => (options.client ?? client).post<reparseBeforeDateApiReparseBeforeDatePostResponses, reparseBeforeDateApiReparseBeforeDatePostErrors, ThrowOnError>({ url: '/api/reparse_before_date/', ...options });
 
 /**
  * Reparse Non V2
  *
- * Re-run cncstats on matches whose parsed JSON was last updated before `before`.
- *
- * Calls cncstats for each match - slower than refresh_matches_from_json but picks
- * up new fields added to the parser output.
+ * Re-run cncstats on matches parsed in an older format.
  */
 export const reparseNonV2ApiReparseNonV2Post = <ThrowOnError extends boolean = true>(options?: Options<reparseNonV2ApiReparseNonV2PostData, ThrowOnError>): RequestResult<reparseNonV2ApiReparseNonV2PostResponses, reparseNonV2ApiReparseNonV2PostErrors, ThrowOnError> => (options?.client ?? client).post<reparseNonV2ApiReparseNonV2PostResponses, reparseNonV2ApiReparseNonV2PostErrors, ThrowOnError>({ url: '/api/reparse_non_v2/', ...options });
 
@@ -1606,47 +1334,28 @@ export const deleteOverrideApiOverrideMatchIdDelete = <ThrowOnError extends bool
 /**
  * Backfill Tournament Games
  *
- * Register the known tournaments and persist their game links.
- *
- * Idempotent - re-running picks up games played since the last run and
- * leaves admin-set (``manual``) links untouched, so this is safe to call
- * repeatedly and is what the scrape job calls after registering matches.
- * Unlike the other backfills there's no ``max_to_update``: detection is one
- * in-memory pass over the already-cached match list, not per-match S3 work.
+ * Register the known tournaments and link their games. Safe to rerun.
  */
 export const backfillTournamentGamesApiBackfillTournamentGamesPost = <ThrowOnError extends boolean = true>(options?: Options<backfillTournamentGamesApiBackfillTournamentGamesPostData, ThrowOnError>): RequestResult<backfillTournamentGamesApiBackfillTournamentGamesPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<backfillTournamentGamesApiBackfillTournamentGamesPostResponses, unknown, ThrowOnError>({ url: '/api/backfill/tournament_games', ...options });
 
 /**
  * Backfill Player Roles
  *
- * Stamp match_players.role from each match's already-parsed replay JSON.
- *
- * Reads the stored S3 JSON - does NOT call cncstats - so this is free to run
- * in bulk. Idempotent and incremental: it only looks at matches that still
- * have a role-less player row, so it can be called repeatedly until
- * `remaining` is 0.
+ * Stamp missing player roles from stored JSON; rerun until `remaining` is 0.
  */
 export const backfillPlayerRolesApiBackfillPlayerRolesPost = <ThrowOnError extends boolean = true>(options?: Options<backfillPlayerRolesApiBackfillPlayerRolesPostData, ThrowOnError>): RequestResult<backfillPlayerRolesApiBackfillPlayerRolesPostResponses, backfillPlayerRolesApiBackfillPlayerRolesPostErrors, ThrowOnError> => (options?.client ?? client).post<backfillPlayerRolesApiBackfillPlayerRolesPostResponses, backfillPlayerRolesApiBackfillPlayerRolesPostErrors, ThrowOnError>({ url: '/api/backfill_player_roles/', ...options });
 
 /**
  * Refresh Matches From Json
  *
- * Re-parse existing JSON files from S3 and update DB matches if they differ.
- *
- * Does NOT re-run cncstats - only reloads the already-parsed JSON from S3.
- * Phase 1 (S3 fetches) runs in parallel; Phase 2 (DB writes) runs serially.
- * Fetches up to max_to_update * 4 candidates to account for non-differing matches.
+ * Update matches that differ from their stored JSON, without cncstats.
  */
 export const refreshMatchesFromJsonApiRefreshMatchesFromJsonPost = <ThrowOnError extends boolean = true>(options?: Options<refreshMatchesFromJsonApiRefreshMatchesFromJsonPostData, ThrowOnError>): RequestResult<refreshMatchesFromJsonApiRefreshMatchesFromJsonPostResponses, refreshMatchesFromJsonApiRefreshMatchesFromJsonPostErrors, ThrowOnError> => (options?.client ?? client).post<refreshMatchesFromJsonApiRefreshMatchesFromJsonPostResponses, refreshMatchesFromJsonApiRefreshMatchesFromJsonPostErrors, ThrowOnError>({ url: '/api/refresh_matches_from_json/', ...options });
 
 /**
  * Register Matches
  *
- * Register Match rows for any ParsedReplayJson that has no corresponding Match.
- *
- * `checked` counts replays read from S3, including ones declined as too
- * short - so `updated: 0` with a non-zero `checked` means "run me again",
- * not "queue drained".
+ * Register a Match for each parsed replay without one.
  */
 export const registerMatchesApiRegisterMatchesPost = <ThrowOnError extends boolean = true>(options?: Options<registerMatchesApiRegisterMatchesPostData, ThrowOnError>): RequestResult<registerMatchesApiRegisterMatchesPostResponses, registerMatchesApiRegisterMatchesPostErrors, ThrowOnError> => (options?.client ?? client).post<registerMatchesApiRegisterMatchesPostResponses, registerMatchesApiRegisterMatchesPostErrors, ThrowOnError>({ url: '/api/register_matches/', ...options });
 
@@ -1674,58 +1383,28 @@ export const registerReplayUrlApiRegisterReplayUrlPost = <ThrowOnError extends b
 /**
  * Fetch Map For Match
  *
- * Fetch the cncstats map for a single match's MapCRC and upload to S3.
- *
- * When `parse_map` is true and the local mapparse binary is available, also
- * parse the .map and store the geometry payload in `MapData`.
+ * Fetch one match's map from cncstats to S3, and optionally parse it.
  */
 export const fetchMapForMatchApiFetchMapForMatchMatchIdPost = <ThrowOnError extends boolean = true>(options: Options<fetchMapForMatchApiFetchMapForMatchMatchIdPostData, ThrowOnError>): RequestResult<fetchMapForMatchApiFetchMapForMatchMatchIdPostResponses, fetchMapForMatchApiFetchMapForMatchMatchIdPostErrors, ThrowOnError> => (options.client ?? client).post<fetchMapForMatchApiFetchMapForMatchMatchIdPostResponses, fetchMapForMatchApiFetchMapForMatchMatchIdPostErrors, ThrowOnError>({ url: '/api/fetch_map_for_match/{match_id}', ...options });
 
 /**
  * Backfill Map Crcs
  *
- * Fill in MapData.crc from a sample match's replay, or the hosted `.map` bytes.
- *
- * For each MapData row missing a CRC, finds a match played on that map and
- * reads the CRC from its parsed replay JSON; for a map nobody has played,
- * computes it from the `.map` bytes we host in S3 instead. Resumable
- * (only NULL-CRC rows are touched). Processes up to `max_to_update` rows.
+ * Fill in missing map CRCs from replays, or from the hosted `.map` files.
  */
 export const backfillMapCrcsApiBackfillMapCrcsPost = <ThrowOnError extends boolean = true>(options?: Options<backfillMapCrcsApiBackfillMapCrcsPostData, ThrowOnError>): RequestResult<backfillMapCrcsApiBackfillMapCrcsPostResponses, backfillMapCrcsApiBackfillMapCrcsPostErrors, ThrowOnError> => (options?.client ?? client).post<backfillMapCrcsApiBackfillMapCrcsPostResponses, backfillMapCrcsApiBackfillMapCrcsPostErrors, ThrowOnError>({ url: '/api/backfill_map_crcs', ...options });
 
 /**
  * Reparse Maps
  *
- * Bring stored map geometry up to date with the current mapparse binary.
- *
- * Covers both buckets in one pass, up to `max_to_update` total (stale rows
- * first, then missing maps with whatever budget is left):
- *
- * - Existing rows whose stored geometry predates the current binary:
- * reparsed from the `.map` bytes already in S3, no cncstats call (see
- * `missing_maps.reparse_stored_map`) - cheap and always the bulk of the
- * work, so it goes first.
- * - Maps referenced by matches with no MapData row yet: fetched fresh from
- * cncstats and parsed (like the old `fetch_missing_maps`). Some of these
- * may be maps cncstats has never seen either, so they fail every call -
- * put last so a handful of permanently-missing maps can't crowd out the
- * (fast, reliable) stale reparses batch after batch.
- *
- * Resumable - call repeatedly (e.g. from a script) until `remaining` is 0.
- * Use `GET /api/map_reparse_status` to check progress without doing any work.
+ * Re-parse outdated maps and fetch missing ones; rerun until `remaining` is 0.
  */
 export const reparseMapsApiReparseMapsPost = <ThrowOnError extends boolean = true>(options?: Options<reparseMapsApiReparseMapsPostData, ThrowOnError>): RequestResult<reparseMapsApiReparseMapsPostResponses, reparseMapsApiReparseMapsPostErrors, ThrowOnError> => (options?.client ?? client).post<reparseMapsApiReparseMapsPostResponses, reparseMapsApiReparseMapsPostErrors, ThrowOnError>({ url: '/api/reparse_maps', ...options });
 
 /**
  * Push Maps To Cncstats
  *
- * Register maps we host (.map + .tga preview, from S3) with cncstats /add_map.
- *
- * Only considers maps not already marked synced, and checks cncstats /map_exists
- * before pushing - so a map is never sent twice. Pushes run concurrently
- * (bounded by `_PUSH_CONCURRENCY`); the CRC + synced mark are then written back
- * serially (one DB session). Processes up to `max_to_update` unsynced maps.
- * Requires `CNCSTATS_API_KEY`.
+ * Register the maps we host with cncstats, skipping those it already has.
  */
 export const pushMapsToCncstatsApiPushMapsToCncstatsPost = <ThrowOnError extends boolean = true>(options?: Options<pushMapsToCncstatsApiPushMapsToCncstatsPostData, ThrowOnError>): RequestResult<pushMapsToCncstatsApiPushMapsToCncstatsPostResponses, pushMapsToCncstatsApiPushMapsToCncstatsPostErrors, ThrowOnError> => (options?.client ?? client).post<pushMapsToCncstatsApiPushMapsToCncstatsPostResponses, pushMapsToCncstatsApiPushMapsToCncstatsPostErrors, ThrowOnError>({ url: '/api/push_maps_to_cncstats', ...options });
 
@@ -1761,11 +1440,7 @@ export const getNightMvpApiAdminMvpNightGet = <ThrowOnError extends boolean = tr
 /**
  * Generate Game Night Summary
  *
- * Queue (or, with ``force``, re-queue) one game night's billed LLM recap.
- *
- * Answers 202 with the night's current status; poll
- * ``GET /api/game_night_status/{night}`` for the result. Unlike the backfill
- * this does not require the night to be closed.
+ * Queue one night's billed LLM recap; poll `/api/game_night_status/{night}`.
  */
 export const generateGameNightSummaryApiGenerateGameNightSummaryNightPost = <ThrowOnError extends boolean = true>(options: Options<generateGameNightSummaryApiGenerateGameNightSummaryNightPostData, ThrowOnError>): RequestResult<generateGameNightSummaryApiGenerateGameNightSummaryNightPostResponses, generateGameNightSummaryApiGenerateGameNightSummaryNightPostErrors, ThrowOnError> => (options.client ?? client).post<generateGameNightSummaryApiGenerateGameNightSummaryNightPostResponses, generateGameNightSummaryApiGenerateGameNightSummaryNightPostErrors, ThrowOnError>({
     responseTransformer: generateGameNightSummaryApiGenerateGameNightSummaryNightPostResponseTransformer,
@@ -1776,10 +1451,7 @@ export const generateGameNightSummaryApiGenerateGameNightSummaryNightPost = <Thr
 /**
  * Generate Match Blurbs
  *
- * Queue billed captions for one night's top matches (at most ``MAX_BLURBS_PER_NIGHT``).
- *
- * Picks that already have a blurb are skipped unless ``force=true``. Does
- * not require the night to be closed. Answers 202 with what was queued.
+ * Queue billed captions for one night's top matches; `force` redoes them.
  */
 export const generateMatchBlurbsApiGenerateMatchBlurbsNightPost = <ThrowOnError extends boolean = true>(options: Options<generateMatchBlurbsApiGenerateMatchBlurbsNightPostData, ThrowOnError>): RequestResult<generateMatchBlurbsApiGenerateMatchBlurbsNightPostResponses, generateMatchBlurbsApiGenerateMatchBlurbsNightPostErrors, ThrowOnError> => (options.client ?? client).post<generateMatchBlurbsApiGenerateMatchBlurbsNightPostResponses, generateMatchBlurbsApiGenerateMatchBlurbsNightPostErrors, ThrowOnError>({
     responseTransformer: generateMatchBlurbsApiGenerateMatchBlurbsNightPostResponseTransformer,
@@ -1790,13 +1462,7 @@ export const generateMatchBlurbsApiGenerateMatchBlurbsNightPost = <ThrowOnError 
 /**
  * Backfill Match Blurbs
  *
- * Queue captions for the top matches of the last ``days`` closed nights, newest first.
- *
- * **Every blurb queued is a billed LLM call**, and ``max_to_update`` caps
- * them across the whole run (each night is capped separately at
- * ``MAX_BLURBS_PER_NIGHT``). ``max_to_update=0`` is a dry run: it queues
- * nothing and reports what each night would spend. Never overwrites, and
- * never touches the night still being played.
+ * Queue billed captions for the last `days` closed nights, newest first.
  */
 export const backfillMatchBlurbsApiBackfillMatchBlurbsPost = <ThrowOnError extends boolean = true>(options?: Options<backfillMatchBlurbsApiBackfillMatchBlurbsPostData, ThrowOnError>): RequestResult<backfillMatchBlurbsApiBackfillMatchBlurbsPostResponses, backfillMatchBlurbsApiBackfillMatchBlurbsPostErrors, ThrowOnError> => (options?.client ?? client).post<backfillMatchBlurbsApiBackfillMatchBlurbsPostResponses, backfillMatchBlurbsApiBackfillMatchBlurbsPostErrors, ThrowOnError>({
     responseTransformer: backfillMatchBlurbsApiBackfillMatchBlurbsPostResponseTransformer,
@@ -1807,19 +1473,7 @@ export const backfillMatchBlurbsApiBackfillMatchBlurbsPost = <ThrowOnError exten
 /**
  * Backfill Game Night Summaries
  *
- * Queue missing LLM recaps for the last ``days`` game nights, newest first.
- *
- * **Every night queued is a real, billed LLM call.** ``days`` says how far
- * back to *look*; ``max_to_update`` says how many calls this run may
- * *spend* (default 1, run it again to continue).
- *
- * Never overwrites: a night with a stored row is ``already_summarized``,
- * because the stored text is the delivery mechanism rather than a cache - use
- * ``POST /api/generate_game_night_summary/{night}?force=true`` to rewrite
- * one. Nights below ``night_summary.MIN_MATCHES_FOR_SUMMARY`` are skipped,
- * and the night in progress is never in the window
- * (``queries.closed_nights_within``). The report lists every night
- * considered, so it doubles as a preview of the next run.
+ * Queue missing billed recaps for the last `days` nights, newest first.
  */
 export const backfillGameNightSummariesApiBackfillGameNightSummariesPost = <ThrowOnError extends boolean = true>(options?: Options<backfillGameNightSummariesApiBackfillGameNightSummariesPostData, ThrowOnError>): RequestResult<backfillGameNightSummariesApiBackfillGameNightSummariesPostResponses, backfillGameNightSummariesApiBackfillGameNightSummariesPostErrors, ThrowOnError> => (options?.client ?? client).post<backfillGameNightSummariesApiBackfillGameNightSummariesPostResponses, backfillGameNightSummariesApiBackfillGameNightSummariesPostErrors, ThrowOnError>({
     responseTransformer: backfillGameNightSummariesApiBackfillGameNightSummariesPostResponseTransformer,
