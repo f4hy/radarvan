@@ -1,12 +1,5 @@
-"""Who was in a match, and what kind of match it was.
-
-``MatchRoster`` is the single place the backend decides who spectated, who
-played, and who was AI - build one from whichever shape you have (replay
-header, ``match_players`` rows, or ``api_types.Player`` via
-``MatchInfo.roster()``) and read its partitions instead of testing ``team`` or
-matching names. ``GameComposition`` / ``competitive_game_filter`` are derived
-from it and scope leaderboard stats to balanced, non-comp-stomp team games.
-"""
+"""Who was in a match, and what kind of match it was."""
+# Ask a MatchRoster who played, watched or was AI; never test `team` or match names.
 
 from __future__ import annotations
 
@@ -38,9 +31,7 @@ def to_camel(string: str) -> str:
 
 
 class GameComposition(BaseModel):
-    """
-    Detailed composition information about an RTS game.
-    """
+    """What kind of match it was, and who was in it."""
 
     model_config = ConfigDict(
         alias_generator=to_camel,
@@ -93,12 +84,10 @@ class GameComposition(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class RosterSlot:
-    """One player slot, normalized away from whichever shape it arrived in.
+    """One player slot, whichever shape it came from."""
 
-    ``general`` is a raw ``api_types.General`` value rather than the enum -
-    api_types imports this module, so the dependency can't run the other way.
-    Negative means UNRECOGNIZED.
-    """
+    # `general` is a raw value because api_types imports this module; negative means
+    # unrecognized.
 
     name: str
     color: str
@@ -116,25 +105,11 @@ class RosterSlot:
 
 
 class MatchRoster:
-    """Who was in a match, partitioned once at construction.
+    """Who was in a match, partitioned by role once at construction."""
 
-    Built from whichever player shape the caller has (replay header, DB rows,
-    or ``api_types.Player``), this is the one place that decides who is a
-    spectator, who is an AI, and who is actually on a team. Consumers ask the
-    roster instead of re-deriving it - the codebase previously carried three
-    mutually inconsistent spellings of "skip the observers" (``team > 0``,
-    ``team == Team.OBSERVER``, ``is_real()``) and two disagreeing CPU-name
-    lists.
-
-    Two distinctions that look alike but are not:
-
-    - ``role`` separates spectators from people who played. It comes from the
-      replay header and is authoritative.
-    - ``team > 0`` separates slots placed on a real team from teamless ones. A
-      1v1 that never went through ``reassign_1v1_teams`` has two teamless
-      *competitors*, which is why ``participants`` and ``competitors`` are
-      different properties and why the caller has to pick the right one.
-    """
+    # `role` separates spectators from players. `team > 0` separates slots on a real
+    # team from teamless ones, like an old 1v1's. So `competitors` and `participants`
+    # differ: pick the right one.
 
     __slots__ = (
         "_competitors",
@@ -146,10 +121,8 @@ class MatchRoster:
     )
 
     def __init__(self, slots: Iterable[RosterSlot]) -> None:
-        # One pass, not one per partition: every stats module builds a roster
-        # per match across thousands of matches. `observers` is derived on
-        # demand instead - it's the complement of `competitors` and no hot
-        # path reads it.
+        # One pass, because every stats module builds a roster per match. `observers` is
+        # derived on demand.
         self._slots = tuple(slots)
         competitors: list[RosterSlot] = []
         humans: list[RosterSlot] = []
@@ -192,13 +165,8 @@ class MatchRoster:
 
     @classmethod
     def from_header_players(cls, players: Iterable[HeaderPlayer]) -> MatchRoster:
-        """Build straight from a parsed replay header.
-
-        The parse-time entry point, before anything has been written to the DB.
-        Pass every header slot - the roster sorts spectators out itself, and
-        filtering beforehand would undercount total_players relative to the
-        DB-side roster.
-        """
+        """Build from a parsed replay header."""
+        # Pass every slot: filtering spectators first would undercount total_players.
         return cls(
             RosterSlot(
                 name=p.name,
@@ -260,13 +228,8 @@ class MatchRoster:
 
     @property
     def human_participants(self) -> tuple[RosterSlot, ...]:
-        """Humans on a real team - what per-player stats should count.
-
-        Note this says nothing about whether the player's *general* parsed;
-        callers that bucket by general must also check
-        ``RosterSlot.has_known_general``, which is a parse-quality question
-        rather than a role one.
-        """
+        """Humans on a real team: what per-player stats should count."""
+        # Their general may still be unknown; check `RosterSlot.has_known_general`.
         return self._human_participants
 
     @property
@@ -274,40 +237,19 @@ class MatchRoster:
         return bool(self._cpus)
 
     def human_participant_names(self) -> frozenset[str]:
-        """Canonical names of the humans who actually played.
-
-        Alias-resolved, so the result is directly comparable to names written
-        canonically elsewhere - a bracket's entrants, a tournament's team
-        list. A method on the roster for the same reason as
-        ``all_teams_have_group_player``: reaching into a partition from a call
-        site is how you end up comparing against observers or AI slots.
-        """
+        """Alias-resolved names of the humans who actually played."""
         return frozenset(
             resolve_player_name(s.name, s.color) for s in self._human_participants
         )
 
     def competitor_names(self) -> frozenset[str]:
-        """Canonical names of everyone who played - AI included, spectators not.
-
-        The counterpart to ``human_participant_names`` for callers that must
-        judge the *match* by who played it: is every name known, is anyone
-        disqualifying. Asking over ``slots`` instead is how "who played here"
-        silently becomes "who was in the lobby" - a spectator under an account
-        named for the matchup ("Gorn.v.131") is nobody in ``PLAYER_NAMES``, and
-        it used to make the whole game unratable.
-        """
+        """Canonical names of everyone who played: AI included, spectators not."""
         return frozenset(
             resolve_player_name(s.name, s.color) for s in self._competitors
         )
 
     def all_teams_have_group_player(self) -> bool:
-        """True if every team has at least one player from PLAYER_NAMES.
-
-        A method on the roster rather than a free function taking players:
-        it must only ever see competitors already on a team, and taking the
-        partition from `self` is the only way to enforce that. Passing a raw
-        player list buckets observers into team 0 and quietly returns False.
-        """
+        """Whether every team has at least one player from PLAYER_NAMES."""
         teams: dict[int, bool] = {}
         for s in self._participants:
             name = resolve_player_name(s.name, s.color)
@@ -322,10 +264,7 @@ class MatchRoster:
 
 
 class RosterInput(Protocol):
-    """The ``api_types.Player`` shape, structurally.
-
-    Declared here rather than importing api_types, which imports this module.
-    """
+    """The `api_types.Player` shape; api_types imports this module, not vice versa."""
 
     @property
     def name(self) -> str: ...
@@ -344,14 +283,8 @@ class RosterInput(Protocol):
 
 
 def _composition_from_roster(roster: MatchRoster) -> GameComposition:
-    """
-    Determine game type from a roster.
-
-    Only ``participants`` (competitors on a real team) influence the
-    determined game type; observers and teamless slots still count toward
-    total_players. num_humans/num_computers count competitors by role, so
-    spectators are in neither.
-    """
+    """The game type, from `participants` only."""
+    # Observers and teamless slots still count toward total_players.
     logger.debug("computing match comp", slots=roster.slots)
     players = roster.competitors
     total_players = len(roster.slots)
@@ -387,18 +320,12 @@ def _composition_from_roster(roster: MatchRoster) -> GameComposition:
     if not players:
         return create_composition("Unknown", False, False, [])
 
-    # Observers and teamless slots count toward total_players but must never
-    # influence the determined game type, so every branch below reads
-    # `participants`, not `players` - a 1v1 watched by two spectators is a
-    # 1v1, not a four-player FFA.
+    # Read `participants`, not `players`: a 1v1 with two spectators is still a 1v1.
     participants = roster.participants
 
     if not participants:
-        # Nobody was given a real team, so there is no spectator/competitor
-        # distinction to draw and every slot counts. Exactly two is a 1v1 that
-        # never went through parse_replay.reassign_1v1_teams (old rows, and
-        # replays where the lobby left both slots teamless); any more is a
-        # genuine teamless free-for-all.
+        # No slot has a real team, so all of them count. Two is a 1v1 whose teams were
+        # never assigned; more is a teamless free-for-all.
         if len(players) == 1:
             return create_composition("Unknown", False, False, [1])
         if len(players) == 2:
@@ -447,21 +374,13 @@ def _composition_from_roster(roster: MatchRoster) -> GameComposition:
 
 
 def compute_match_composition(players: Sequence[MatchPlayer]) -> GameComposition:
-    """Compute match composition from DB MatchPlayer records.
-
-    Separated from persistence so it can be reused outside of the DB layer.
-    """
+    """Composition from DB MatchPlayer records."""
     return MatchRoster.from_db_players(players).composition()
 
 
 def is_recognized_team_game(comp: GameComposition | None) -> bool:
-    """True for any parsed team-format game (not FFA), regardless of balance,
-    CPU count, or comp-stomp status.
-
-    Looser than ``competitive_game_filter`` on purpose: some callers (e.g. a
-    "games played" tally) want to count comp-stomps and lopsided team games
-    as real games without counting them as *competitive* results.
-    """
+    """Any parsed team-format game, comp-stomps and lopsided ones included."""
+    # Looser than `competitive_game_filter`, for "games played" tallies.
     return comp is not None and comp.is_team_game
 
 

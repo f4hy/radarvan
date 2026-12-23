@@ -1,9 +1,4 @@
-"""The game-length histogram.
-
-The bucketing rules are the whole feature: an empty bar has to survive so the
-client can draw a continuous axis, the last bar has to absorb the long tail, and
-a mis-parsed near-zero duration must not become a spike in the first bar.
-"""
+"""The game-length histogram: empty bars, the overflow bin, and bad durations."""
 
 from radarvan import durations
 

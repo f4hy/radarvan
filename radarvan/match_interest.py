@@ -1,8 +1,5 @@
-"""A hand-weighted score for how worth retelling a match is, with its reasons.
-
-Not learned - there is no label for "interesting". Needs the win-probability
-curve, so a match without one scores None rather than zero.
-"""
+"""A hand-weighted score for how worth retelling a match is, with its reasons."""
+# A match without a win-probability curve scores None, not zero.
 
 from __future__ import annotations
 

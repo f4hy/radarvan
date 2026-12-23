@@ -1,9 +1,4 @@
-"""Per-entity database repositories.
-
-Each repo class encapsulates operations on one entity (or a tightly coupled
-cluster). Repos can be instantiated standalone with a Session, or composed
-together via the `ReplayManager` facade in `radarvan.db_utils`.
-"""
+"""Per-entity database repositories, each usable with just a Session."""
 
 from .base import BaseRepo
 from .bracket import BracketRepo

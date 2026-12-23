@@ -144,18 +144,8 @@ def upload_replay(
     x_zulu_build: str | None = Header(None),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> MatchInfo:
-    """Upload a .rep file, save it to S3, parse it, and return the match info.
-
-    Optional source identifiers are stored on the ReplayFile row:
-    - mac_id: gentool-style MAC-based identifier
-    - board_id: stable identifier not tied to a network interface
-    - player_name: in-game name the uploader played under
-    - client_version: version string of the uploading client
-    - source_tag: free-form uploader-supplied label
-
-    The optional X-Zulu-Build request header is captured on the ReplayFile; when
-    it starts with "dev-" the replay and its match are flagged is_dev.
-    """
+    """Upload a .rep file, parse it, and return the match info."""
+    # An X-Zulu-Build header starting with "dev-" flags the match is_dev.
     data = file.file.read()
     file_hash = replay_files.compute_hash(data)
 
@@ -190,8 +180,7 @@ def upload_replay(
     # uploads the same game moments later and would double-post.
     if outcome.created:
         background_tasks.add_task(ml_inference.predict_and_notify, outcome.match_info)
-    # Derive details now so the first viewer (game-night page, match view)
-    # reads the durable row instead of paying the ~1.5s S3 parse.
+    # Derive now, so the first viewer doesn't wait for the S3 parse.
     background_tasks.add_task(
         match_details.load_match_details_threadsafe, outcome.match_info.id, db_manager
     )

@@ -84,20 +84,15 @@ def get_player_stats(
         description=f"{queries.FORMAT_DESCRIPTION}, or {player_stats.TEAM_GAMES!r} for every format but 1v1",
     ),
 ) -> PlayerStats:
-    """Get player stats.
-
-    `game_format` stays a parameter here rather than coming from the corpus
-    dependency: `player_stats.get_player_stats` filters per game *category*
-    internally, which is finer-grained than `filter_by_format`. `months_back`
-    (on `WindowedAllGames`) is optional and defaults to all-time.
-    """
+    """Win/loss stats per player."""
+    # `game_format` stays a parameter: it filters by category, finer than the corpus
+    # dependency.
     return player_stats.get_player_stats(games, game_format=game_format)
 
 
 @router.get("/api/player_colors/", dependencies=[Depends(cache_short)])
 def get_player_colors(games: AllGames) -> dict[str, str]:
-    """Each player's most common actual in-game color, keyed by player name -
-    used as their primary identity color in the UI (see PlayerChip)."""
+    """Each player's usual in-game color, used as their color in the UI."""
     return player_stats.most_common_colors(games)
 
 
@@ -117,13 +112,7 @@ def get_player_team_game_counts(games: AllGames) -> list[PlayerGameCount]:
 
 @router.get("/api/player_game_counts/", dependencies=[Depends(cache_short)])
 def get_player_game_counts(games: AllGames) -> list[PlayerGameCount]:
-    """Get all player names with their total game count, sorted by count descending.
-
-    Counts games *played*: spectating is not playing, and the sibling
-    ``/api/player_team_game_counts/`` already counts competitors (via
-    ``player_stats.get_player_stats``), so reading every slot here made the two
-    endpoints answer the same question differently.
-    """
+    """Every player's number of games played (not watched), most first."""
     counts: dict[str, int] = {}
     for game in games:
         for player in game.roster().competitors:
@@ -155,12 +144,7 @@ def get_rating_upsets(
         description="Only include upsets with at least this surprise (0-1)",
     ),
 ) -> list[RatingUpset]:
-    """Upsets: games where the model's favored team lost.
-
-    Sorted by surprise (the favorite's win-probability edge over the actual
-    winner) descending. Optionally restricted to the last ``within_days`` days
-    and to a ``min_surprise`` threshold; the top ``limit`` are returned.
-    """
+    """Games the model's favorite lost, biggest surprise first."""
     ratings_and_counts = player_rating.compute_player_ratings(game_list)
     upsets = matches.filter_since(
         ratings_and_counts.upsets, within_days, key=lambda u: u.at_date
@@ -202,12 +186,7 @@ def get_player_synergy(
 
 @router.get("/api/player_skills/", dependencies=[Depends(cache_short)])
 def get_player_skills(game_list: CompetitiveGames) -> list[PlayerSkill]:
-    """Alternative skill estimate via Whole-History Rating (Coulom 2008).
-
-    Each player's skill is a function of time (one rating per date played) with a
-    Gaussian random-walk prior on changes; team Bradley-Terry likelihood for outcomes.
-    Returns each player's rating at their most recent game, mean-centered across players.
-    """
+    """Whole-History Rating skill per player, as of their latest game."""
     skills = player_skill.compute_player_skills(game_list)
     return [
         PlayerSkill(name=s.name, skill=s.skill, game_count=s.game_count) for s in skills
@@ -238,9 +217,7 @@ def get_head_to_head(
     """Win/loss record for every rated player against every other rated player."""
     game_list = matches.filter_by_format(all_games, game_format)
 
-    # Rated players come from the *unfiltered* corpus on purpose: it is the same
-    # argument every other ratings endpoint passes, so this shares their cached
-    # derivation instead of forcing a second one per format.
+    # Unfiltered on purpose: shares the other ratings endpoints' cached derivation.
     rated_players = {
         r.name for r in player_rating.compute_player_ratings(all_games).ratings
     }
@@ -285,28 +262,13 @@ async def get_player_head_to_head(
     player2: PlayerName,
     game_list: CompetitiveGames,
 ) -> HeadToHeadDetail:
-    """Detailed head-to-head record between two players (opposite-team games only).
-
-    Considers competitive games where both players took part on *different* teams;
-    the winner of each game is the side whose team won. Aggregates the overall
-    record, each player's record by the general they piloted, and the record by
-    map, plus the full game list (most recent first), and the value destroyed
-    between them over their most recent shared games.
-    """
+    """Two players' record against each other, by general and map."""
     return await query_players.player_head_to_head_detail(game_list, player1, player2)
 
 
-# A deliberately frozen answer, which is why it is a wall clock and not a
-# derivation. `create_teams.balance_teams` is @derived(on=CORPUS): it follows the
-# ratings, so on its own this endpoint would re-rank the splits every time a game
-# landed. Some of the group want exactly that; the rest want the teams they were
-# given at the start of the evening to still be the teams an hour later. This is
-# where that call gets made, in the route that makes the promise - the derivation
-# underneath stays honest about tracking the corpus.
-#
-# Six hours covers a game night. Allow-listed in tests/test_derived_registry.py
-# for the same reason routes/draft.py is: a version token cannot express "hold
-# this steady until the evening is over".
+# Frozen by the clock on purpose: teams handed out at the start of an evening should
+# stay put as games land. Six hours covers a night. Allow-listed in
+# tests/test_derived_registry.py.
 _BALANCE_HOLD = timedelta(hours=6)
 _balance_cache: TTLCache[frozenset[str], dict[tuple[str, ...], float]] = TTLCache(
     maxsize=64, ttl=_BALANCE_HOLD.total_seconds()
@@ -336,11 +298,7 @@ def balance_teams(
     players: list[str] = Query(default=[]),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, float]:
-    """Win probability for every way of splitting `players` into two teams.
-
-    Held for six hours per roster: the same players get the same numbers back
-    even if games have landed in between.
-    """
+    """Win odds for every way of splitting `players` in two, held for six hours."""
     if len(players) < 4:
         return {}
     # Keyed on the *resolved* roster, so "skp" and "Skip" are one entry rather

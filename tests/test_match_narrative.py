@@ -1,10 +1,4 @@
-"""The deterministic per-match narrative.
-
-Two things are pinned: that every beat comes from data actually present (a
-missing field produces no beat rather than an invented one), and the selection
-rules that stop an 8-player game becoming a log - first-to-reach only for the
-shared milestones, but every collapse.
-"""
+"""The per-match story: beats only from real data, and few enough to read."""
 
 import pytest
 
@@ -115,12 +109,7 @@ def _activation(player: str, name: str, minute: float) -> TimelineEvent:
 
 
 def test_a_generals_power_is_not_reported_as_a_superweapon() -> None:
-    """A Spectre Gunship is a generals-panel star power, not a Scud Storm.
-
-    The engine tags several panel powers ``Superweapon*``, so ``event_type``
-    alone is far wider than "a superweapon fired" - see
-    ``timeline_events.BASE_SUPERWEAPON_LAUNCHES``.
-    """
+    """The engine tags powers like the Spectre Gunship `Superweapon*` too."""
     narrative = match_narrative.build_narrative(
         corpus.A_MATCH,
         _details(timeline_events=[_activation("Skip", "SpectreGunship", 9.9)]),

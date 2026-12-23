@@ -1,20 +1,5 @@
-"""Numeric map features (torch-free) — an alternative to the per-map embedding.
-
-A per-map *name* embedding can't generalise: a map seen once (or never) in train
-gets a near-UNK vector, and ~⅓ of our maps are singletons. Numeric geometry
-features (size, money/player, oils/player) instead describe *what a map is like*,
-so an unseen map with a typical layout is scored sensibly. See ``model_design.md``.
-
-Three features, all derived from the stored ``MapData`` geometry payload
-(``MapDataPayload``: ``extent``, ``player_starts``, ``supply``, ``tech``):
-
-- ``log(width * height)``            — overall size
-- ``log1p(len(supply) / players)``   — money sources per player
-- ``log1p(len(tech)   / players)``   — oil derricks per player
-
-The right tails are heavy (supply/player ranges 0.5..86), so each is log-scaled
-here and standardised (mean/std from the train split) in ``Vocab``.
-"""
+"""Numeric map features, an alternative to the per-map embedding."""
+# Log-scaled because the right tails are heavy; standardised later in `Vocab`.
 
 from __future__ import annotations
 
@@ -28,22 +13,13 @@ N_MAP_FEATURES = len(FEATURE_NAMES)
 
 
 def normalize_map_name(name: str) -> str:
-    """Bridge a replay map path to a ``MapData`` key.
-
-    Replays store ``maps/green pastures`` / ``userdata/maps/[rank] ...`` (lower,
-    path-prefixed); ``MapData`` is keyed by the human name (``Green Pastures``).
-    Take the basename, casefold, and collapse whitespace so the two line up.
-    """
+    """Bridge a replay map path to a `MapData` key: basename, folded case, spaces."""
     base = name.rsplit("/", 1)[-1]
     return " ".join(base.strip().lower().split())
 
 
 def raw_features_from_payload(data: Mapping[str, Any]) -> list[float] | None:
-    """Compute the (log-scaled, unstandardised) feature vector for a map.
-
-    Returns ``None`` when the geometry is unusable (no extent or no player
-    starts), so the caller can fall back to the mean ("an average map").
-    """
+    """Log-scaled, unstandardised features for a map; None without usable geometry."""
     extent = data.get("extent") or {}
     width = extent.get("width")
     height = extent.get("height")
@@ -60,12 +36,7 @@ def raw_features_from_payload(data: Mapping[str, Any]) -> list[float] | None:
 
 
 def build_table(rows: Iterable[tuple[str, Mapping[str, Any]]]) -> dict[str, list[float]]:
-    """``{normalized_map_name: raw_features}`` for every map with usable geometry.
-
-    ``rows`` is ``(map_name, data_payload)`` pairs straight from ``MapData``. Built
-    over *all* maps (not just trained ones) so serving can score any map that has
-    geometry, including ones that never appeared in training.
-    """
+    """`{normalized_map_name: raw_features}` for every map with usable geometry."""
     table: dict[str, list[float]] = {}
     for name, data in rows:
         feats = raw_features_from_payload(data)

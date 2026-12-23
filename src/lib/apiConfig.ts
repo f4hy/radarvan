@@ -74,19 +74,10 @@ async function apiFetch(
 }
 
 /**
- * The generated client's initial config — `openapi-ts.config.mjs` points
- * `runtimeConfigPath` here, so there is no `setConfig()` call to forget.
- *
- * `baseUrl: ""` keeps every request relative (generated paths already start
- * with `/api`), which is what lets the session cookie ride along: in dev the
- * Vite proxy forwards `/api`, and in prod one FastAPI process serves both
- * `dist/` and `/api`. An absolute base URL makes dev cross-origin and the
- * cookie unsendable — that is how the app once grew a parallel hand-written
- * fetch layer. Keep it relative.
- *
- * Sending `X-API-Key` on the cookie-session routes is harmless — they don't
- * declare the key as a security scheme, and `_require_logged_in_admin` treats a
- * normal-tier key as "not an admin key" and falls through to the cookie check.
+ * The generated client's initial config, found through `runtimeConfigPath` in
+ * openapi-ts.config.mjs. Keep `baseUrl` relative: an absolute one is
+ * cross-origin in dev, and the session cookie wouldn't be sent. Sending
+ * X-API-Key on cookie routes is harmless.
  */
 export const createClientConfig: CreateClientConfig = (config) => ({
   ...config,

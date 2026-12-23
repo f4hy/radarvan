@@ -183,11 +183,8 @@ function PlayerBanner(props: {
       <Box sx={{ minWidth: 140 }}>
         <PlayerLabel name={props.name} bold variant="h6" />
       </Box>
-      {/* Their record across the generals below. This was behind the admin
-          flag, which made the page's own subject unreadable to everyone else:
-          a W-L record is public (only rating *levels* are not - see the root
-          CLAUDE.md), and without it the section is twelve per-general rates
-          with nothing to compare them to. */}
+      {/* Their overall record, to compare the generals below with. A W-L record
+          is public; only rating *levels* are not. */}
       <WinRateChip
         wins={props.totalWins}
         losses={props.totalLosses}
@@ -214,12 +211,8 @@ function PlayerBanner(props: {
 }
 
 /**
- * One player's per-general record: how each general has gone, how sure that
- * is, and the shape of the whole.
- *
- * The intervals sit against 50%, the same rule as every WinRateChip on the
- * site. Sample size reads as the interval's width, with the count beside
- * each name. The radar keeps the at-a-glance shape.
+ * One player's record per general, as intervals against 50% like every
+ * WinRateChip. The radar keeps the overall shape.
  */
 function DisplayPlayerStat(props: { stat: PlayerStat }) {
   const { radarData, rows, totalWins, totalLosses } = React.useMemo(() => {
@@ -713,15 +706,7 @@ function GeneralConsistency(props: { playerStats: PlayerStats }) {
   )
 }
 
-/**
- * Jump straight to a player's section.
- *
- * The page is one tall section per player in fixed order, so finding yourself
- * on it meant scrolling past everyone above you. These are `PlayerChip`s with
- * navigation turned off: the chip is the app's player identity everywhere
- * else, and here it means "that player, on this page" rather than "that
- * player's profile".
- */
+/** Jump to a player's section. The chips don't link to profiles here. */
 function PlayerJumpList(props: { names: string[] }) {
   return (
     <Stack

@@ -1,9 +1,4 @@
-"""Discord OAuth2 login and in-game-name selection.
-
-These routes are intentionally *not* behind the X-API-Key dependency: they are
-driven by browser navigation and a cookie session, not the generated API
-client. Identity lives in a signed session cookie (see SessionMiddleware).
-"""
+"""Discord login and in-game-name selection, by cookie rather than API key."""
 
 import secrets
 

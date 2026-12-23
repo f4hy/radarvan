@@ -37,11 +37,8 @@ _RECOGNIZED_GENERALS = [g for g in General if g.value >= 0]
 # know the map yet" input, not a degenerate one.
 _UNKNOWN_MAP_PLACEHOLDER = "Unknown Map"
 
-# Never resolved by player_ids.resolve_player_name (not in NAME_MAPPING) and never
-# in the training vocab, so both fall through to the model's UNK player slot -
-# used by faction_matrix to strip player identity out entirely and get a pure
-# faction-vs-faction signal. Two distinct placeholders only for readability in
-# logs; the model sees UNK=0 for both either way.
+# Names in neither the aliases nor the training vocab, so the model sees unknown players
+# and the result is faction vs faction.
 _UNKNOWN_PLAYER_A = "Unknown Player A"
 _UNKNOWN_PLAYER_B = "Unknown Player B"
 
@@ -55,12 +52,8 @@ class PercentileStats(NamedTuple):
 
 
 def _percentile_stats(vals: list[float]) -> PercentileStats:
-    """mean, std, significant (90% empirical CI across the ensemble excludes
-    0.5) - the same percentile method ``ml.bootstrap_matrix`` validated. A
-    normal approximation from mean+std alone under-detects here: per-cell
-    distributions are visibly non-normal at n=30 (see the conversation that
-    led here - a 1.645*std cutoff found 0/144 significant vs. 8/144 by this
-    exact percentile method on the same ensemble)."""
+    """Mean, std, and whether the 90% interval across the ensemble excludes 0.5."""
+    # Percentiles, not mean and std: the distributions are visibly not normal.
     vals = sorted(vals)
     n = len(vals)
     mean = statistics.mean(vals)
@@ -70,12 +63,8 @@ def _percentile_stats(vals: list[float]) -> PercentileStats:
     return PercentileStats(mean=mean, std=std, significant=(lo > 0.5 or hi < 0.5))
 
 
-# 144 combos x the full N-model ensemble takes ~1.3s, and Bracket.tsx's
-# MatchupPopup fires faction_matchup on every open - so the same grid gets
-# recomputed constantly for the same handful of tournament pairs. The result is a
-# pure function of (map, player1, player2) plus the ONNX weights and vocab, so it
-# derives from MODEL rather than CORPUS: new games landing must not evict it, but
-# a deploy that swaps the ensemble must.
+# The grid takes ~1.3s and the bracket popup asks for it on every open. It depends on
+# MODEL, not CORPUS, so new games must not evict it.
 class GridCell(NamedTuple):
     """One (general1, general2) cell of the 12x12 matchup grid."""
 
@@ -89,14 +78,8 @@ class GridCell(NamedTuple):
 
 @derived(on=MODEL, maxsize=256)
 def _faction_grid(map_name: str, player1: str, player2: str) -> list[GridCell]:
-    """(general1, general2, prob_player1_wins, std, significant, ensemble_size)
-    for every general combination - the 144-call loop shared by
-    faction_matchup and faction_matrix. Each cell runs the full N-model
-    ensemble (see ``ml_inference.predict_features_raw``).
-
-    Callers must treat the returned list as read-only - it's the shared cached
-    object, not a fresh copy.
-    """
+    """The odds for every general-vs-general combination, one ensemble run each."""
+    # Read-only: callers get the shared cached list.
     results: list[GridCell] = []
     for gen1 in _RECOGNIZED_GENERALS:
         for gen2 in _RECOGNIZED_GENERALS:
@@ -187,18 +170,8 @@ def predict_faction_matchup(
     map_name: str | None = None,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> FactionMatchupPrediction:
-    """Rank every general-vs-general draw for a hypothetical 1v1 between
-    player1 and player2, by running the win-prediction model once per
-    (player1_general, player2_general) combination - 12x12 = 144 calls.
-
-    Backs the "best possible draws" section of Bracket.tsx's MatchupPopup,
-    which calls this on every popup open - hence ``_faction_grid`` being a
-    derivation; ``compute_ms`` is near-zero on a cache hit.
-
-    No map is known before the draw; omit map_name to use a placeholder the
-    model treats as "unknown" (see ``_UNKNOWN_MAP_PLACEHOLDER``), or pass a
-    real map name to fix it.
-    """
+    """Every general-vs-general draw for a 1v1, with player1's odds."""
+    # Without `map_name` the model treats the map as unknown.
     _require_model()
     resolved_map = (
         (replay_manager.resolve_map_name(map_name) or map_name)
@@ -240,12 +213,7 @@ def predict_faction_matchup(
 
 @router.get("/api/predict/faction_matrix")
 def predict_faction_matrix() -> FactionMatrix:
-    """The full 12x12 general-vs-general grid with both players and the map
-    forced to the model's UNK slot - a pure faction-vs-faction signal with no
-    player identity or map mixed in. Same 144-call approach as
-    faction_matchup, just with placeholder inputs instead of a real pair of
-    players.
-    """
+    """The general-vs-general grid with players and map unknown to the model."""
     _require_model()
     start = time.monotonic()
     grid = _faction_grid(_UNKNOWN_MAP_PLACEHOLDER, _UNKNOWN_PLAYER_A, _UNKNOWN_PLAYER_B)

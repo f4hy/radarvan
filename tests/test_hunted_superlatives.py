@@ -1,11 +1,4 @@
-"""The hunted superlatives and the `time_to_hunted` milestone behind them.
-
-"Hunted" is the engine state a player enters when they have no dozer or worker
-left and no way to produce one. cncstats reports it as `stats.huntedEvents`
-(statsVersion 3); `milestone_timings_from_replay` reduces the stream to each
-player's *first* hunted flip, and `get_hunted_stats` counts those per player
-across the corpus.
-"""
+"""Hunted (no dozer left, no way to build one): milestone and records."""
 
 from datetime import date
 
@@ -77,8 +70,7 @@ def _time_to_hunted(events: list[HuntedEvent] | None) -> dict[str, float]:
 
 
 def test_absent_hunted_stream_has_no_milestones() -> None:
-    """Replays predating statsVersion 3 parse with `hunted_events` None; the
-    milestone pass must read that as "nobody went hunted" rather than raise."""
+    """Older replays have `hunted_events` None, which must not raise."""
     assert _time_to_hunted(None) == {}
 
 
@@ -193,8 +185,7 @@ def test_hunted_player_names_are_alias_resolved() -> None:
 
 
 def test_hunted_row_without_a_match_info_still_counts_the_player() -> None:
-    """A details row whose match isn't in the corpus has no roster to read a
-    color from - the name still resolves and the player count must survive it."""
+    """No roster means no colour, but the name must still resolve."""
     stats = get_hunted_stats({}, [_details(999, {"Skip": 1.0})], COMPUTED_AT)
 
     top = _stat(stats, "🚜 Most Hunted")
@@ -203,9 +194,7 @@ def test_hunted_row_without_a_match_info_still_counts_the_player() -> None:
 
 
 def test_a_cpu_never_holds_the_hunted_record() -> None:
-    """Eligibility is a membership test against the known humans, so an AI slot
-    is dropped whatever it is called - "Tactical AI" held "Worst Record (30d)"
-    while the check was a one-name blocklist of "HardArmy"."""
+    """Only known humans are eligible, whatever an AI is called."""
     games = [match(1, day=5), match(2, day=6)]
     details = [
         _details(1, {"Tactical AI": 1.0, "Skip": 2.0}),

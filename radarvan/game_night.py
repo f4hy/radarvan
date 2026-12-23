@@ -1,18 +1,6 @@
-"""One evening of games, reduced to a recap.
-
-Everything here is deterministic and recomputed on request: the night's
-records, the formats and maps played, and a handful of highlight cards picked
-out of the night's match details. It is the free half of the recap page - the
-LLM-written paragraph is generated once a night by the scheduler and simply
-attached by the route (see ``commentary/night_summary.py``).
-
-Which games count follows the rest of the app rather than inventing a third
-answer: ``match_count`` is every match played that night, while the player
-records and most highlights come from the decided *competitive* subset the
-caller passes in (``cache.competitive_matches`` - see the "two match sets"
-note in CLAUDE.md). A night of comp-stomps therefore shows games played and
-no W-L table, which is correct.
-"""
+"""One evening of games, reduced to a deterministic recap."""
+# `match_count` is every match. Records and most highlights use only the decided
+# competitive ones.
 
 from __future__ import annotations
 
@@ -104,12 +92,8 @@ def _best_streak(results: list[bool]) -> int:
 def player_lines(
     counted: list[MatchInfo], details_by_id: dict[int, MatchDetails]
 ) -> list[GameNightPlayerLine]:
-    """Per-player records over the night's counted games, best record first.
-
-    ``counted`` must already be in the order the games were played - the
-    streak is a run of wins *that night*, so the order is load-bearing.
-    Observers never reach this: it iterates ``human_participants``.
-    """
+    """Per-player records over the night's counted games, best record first."""
+    # `counted` must be in play order, or the streaks are wrong.
     accumulated: dict[str, NightPlayer] = defaultdict(
         lambda: NightPlayer(wins=[], generals=Counter(), apms=[])
     )
@@ -177,18 +161,9 @@ def _duration_highlights(counted: list[MatchInfo]) -> list[GameNightHighlight]:
 def _upset_highlight(
     counted: list[MatchInfo], upsets: list[GameUpset]
 ) -> list[GameNightHighlight]:
-    """The night's unlikeliest win, as the rating model saw it beforehand.
-
-    Worded as a *projection* on purpose. The number is ``player_rating``'s
-    pre-game estimate - not an observed frequency and not a fact about the
-    players. The model is a rating system fitted to this group's own games and
-    it is wrong regularly, so a flat "30% to win" reads as a harder claim than
-    the data supports.
-
-    A probability, never a rating level - see the ratings note in CLAUDE.md.
-    ``upsets`` is the whole corpus's list (the rating model only produces it
-    that way); it is narrowed to this night here.
-    """
+    """The night's unlikeliest win, by the rating model's pre-game estimate."""
+    # Worded as a projection because the model is often wrong. Never show a rating
+    # level.
     night_ids = {match.id for match in counted}
     tonight = [upset for upset in upsets if upset.match_id in night_ids]
     if not tonight:
@@ -400,12 +375,8 @@ def build_recap(
     details_by_id: dict[int, MatchDetails],
     upsets: list[GameUpset],
 ) -> GameNightRecap:
-    """Assemble the deterministic half of the recap.
-
-    ``all_matches`` is every match of the night (what "12 games" means);
-    ``counted`` is the decided competitive subset the records are computed
-    over. Both must be sorted by the time they were played.
-    """
+    """The deterministic half of the recap; both lists must be in play order."""
+    # `all_matches` is the whole night, `counted` the decided competitive subset.
     decided = [match for match in counted if match.winning_team > Team.NONE]
     lines = player_lines(decided, details_by_id)
     durations = summarize([match.duration_minutes for match in all_matches])

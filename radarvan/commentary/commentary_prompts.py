@@ -1,19 +1,6 @@
-"""System-prompt text for LLM-generated pre-game matchup commentary.
-
-``GUIDELINES`` is edited in place here while iterating on real matchups
-(kept as an embedded string rather than read from an external file so
-production doesn't depend on anything outside the package). This replaced
-the earlier, much longer PRIMER+GUIDELINES pair (hand-tuned over many real
-matchups, each rule tied to an observed failure) as a deliberate reset -
-short enough to actually navigate when an output needs fixing. If a rule
-that was dropped turns out to matter again, re-add it here with the same
-discipline: tie it to what actually went wrong, not to a hypothetical.
-
-This string is domain/rule content only - no per-call interpolation (round
-name, player names, fetched data) happens here. That's assembled into the
-user message by ``matchup_commentary.build_user_message`` instead, so this
-module's content stays identical across every call.
-"""
+"""System prompt for the pre-game matchup commentary."""
+# Rules only, identical on every call; `build_user_message` adds the data. Tie each new
+# rule to something that actually went wrong.
 
 from __future__ import annotations
 

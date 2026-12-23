@@ -1,9 +1,4 @@
-"""`radarvan.matches`: incomplete detection, `matches_differ`, and how a
-`WinnerOverride` reshapes `match_to_matchinfo`.
-
-These functions only read plain attributes off the match/player objects, so
-lightweight `SimpleNamespace` stand-ins are sufficient.
-"""
+"""`radarvan.matches`: incomplete games, diffs, and winner overrides."""
 
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
@@ -86,15 +81,13 @@ def test_disconnect_with_a_surviving_teammate_is_not_flagged() -> None:
 
 
 def test_disconnect_of_a_solo_slot_with_a_winner_is_not_flagged() -> None:
-    # 1v1 (each side is a "team" of one) - a disconnect on a slot with no
-    # teammate doesn't invalidate the match as long as a winner was decided.
+    # In a 1v1, a disconnect is fine as long as a winner was decided.
     replay = _replay(teams=["0", "1"], player_discons=[True, False], wins=[True, False])
     assert is_incomplete(replay) == ""
 
 
 def test_whole_team_disconnecting_is_still_flagged() -> None:
-    # Both members of team "0" disconnect - the team was wiped out purely by
-    # disconnection, so this still counts as a match-ending "Disconnect".
+    # A team wiped out purely by disconnects still ends the match.
     replay = _replay(
         teams=["0", "0", "1", "1"],
         player_discons=[True, True, False, False],
@@ -104,11 +97,8 @@ def test_whole_team_disconnecting_is_still_flagged() -> None:
 
 
 def _checksum(frame: int, player_id: int, value: int) -> body.BodyChunk:
-    # BodyChunk is a pydantic dataclass (real __slots__, see cncstats_model/body.py),
-    # not a BaseModel, so it has no model_construct - every field is required, and
-    # (like BaseModel) construction validates by alias, not field name, unless the
-    # model opts into populate_by_name - so these kwargs are the camelCase aliases,
-    # matching how the real cncstats JSON populates it.
+    # BodyChunk is a pydantic dataclass, so it has no model_construct: every field is
+    # required, by its camelCase alias.
     return body.BodyChunk(
         argMetadata=[],
         arguments=[value],
@@ -132,17 +122,8 @@ def _mismatch_replay(
     unlisted_death_at: int | None = None,
     unlisted_alive: bool = False,
 ) -> EnhancedReplayV2:
-    """A 2v2 that desynced, parameterized on when each thing happened.
-
-    Team "1" (summary indices 3 and 4) is wiped out at `decided_at`; two of the
-    four clients report a different checksum at `diverged_at`. Either may be
-    None to leave that evidence out entirely.
-
-    `unlisted_death_at` / `unlisted_alive` add a fifth competitor that built
-    something but has no summary entry - the cncstats slot-dropping bug - to
-    exercise the guard that refuses to call a game decided while a slot whose
-    side is unknown might still be playing.
-    """
+    """A 2v2 that desynced, with when each thing happened; None leaves it out."""
+    # `unlisted_*` adds a competitor the header lacks, whose side is unknown.
     deaths = (
         []
         if decided_at is None
@@ -177,14 +158,12 @@ def _mismatch_replay(
 
 
 def test_mismatch_after_the_last_player_died_is_not_flagged() -> None:
-    # The losing team was gone 60 frames before the clients diverged, so every
-    # checksum covering the game that decided the result agreed (603038953).
+    # The losing team was gone before the clients diverged, so the result stands.
     assert is_incomplete(_mismatch_replay(decided_at=1000, diverged_at=1060)) == ""
 
 
 def test_mismatch_before_the_result_is_still_flagged() -> None:
-    # Divergence first: everything recorded afterwards - including who died -
-    # came out of simulations that no longer agreed.
+    # Diverged first, so nothing recorded afterwards can be trusted.
     replay = _mismatch_replay(decided_at=1000, diverged_at=940)
     assert is_incomplete(replay) == "Replay header Mismatch"
 
@@ -197,16 +176,13 @@ def test_mismatch_with_no_checksums_to_date_it_is_still_flagged() -> None:
 
 
 def test_mismatch_with_no_team_wiped_out_is_still_flagged() -> None:
-    # Nobody was eliminated, so the game never reached a result the divergence
-    # could have come after.
+    # Nobody was eliminated, so there was no result to come before the divergence.
     replay = _mismatch_replay(decided_at=None, diverged_at=1060)
     assert is_incomplete(replay) == "Replay header Mismatch"
 
 
 def test_undescribed_slot_still_playing_keeps_the_flag() -> None:
-    # A competitor cncstats dropped from the header is alive at the end. It
-    # could have been the losing side's last player, so the listed teams dying
-    # does not prove the game was over before the divergence.
+    # An unlisted competitor is still alive and may be on the losing side.
     replay = _mismatch_replay(decided_at=1000, diverged_at=1060, unlisted_alive=True)
     assert is_incomplete(replay) == "Replay header Mismatch"
 

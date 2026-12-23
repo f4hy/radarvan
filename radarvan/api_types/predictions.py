@@ -10,8 +10,7 @@ from .common import General, PlayerName
 
 
 class PredictPlayer(BaseModel):
-    # PlayerName auto-resolves aliases (e.g. "skp" -> "Skip") at validation, so
-    # the model sees the same canonical names it was trained on.
+    # PlayerName resolves aliases, so the model sees the names it was trained on.
     name: PlayerName
     general: General
     team: int  # 1-based team id; players with the same id are on the same team
@@ -23,15 +22,10 @@ class PredictRequest(BaseModel):
 
 
 class MatchPrediction(BaseModel):
-    """Win prediction from the N-model ONNX ensemble.
+    """Win prediction from the ONNX ensemble; team A is the lower team id."""
 
-    Teams are labelled A/B by ascending team id (the model's canonical ordering);
-    ``prob_team_a_wins`` is the mean calibrated probability that team A wins
-    across the ensemble. ``prob_team_a_wins_std`` is the spread across
-    replicates (see ``ml.bootstrap_matrix``) - a large value means the
-    ensemble disagrees with itself and this prediction shouldn't be trusted
-    much, which matters given how little training data there is.
-    """
+    # `prob_team_a_wins_std` is how much the replicates disagree: a large one means
+    # don't trust the mean.
 
     match_id: int | None = None
     map_name: str
@@ -50,11 +44,7 @@ class MatchPrediction(BaseModel):
 
 
 class FactionMatchupOption(BaseModel):
-    """One (player1_general, player2_general) draw and its predicted outcome.
-
-    ``prob_player1_wins_std`` is the spread across the N-model ensemble for
-    this cell (see ``ml.bootstrap_matrix``) - how much replicates disagree,
-    not how far the mean is from 50%."""
+    """One draw of generals and its odds; `_std` is spread across the ensemble."""
 
     player1_general: General
     player2_general: General
@@ -63,8 +53,7 @@ class FactionMatchupOption(BaseModel):
 
 
 class FactionMatchupPrediction(BaseModel):
-    """Every general-vs-general draw for a hypothetical player1 vs player2
-    matchup, ranked by how favorable it is to player1 (best first)."""
+    """Every general-vs-general draw for two players, best for player1 first."""
 
     player1: str
     player2: str
@@ -75,13 +64,9 @@ class FactionMatchupPrediction(BaseModel):
 
 
 class FactionMatrixCell(BaseModel):
-    """One (general_a, general_b) cell of the player-agnostic faction matrix.
+    """One general-vs-general cell of the player-agnostic matrix."""
 
-    ``prob_a_wins`` is the ensemble mean; ``prob_a_wins_std`` is the spread
-    across replicates. ``significant`` is True when the cell's ~90% empirical
-    interval across the ensemble excludes 0.5 - i.e. this general pairing
-    looks real rather than indistinguishable from a coin flip given how
-    little training data there is (see ``ml.bootstrap_matrix``)."""
+    # `significant`: the ensemble's ~90% interval excludes 0.5.
 
     general_a: General
     general_b: General
@@ -91,11 +76,9 @@ class FactionMatrixCell(BaseModel):
 
 
 class FactionMatrix(BaseModel):
-    """The full general-vs-general grid with both players and the map forced
-    to the model's UNK slot - i.e. a pure faction-vs-faction signal, not tied
-    to any specific players. ``median_prob_a_wins`` is the median across all
-    cells; callers derive "above/below median" from it rather than reading
-    ``prob_a_wins`` as an absolute probability."""
+    """The general-vs-general grid with players and map unknown to the model."""
+
+    # Judge cells against `median_prob_a_wins`, not as absolute odds.
 
     map_name: str
     median_prob_a_wins: float
@@ -110,12 +93,7 @@ class WinProbPoint(BaseModel):
 
 
 class WinProbOverTime(BaseModel):
-    """Win-probability-over-time for one match (sequence ONNX model).
-
-    ``points`` is ordered by time; ``prob_team_a`` is P(team A wins) given the
-    game up to that window. Team A is the lower team id (the model's canonical
-    ordering).
-    """
+    """P(team A wins) over one match; team A is the lower team id."""
 
     match_id: int
     team_a_players: list[str]

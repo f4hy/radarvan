@@ -1,19 +1,7 @@
-"""Every `radarvan` module `ml/` imports must stay Python 3.13-parseable.
-
-Training runs in `.venv-ml` on 3.13 (torch has no 3.14 wheel) with the repo on
-PYTHONPATH, so `ml.train` imports ~40 `radarvan` modules under that
-interpreter. Syntax the app's 3.14 accepts is not automatically fine there: an
-unparenthesized `except A, B:` (PEP 758) is a SyntaxError on 3.13, and
-`ruff format` with `target-version = "py314"` *introduces* that form
-unprompted. It cost a training cycle once, dying at `player_role.py` on
-import; `# fmt: skip` pins the one occurrence we have.
-
-`ast.parse(..., feature_version=(3, 13))` is the guard that actually runs
-everywhere: it needs no 3.13 interpreter, so it works in CI, where `.venv-ml`
-does not exist. The subprocess check below is the belt-and-braces version for
-machines that do have the venv - it catches import-time problems a parse can't
-see, but it can only ever run there.
-"""
+"""Everything `ml/` imports must parse on Python 3.13, where training runs."""
+# `ruff format` rewrites `except (A, B):` to a form that is a SyntaxError there; `# fmt:
+# skip` prevents it. The parse check needs no 3.13, so it runs in CI; the subprocess
+# check needs `.venv-ml`.
 
 import ast
 import subprocess
@@ -32,11 +20,7 @@ ML_ENTRY_POINTS = ["ml.features", "ml.snapshot", "ml.split"]
 
 
 def _radarvan_modules_reachable_from_ml() -> list[Path]:
-    """Source files of every radarvan module the ml entry points import.
-
-    Derived by importing them here and reading `sys.modules`, so the list can
-    never drift out of date the way a hand-maintained one would.
-    """
+    """Files of the radarvan modules ml imports, read from `sys.modules`."""
     for name in ML_ENTRY_POINTS:
         __import__(name)
     paths = {
@@ -50,15 +34,7 @@ def _radarvan_modules_reachable_from_ml() -> list[Path]:
 
 
 def _ml_package_sources() -> list[Path]:
-    """Every source file in the two ML packages themselves.
-
-    The reachable-set above only covers ``radarvan/`` modules, so nothing
-    guarded the ML packages' *own* files - and ``ruff format`` duly rewrote
-    ``ml_win_prediction_over_time/snapshot.py``'s except clause into the PEP 758
-    bare form, which is a SyntaxError on 3.13 and broke every training entry
-    point in that package. These are the files most exposed to the trap,
-    because they are the ones that only ever run under the 3.13 venv.
-    """
+    """Every source file in the two ML packages themselves."""
     return sorted(
         path
         for pkg in ("ml", "ml_win_prediction_over_time")

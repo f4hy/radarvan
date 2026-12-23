@@ -1,18 +1,6 @@
-"""Pull competitive matches' full event streams into a frozen, versioned snapshot.
-
-Unlike ``ml/snapshot.py`` (which stores pre-game ``MatchInfo``), this reads the
-parsed replay JSON for each match from S3 and distils the in-game event stream
-(builds, kills, captures, eliminations, per-side money and income series) into a
-compact per-match record, labelled with the result as the app shows it.
-Feature engineering happens later in ``features.py``, so the snapshot stays small
-but lossless enough to re-derive features without re-pulling from S3.
-
-Usage::
-
-    DATABASE_URL=... uv run --group ml python -m ml_win_prediction_over_time.snapshot
-
-Writes ``snapshot-<UTCdate>.jsonl.gz`` + ``snapshot-<UTCdate>.manifest.json``.
-"""
+"""Distil matches' replay event streams from S3 into a frozen snapshot."""
+# Usage: DATABASE_URL=... uv run --group ml python -m
+# ml_win_prediction_over_time.snapshot
 
 from __future__ import annotations
 
@@ -58,31 +46,17 @@ Record = dict[str, Any]
 
 
 def higher_slot_is_side_a(match_id: int) -> bool:
-    """Stable per-match coin flip: should the *higher* team slot be side A?
-
-    If side A were always the lower lobby team-slot, the model keys on lobby
-    order — and in our data the lower slot wins only ~42% of games, so the
-    sequence model's t=0 prior (no events yet) sits at ~0.42 instead of 0.5.
-    Team-slot order is arbitrary, so we assign sides by a deterministic hash of
-    the match id; that balances ``label_a_win`` to ~0.5 and removes the spurious
-    order signal. Deterministic (not ``random``) so training and serving — which
-    both call this on the same ``match_id`` — always agree.
-
-    This is a *training-time* device only. Anything user-facing must un-flip it
-    back to "team A == lower team id" so it agrees with the pre-game model's
-    A/B labelling — see ``radarvan.winprob_inference.predict_over_time``.
-    """
+    """Stable per-match coin flip: should the *higher* team slot be side A?"""
+    # The lower slot wins only ~42% of games, and lobby order shouldn't be a signal.
+    # Hashed so training and serving agree. Un-flip it before showing anyone: team A is
+    # the lower team id.
     digest = hashlib.blake2b(str(match_id).encode(), digest_size=2).digest()
     return bool(digest[0] & 1)
 
 
 def record_from_replay(replay: EnhancedReplayV2) -> Record | None:
-    """Distil one replay into a compact, side-labelled event record.
-
-    ``None`` unless the replay has enhanced stats and exactly two human sides of
-    equal size with a decisive winner. ``label_a_win`` is the replay's own
-    verdict; the snapshot swaps in the app's (``app_label``).
-    """
+    """Distil one replay into a compact, side-labelled event record."""
+    # None unless two equal human sides with a decided winner.
     if replay.stats is None:
         return None
     humans = [p for p in replay.summary if p.team >= 0 and p.player_type == "Human"]
@@ -209,12 +183,8 @@ class Drop(StrEnum):
 
 
 def app_label(rec: Record, info: MatchInfo, has_override: bool) -> int | Drop:
-    """``label_a_win`` as the app shows the result, or why the match is unusable.
-
-    An admin override is ground truth, but cncstats' ``estimatedWinner`` guess is
-    not, and a replay whose own flags disagree with the app is dropped rather
-    than trusted either way.
-    """
+    """`label_a_win` as the app shows it, or why the match is unusable."""
+    # An override is ground truth; a replay that disagrees with the app is dropped.
     if info.winning_team == Team.NONE:
         return Drop.NO_WINNER
     if rec["win_method"] == "estimatedWinner" and not has_override:
@@ -234,10 +204,8 @@ def _git_sha() -> str | None:
             .decode()
             .strip()
         )
-    # Parens pinned, and the formatter told to leave them: PEP 758 makes the bare
-    # form valid on the app's 3.14 (ruff format rewrites to it unprompted), but
-    # this module is imported under the 3.13 training venv - no torch wheel for
-    # 3.14 - where it is a SyntaxError. Same constraint as radarvan/player_role.py.
+    # Keep the parens: this runs under Python 3.13, where the bare form is a
+    # SyntaxError.
     except (subprocess.CalledProcessError, FileNotFoundError):  # fmt: skip
         return None
 

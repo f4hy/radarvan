@@ -1,7 +1,4 @@
-"""Write the app's OpenAPI spec to a file without running the server.
-
-    uv run python scripts/dump_openapi.py <out.json>
-"""
+"""Write the OpenAPI spec without a server: scripts/dump_openapi.py <out.json>."""
 
 from __future__ import annotations
 

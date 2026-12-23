@@ -1,24 +1,6 @@
-"""Corpus-wide generals-power habits: what each player picks, and how the group differs.
-
-The read model behind `/api/power_stats/`. Selection lives here rather than in
-the route for the usual reason (`routes` -> `queries` -> `cache`), and because
-the group baseline and one player's rows have to be computed from the *same*
-pass - a baseline built separately would disagree with the rows it is supposed
-to explain the moment either side changed its filter.
-
-Where the numbers come from:
-
-- Per-match picks and activations are `MatchDetails.powers`, a projection
-  written when a match's details are derived (`radarvan.powers`). Nothing here
-  reads a replay.
-- The whole corpus is folded into `PowerIndex` in one pass, and only the
-  *counters* are kept. Holding every match's projection in memory instead would
-  cost tens of megabytes on a 512MB dyno to save a fold that takes milliseconds.
-
-A match whose details have not been derived yet simply contributes nothing;
-the payload reports how many matches did contribute so a thin page is legible
-rather than mysterious.
-"""
+"""Corpus-wide generals-power habits, folded from `MatchDetails.powers`."""
+# Only counters are kept: every match's projection would cost tens of MB. Matches
+# without derived details add nothing, so the payload says how many did.
 
 from __future__ import annotations
 
@@ -70,8 +52,7 @@ class Counts:
 
     games: int = 0
     minutes: float = 0.0
-    # Games in which the family was taken at all - the numerator of a pick
-    # *rate*, so it counts once however many levels of it were bought.
+    # Games in which the family was taken at all, however many levels were bought.
     picked: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     # Levels bought, across those games. Artillery Barrage taken to 3 is three
     # generals points, and telling that apart from a single level is most of
@@ -96,12 +77,7 @@ class Counts:
             self.uses[power] += n
 
     def minus(self, other: Counts) -> Counts:
-        """This minus `other`, for "the group except this player".
-
-        Subtraction rather than a second fold because every figure here is a
-        plain sum - which is also why the pick timing is carried as a total and
-        a count rather than a median.
-        """
+        """This minus `other`, for "the group except this player"."""
         out = Counts(
             games=self.games - other.games, minutes=self.minutes - other.minutes
         )
@@ -120,39 +96,22 @@ class Counts:
 
 @dataclass(slots=True)
 class PowerIndex:
-    """Every player's power counters, plus which powers are ever bought.
+    """Every player's power counters, plus which powers are ever bought."""
 
-    `purchasable` is observed, not assumed: a power that appears in the corpus
-    only as an activation and never as a pick is one a *building* grants (Spy
-    Satellite from the Strategy Center, Scud Storm from its own structure), and
-    showing it a "0% pick rate" would read as a choice nobody makes rather than
-    a choice nobody has.
-    """
+    # A power never bought comes from a building, so a "0% pick rate" would mislead.
 
     by_player: dict[tuple[str, General], Counts] = field(default_factory=dict)
     by_general: dict[General, Counts] = field(default_factory=dict)
     purchasable: set[str] = field(default_factory=set)
-    # Families that unlock a unit rather than a generals-panel power. Recorded
-    # as "never seen granting one" rather than "seen not granting one": the
-    # base and per-general spellings of Infantry Paradrop share a family name
-    # and disagree, and the one that puts a button on the panel wins.
+    # Families never seen granting a generals power, so they unlock a unit. Spellings of
+    # one family can disagree.
     grants_power: set[str] = field(default_factory=set)
     matches: int = 0
 
     @property
     def players(self) -> list[str]:
-        """The roster the page offers, most games first.
-
-        Restricted to `player_ids.HUMAN_NAMES` - the same canonical set
-        `player_stats.most_common_colors` builds identity colors from, so the
-        picker offers exactly the people the rest of the app treats as players.
-        A one-off guest or an unresolved alias is not someone you compare
-        habits for.
-
-        The *baseline* is deliberately not restricted this way: "everyone else
-        on this general" means everyone who played it, and dropping a guest's
-        games would narrow the comparison without making it more honest.
-        """
+        """The known players, most games first."""
+        # The baseline isn't restricted this way: it means everyone on the general.
         games: Counter[str] = Counter()
         for (player, _), counts in self.by_player.items():
             if player in player_ids.HUMAN_NAMES:
@@ -167,10 +126,8 @@ def _fold(index: PowerIndex, powers: MatchPowers) -> None:
         if player.general is General.UNRECOGNIZED:
             continue
         one = Counts(games=1, minutes=player.minutes)
-        # Group by *family*, not by the individual science: Paradrop 1/2/3 are
-        # one habit, and splitting them would compare a player's level-2 rate
-        # against a group rate diluted across three rows. Picks arrive in time
-        # order, so the first sighting of a family is the minute it was opened.
+        # By family, not science: Paradrop 1/2/3 are one habit. Picks are in time order,
+        # so the first is when it was opened.
         for pick in player.picks:
             science = generals_powers.resolve(pick.science_id, player.faction)
             family = science.family if science else f"Science #{pick.science_id}"
@@ -192,20 +149,9 @@ def _fold(index: PowerIndex, powers: MatchPowers) -> None:
 
 @derived(on=CORPUS, maxsize=3)
 def power_index(replay_manager: ReplayManager, coverage: int) -> PowerIndex:
-    """Fold every competitive match's powers projection into per-player counters.
-
-    Takes a `ReplayManager` rather than a corpus so the derivation binds to the
-    database-probed CORPUS token: this is one big query, and it should re-run
-    when matches land, not once per distinct game-format filter.
-
-    `coverage` is `count_cached_details(DETAILS_VERSION)` - the number of
-    matches whose details have actually been derived. It is a key param, not
-    decoration: CORPUS moves when *matches* change, and a cache warm changes
-    the answer without changing the corpus. Without it, the first call after a
-    DETAILS_VERSION bump (when the table is empty) would cache an empty index
-    and serve it until somebody played a game. It stops moving once the warm
-    finishes, so the steady state is a cache hit.
-    """
+    """Fold every competitive match's powers into per-player counters."""
+    # `coverage` is part of the key, because warming the details cache changes the
+    # answer without moving CORPUS.
     games = list(competitive_matches(replay_manager).values())
     rows = replay_manager.get_cached_powers_rows(
         [game.id for game in games], DETAILS_VERSION
@@ -222,12 +168,8 @@ def _rate(numerator: float, denominator: float) -> float:
 
 
 def _surprise(rate: float, group_rate: float, games: int) -> float:
-    """Binomial z of `rate` against `group_rate` over `games` observations.
-
-    Clamped away from a zero-variance baseline: a group rate of exactly 0 or 1
-    would otherwise divide by zero and rank a single deviation infinitely
-    surprising.
-    """
+    """Binomial z of `rate` against `group_rate` over `games` observations."""
+    # Clamped, or a group rate of 0 or 1 would divide by zero.
     p = min(max(group_rate, 0.05), 0.95)
     return (rate - p) / math.sqrt(p * (1 - p) / games)
 

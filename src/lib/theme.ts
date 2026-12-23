@@ -7,33 +7,11 @@ import {
 import { hoverShadowSx } from "./motion"
 
 /**
- * Central design tokens for the whole app — light AND dark.
- *
- * Surface hierarchy: a cool canvas (`background.default`) with cards floating
- * on it. The top bar is the paper color, frosted, so it reads as one frame
- * with the sidebar rather than a separate band (never blue, in either mode).
- *
- * Two color rules keep things consistent:
- *  1. Blue means "interactive" only (links, primary buttons, selected state).
- *  2. Win is green, loss is red — for single indicators (pills, dots, deltas).
- *     Import the constants below instead of hand-picking hexes so recharts
- *     (which can't read the MUI theme) stays in sync with MUI.
- *
- * The result/brand/chart hexes are mode-independent by design — they were
- * picked at a middle lightness specifically so the same value reads clearly
- * against both a light and a dark canvas; only the *surfaces* (backgrounds,
- * borders, ink) swap per mode.
- *
- * This is a single CSS-variables theme (`cssVariables: true`) covering both
- * color schemes, not two theme objects swapped on toggle: `theme.palette.*`
- * values resolve through CSS custom properties, so switching mode is a
- * `data-color-mode` attribute flip (`ColorModeContext.tsx`, via MUI's
- * `useColorScheme`) rather than a full Emotion re-render of the tree.
- * `colorSchemeSelector` is set to reuse that same attribute/selector that
- * `index.css`'s recharts dark-mode rules already key off of. Component style
- * overrides that can't go through `theme.palette` (raw one-off colors, not
- * semantic palette tokens) branch with `theme.applyStyles("dark", {...})`
- * instead of a JS `mode === "dark"` check, for the same reason.
+ * Design tokens for the whole app, light and dark. Blue means interactive,
+ * green means a win, red a loss. Use the constants below, not hand-picked
+ * hexes, so recharts matches MUI; they read well in both modes, and only
+ * surfaces change. One CSS-variables theme covers both, so branch with
+ * `theme.applyStyles("dark", …)`, not a JS check on the mode.
  */
 
 // Semantic result colors — the single source of truth for win/loss.
@@ -71,11 +49,8 @@ export const CHART_PALETTE = [
   "#3949ab",
 ]
 
-// Page ink and hairline borders for LIGHT mode. Exported because non-MUI code
-// needs them too (utils.playerPalette derives player chips from INK; recharts
-// can't read the theme) — the alternative is re-spelling `rgba(26, 34, 48, …)`
-// per call site. `INK_DARK` is the dark-mode equivalent for the same call
-// sites (a light ink on a dark canvas).
+// Text and border colours for light mode, exported for code that can't read the
+// theme (recharts, utils.playerPalette). `INK_DARK` is the dark one.
 export const INK = "#1a2230"
 export const INK_DARK = "#e7ebf2"
 export const BORDER_COLOR = "rgba(26, 34, 48, 0.10)"

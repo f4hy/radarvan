@@ -1,18 +1,5 @@
-"""Provider dispatch shared by every LLM-generated blurb in this package.
-
-Two features generate text through the same two providers with the same
-budget and the same failure modes - the pre-game hype
-(``matchup_commentary``) and the post-game recap (``postgame_summary``) -
-so the provider selection, the streaming Anthropic call, the Gemini
-interaction call, the empty-output guard, the usage logging and the Discord
-notification all live here once. A caller supplies a ``Prompt`` plus a
-``kind``/``label`` pair used purely for logging and the notification line.
-
-**Provider switch**: set env var ``COMMENTARY_PROVIDER`` to ``"anthropic"``
-or ``"gemini"``; defaults to ``DEFAULT_PROVIDER`` below. We're evaluating
-Gemini against Claude for this feature - same prompt/data either way, only
-the model call differs.
-"""
+"""Provider dispatch, retries and logging for every LLM blurb."""
+# COMMENTARY_PROVIDER picks "anthropic" or "gemini"; the prompt is the same.
 
 from __future__ import annotations
 
@@ -37,22 +24,13 @@ PROVIDER_ENV = "COMMENTARY_PROVIDER"
 # for now. Override per-process with COMMENTARY_PROVIDER=anthropic.
 DEFAULT_PROVIDER = "gemini"
 
-# Total output budget (thinking + final text), shared by both providers.
-# Generous on purpose: a high-history matchup can push the input well past
-# 100K tokens, and thinking at high effort sizes its reasoning to the data
-# it's given - a too-small budget gets consumed entirely by thinking,
-# leaving zero text (see the two _generate_with_* error messages). The
-# Anthropic call is streamed because a non-streaming request this large
-# risks the SDK's ~10-minute timeout guard.
+# Covers thinking plus text. Too small a budget is all spent thinking and returns no
+# text. Streamed, because the SDK times out large non-streaming requests.
 MAX_TOKENS = 16000
 
 
 class Prompt(NamedTuple):
-    """The exact system + user content that would be sent to the active LLM
-    provider - split out from the generate calls so it can be inspected (see
-    the prompt_preview routes) without spending a real call. Identical
-    regardless of which provider is active.
-    """
+    """The exact system and user content, separate so it can be previewed for free."""
 
     system: str
     user_message: str
@@ -83,8 +61,7 @@ def _notify_generated(
     output_tokens: int | None,
     text: str,
 ) -> None:
-    """Fired on every real LLM call (i.e. every cache miss - the routes only
-    reach generation when nothing was already saved)."""
+    """Notify on every real LLM call."""
     notify(
         "\n".join(
             [
@@ -168,9 +145,7 @@ def _generate_with_anthropic(prompt: Prompt, kind: str, label: str) -> str:
 
     text = "".join(block.text for block in response.content if block.type == "text")
     if not text:
-        # Most likely cause: max_tokens was consumed entirely by thinking
-        # before any text block was written - stop_reason/output_tokens
-        # pinpoint that without needing the full response dump.
+        # Usually max_tokens was all spent thinking; the usage logged here shows it.
         raise CommentaryGenerationError(
             f"model returned no text content (stop_reason={response.stop_reason!r}, "
             f"output_tokens={usage.output_tokens})"
@@ -242,12 +217,7 @@ def _generate_with_gemini(prompt: Prompt, kind: str, label: str) -> str:
 
 
 def generate(prompt: Prompt, *, kind: str, label: str) -> str:
-    """Run ``prompt`` through whichever provider COMMENTARY_PROVIDER selects.
-
-    ``kind`` ("matchup commentary", "post-game summary") and ``label`` (the
-    matchup it's about) only ever reach the logs and the Discord notification
-    - the model sees nothing but ``prompt``.
-    """
+    """Run `prompt` through the selected provider; `kind`/`label` are only logged."""
     with tracer.start_as_current_span(
         f"llm {kind}", attributes={"llm.kind": kind, "llm.label": label}
     ):

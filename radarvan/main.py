@@ -1,9 +1,4 @@
-"""FastAPI app construction.
-
-Route handlers live in radarvan.routes.*. This module composes them, wires
-middleware/exception handlers, and manages the app lifecycle (cache warming,
-S3 connection test). Scheduled jobs run on their own dynos - see radarvan.jobs.
-"""
+"""FastAPI app construction; handlers live in radarvan.routes."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -86,12 +81,9 @@ configure_tracing()
 
 PROTECTED = [Depends(verify_api_key)]
 
-# Middleware order matters. add_middleware prepends, so the LAST added is the
-# outermost. We want, outer→inner: CORS, RequestContext, GZip, RateLimit,
-# Session, RequestTags, app - so CORS decorates every response (including the
-# limiter's 429), request-id is bound before the limiter logs, the limiter
-# rejects just before app work, Session populates request.session, and
-# RequestTags reads it to tag the span.
+# Order matters: add_middleware prepends, so the last added is outermost. Outer to
+# inner: CORS, RequestContext, GZip, RateLimit, Session, RequestTags. CORS must cover
+# the limiter's 429, and RequestTags reads the session.
 app.add_middleware(RequestTagsMiddleware)
 app.add_middleware(
     SessionMiddleware,
@@ -123,22 +115,9 @@ app.add_middleware(
 async def handle_http_exception(
     request: Request, exc: StarletteHTTPException
 ) -> Response:
-    """The app's handler for *every* HTTPException - 404s from the StaticFiles
-    mount included - which additionally reports 401/403 to the notify webhook.
-
-    Registering it replaces FastAPI's built-in handler wholesale, hence the
-    delegation to `http_exception_handler` rather than building a response
-    here. Anyone adding custom behaviour for another status should extend this
-    function: a second `@app.exception_handler(StarletteHTTPException)` would
-    silently replace it, taking the auth notices with it.
-
-    Catching auth rejections here is what makes the reporting total -
-    dependencies.verify_api_key / require_admin_key / require_current_user /
-    require_admin_login, routes/bracket._require_tournament_admin and any
-    future check all raise, so none of them has to remember to notify. The
-    flip side is the invariant it rests on: a gate must *raise* 401/403, never
-    return one as a plain Response, or the rejection goes unreported.
-    """
+    """The handler for every HTTPException; also reports 401/403 to the webhook."""
+    # Extend this one: a second handler would silently replace it. A gate must *raise*
+    # 401/403, because a returned Response goes unreported.
     if exc.status_code in (401, 403):
         notify_auth_event(request, exc.status_code, str(exc.detail))
     return await http_exception_handler(request, exc)
@@ -201,12 +180,8 @@ app.include_router(map_upload.router)
 # the route handlers), so not behind the API key.
 app.include_router(bracket.router)
 
-# Admin actions the UI drives - the DebugData reparse button (ADMIN_LOGIN) and
-# every operational task the admin control panel runs (OPS_ADMIN). Gated on a
-# logged-in admin rather than an API key, since the browser only ships a
-# normal-tier key, and so included *without* verify_api_key for the same reason.
-# An admin-tier key still satisfies both gates, so curl and ops scripts keep
-# working against these paths unchanged.
+# Cookie-gated admin routes, so included without verify_api_key: browsers only hold a
+# normal-tier key.
 app.include_router(admin.session_router)
 app.include_router(files.session_router)
 app.include_router(maps.session_router)

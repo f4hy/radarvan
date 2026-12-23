@@ -1,10 +1,4 @@
-"""`team_stats.get_team_stats` - W/L records grouped by exact team roster.
-
-The module had no direct coverage: the smoke test calls `/api/team_stats/` and
-checks the response validates, which says nothing about whether the records are
-right. What is pinned here is the set of games a record is allowed to count, and
-the shape of the key it counts under.
-"""
+"""W/L records per exact team roster, and which games count."""
 
 import pytest
 
@@ -138,13 +132,7 @@ def test_groups_are_ordered_by_size_and_teams_by_games_played() -> None:
 
 
 def test_an_observer_changes_nothing() -> None:
-    """The invariant that has broken twice: a spectator is not a player.
-
-    The spectator carries a recognized general so that its *role* is the only
-    thing that can exclude it - a slot with no general would be dropped by a
-    parse-quality check and the test would pass for the wrong reason. A real
-    case of this counted a spectator's `won=False` slot as a team loss.
-    """
+    """The spectator has a real general, so only its role can exclude it."""
     plain = _series(5, team_one_wins=3)
     watched = [
         match(
@@ -196,12 +184,7 @@ def test_a_game_with_no_human_participants_is_skipped() -> None:
 
 
 def test_a_roster_that_disagrees_with_the_composition_is_skipped() -> None:
-    """The size check is made from the *roster*, not the declared composition.
-
-    A game can claim 2v2 while its slots say 2v1 - a disconnect before the
-    header was written, say. The team sizes that matter are the ones actually
-    played, so this must not produce a lopsided record.
-    """
+    """A game can claim 2v2 while its slots say 2v1; the slots decide."""
     games = _series(4, team_one_wins=4)
     mismatched = match(
         9951,

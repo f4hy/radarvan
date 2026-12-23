@@ -1,5 +1,4 @@
-"""Bracket write routes: tournament-admin gate, PATCH semantics, the 409
-reroute guard, reveal redaction and prediction locking."""
+"""Bracket writes: admin gate, PATCH, reroute guard, reveal and predictions."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta

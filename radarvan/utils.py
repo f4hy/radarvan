@@ -24,9 +24,7 @@ tracer = trace.get_tracer(__name__)
 
 
 def log_duration[F: Callable[..., Any]](func: F) -> F:
-    """
-    A decorator that logs the execution duration of the decorated function.
-    """
+    """A decorator that logs how long the function took."""
 
     @functools.wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -52,13 +50,8 @@ def duration_minutes(replay: EnhancedReplayV2) -> float:
     return (end - start).total_seconds() / 60.0
 
 
-# The one duration floor. A replay at or below this is a quit-out, a misclick or
-# a reconnect, not a game anyone played. It lives here, next to
-# `duration_minutes`, because every layer needs it - ingest, reparse, and the
-# listing query - and `utils` is the module they all already import. The four
-# call sites used to spell it independently ("< 2", "< 2", "< 2.0", "2.0") and
-# disagreed at the boundary: exactly 2.0 minutes registered a match row that
-# `list_matches`' `duration_minutes > cutoff` then hid from every listing.
+# The one duration floor: at or below this is a quit-out, not a game. Import it, don't
+# retype it, or a match can be stored that no listing shows.
 MIN_MATCH_MINUTES = 2.0
 
 
@@ -67,35 +60,22 @@ def is_long_enough(replay: EnhancedReplayV2) -> bool:
     return duration_minutes(replay) > MIN_MATCH_MINUTES
 
 
-# The community plays in US Eastern; the "game night" view groups late sessions
-# onto the evening they started. We convert the match's UTC instant to Eastern
-# (ZoneInfo handles the EST/EDT switch automatically) and roll the day boundary
-# forward to ~5am local, so games played into the early morning (e.g. a Saturday
-# night running to 1-2am Sunday) still count toward the night they began.
+# The group plays in US Eastern, and games up to ~5am count toward the evening before.
 GAME_NIGHT_TZ = ZoneInfo("America/New_York")
 _GAME_NIGHT_ROLLOVER_HOURS = 5
 
 
 def game_night_date(timestamp: int | float) -> datetime.date:
-    """Calendar date of the 'game night' a match belongs to.
-
-    `timestamp` is the replay's `time_stamp_begin` - a POSIX (UTC) epoch.
-    """
+    """The game night a match belongs to; `timestamp` is a UTC epoch."""
     instant = datetime.datetime.fromtimestamp(timestamp, tz=datetime.UTC)
     local = instant.astimezone(GAME_NIGHT_TZ)
     return (local - datetime.timedelta(hours=_GAME_NIGHT_ROLLOVER_HOURS)).date()
 
 
 def game_night_date_of(when: datetime.datetime) -> datetime.date:
-    """game_night_date for a datetime rather than a POSIX epoch.
-
-    For instants that aren't replay timestamps - e.g. a bracket match's
-    scheduled_at. A naive value is read as UTC, matching how every stored
-    timestamp in this app is written. Anything comparing against
-    ``MatchInfo.date`` must go through this, not ``.date()``: an 8pm Eastern
-    match is already the *next* UTC day, so a raw UTC date lands on a game
-    night that has no games in it.
-    """
+    """game_night_date for a datetime; a naive one is read as UTC."""
+    # Use this, never `.date()`, to compare with `MatchInfo.date`: 8pm Eastern is
+    # already the next UTC day.
     instant = when if when.tzinfo else when.replace(tzinfo=datetime.UTC)
     return game_night_date(instant.timestamp())
 
@@ -178,12 +158,8 @@ def is_observer(player_header: HeaderPlayer) -> bool:
 
 
 def is_competitor(player_header: HeaderPlayer) -> bool:
-    """True for a header slot that actually plays the game.
-
-    Spectators come through as type "H" like everyone else, so the H/C check
-    alone does not exclude them - a 1v1 watched by two spectators looks like
-    a four-player game without this.
-    """
+    """True for a header slot that actually plays the game."""
+    # Spectators have type "H" too, so that check alone lets them through.
     return not is_observer(player_header)
 
 

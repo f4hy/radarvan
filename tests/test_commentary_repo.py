@@ -1,8 +1,4 @@
-"""MatchupCommentaryRepo: durable cache round-trip and upsert behavior.
-
-Same in-memory-SQLite pattern as test_match_repo_race.py - a real Session
-against a real (if minimal) schema, no mocking of SQLAlchemy itself.
-"""
+"""MatchupCommentaryRepo round-trip and upsert, on in-memory SQLite."""
 
 import pytest
 from sqlalchemy import create_engine

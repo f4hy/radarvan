@@ -92,7 +92,7 @@ function prettyObjectName(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
 }
 
-// Unrecognized (-1) falls back to USA, as the old id-range test did.
+// Unrecognized (-1) falls back to USA.
 function factionColor(general: number): string {
   return FACTION_COLOR[generalFaction(general as General) ?? "USA"]
 }
@@ -629,11 +629,10 @@ const USAGE_BAND_HEIGHT = 8
 const USAGE_TICK_HEIGHT = 12
 const USAGE_MARKER_SIZE = 12
 
-/** Lab-report-style range indicator: 0 always anchors the left edge, a
- * shaded band marks the peer average +/-1 standard deviation, a tick labels
- * the peer median, and a dot marks where the player's own per-game rate
- * falls - reads at a glance instead of forcing a scan across a row of
- * numbers. */
+/**
+ * A range bar from 0: a band for the peer average ±1 standard deviation, a tick
+ * for the peer median, and a dot for this player.
+ */
 function ObjectUsageBar(props: { stat: ObjectUsageStat; markerColor: string }) {
   const { stat, markerColor } = props
 

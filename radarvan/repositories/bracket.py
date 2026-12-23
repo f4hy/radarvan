@@ -1,9 +1,4 @@
-"""Bracket tournament repository (1v1 double-elimination bracket).
-
-Only one BracketTournament row exists at a time; ``create`` replaces it.
-Match topology/routing lives in ``radarvan.bracket`` - this repo only
-persists the seeded entrant list and per-match date/best-of/score.
-"""
+"""The one current bracket's seeds and per-match results."""
 
 from datetime import datetime
 
@@ -34,14 +29,7 @@ def seed_to_name(tournament: BracketTournament) -> dict[int, str]:
 def resolve_from_states(
     tournament: BracketTournament, raw_states: dict[str, BracketMatchState]
 ) -> bracket.BracketResult:
-    """Derive the whole bracket from seeds + stored scores.
-
-    The single conversion from persisted rows into ``radarvan.bracket``'s pure
-    domain. Every caller that needs a resolved bracket goes through here - the
-    read endpoints and the tournament-game detector both did their own copy of
-    this, which meant a new ``MatchState`` field would have silently resolved
-    two different brackets.
-    """
+    """Derive the whole bracket from seeds and stored scores; the only place to."""
     return bracket.resolve_bracket(
         seed_to_name(tournament), states_from_rows(raw_states)
     )
@@ -57,10 +45,7 @@ class BracketRepo(BaseRepo):
     def create(
         self, players: list[tuple[int, str]], reveal_at: datetime | None = None
     ) -> BracketTournament:
-        """Replace any existing bracket with a fresh one for these seeded entrants.
-
-        ``players`` is a list of (seed, player_name) pairs.
-        """
+        """Replace any existing bracket; `players` is (seed, player_name) pairs."""
         existing = self.get_active()
         if existing is not None:
             self.session.delete(existing)
@@ -88,12 +73,8 @@ class BracketRepo(BaseRepo):
         return tournament
 
     def set_tournament_id(self, bracket_id: int, tournament_id: int) -> None:
-        """Attach this bracket to a durable ``Tournament`` row.
-
-        The link points *up* only: resetting the bracket deletes this row but
-        must never touch the Tournament or the TournamentGame links hanging
-        off it, which is why there's no cascade in that direction.
-        """
+        """Attach this bracket to a durable `Tournament` row."""
+        # Never cascade upward: resetting a bracket must not touch the tournament.
         tournament = self.session.get(BracketTournament, bracket_id)
         if tournament is None:
             raise ValueError(f"No bracket tournament with id {bracket_id}")
@@ -132,9 +113,7 @@ class BracketRepo(BaseRepo):
     def set_discord_event_id(
         self, tournament_id: int, match_id: str, discord_event_id: str | None
     ) -> None:
-        """Persist the Discord scheduled event id created/updated for a
-        match's ``scheduled_at`` - see ``discord_events.sync_match_event``,
-        called by the route just before this."""
+        """Persist the Discord event id for a match's `scheduled_at`."""
         row = self.session.get(BracketMatchState, (tournament_id, match_id))
         if row is None:
             raise ValueError(f"No bracket_match_state row for {match_id}")

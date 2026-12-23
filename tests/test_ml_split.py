@@ -1,10 +1,4 @@
-"""Temporal splitting, and the 1v1 routing exception.
-
-A plain temporal cut puts every tournament 1v1 in dev - the bracket is recent
-and the snapshot holds nothing else 1v1 - which trains the model on none of
-them and keeps "1v1" out of the train-only vocab. `temporal_split` routes them
-into train instead; these tests pin both halves of that.
-"""
+"""Temporal splitting, with 1v1s sent to train because nearly all are recent."""
 
 from datetime import date, datetime, timedelta
 

@@ -1,24 +1,6 @@
-"""Bring the database pointed at by DATABASE_URL to the alembic head.
-
-Run by the compose `migrate` service on every `docker compose up`.
-
-Why this exists instead of a plain `alembic upgrade head`: the migration chain
-cannot build the schema from nothing. `4efb2f28e765_initial_migration` is an
-empty `pass` -- alembic was introduced against an already-populated production
-database and stamped on top of it -- so every later revision ALTERs tables no
-revision ever created. Running the chain against an empty database fails on the
-first one (`DROP TABLE generals`).
-
-So there are two cases:
-
-* Database has an `alembic_version` table (a restored production snapshot, or a
-  local database this script already set up): run the migrations normally. This
-  is the path that matters -- it is how you test a new migration locally against
-  real data before it ever touches production.
-* Database is empty: create the schema straight from the ORM models
-  (`Base.metadata.create_all`) and `alembic stamp head`, so subsequent
-  migrations apply cleanly.
-"""
+"""Bring the database at DATABASE_URL to the alembic head."""
+# The migrations can't build a schema from nothing, so an empty database gets
+# `create_all` and a stamp; any other runs them normally.
 
 from __future__ import annotations
 

@@ -19,14 +19,9 @@ export interface IntervalRow {
 const TICK_STEPS = [0.02, 0.05, 0.1, 0.2, 0.25]
 
 /**
- * Win rates as a dot on a 95% Wilson interval, against the rate that counts
- * as average.
- *
- * A bar or radar from 0% draws 46% and 54% almost the same, and says nothing
- * about which of them a few more games could flip. Here the axis is zoomed to
- * the data and the whisker shows the uncertainty, so "really above average"
- * and "probably noise" look different. Colour follows `winRateTone`, the same
- * rule as `WinRateChip`.
+ * Win rates as dots on their 95% Wilson intervals, against the average. The
+ * axis is zoomed to the data, so real differences and noise look different.
+ * Colours follow `winRateTone`.
  */
 export default function WinRateIntervals(props: {
   rows: IntervalRow[]

@@ -1,49 +1,9 @@
-"""Generals-power identity: what a `PurchaseScience` order actually bought.
-
-The replay body records a power *pick* as ``PurchaseScience`` with a single
-bare integer argument (``14``, ``36``, ``62``) - no name, no faction. That
-integer is the index of the entry in the game's ``Science.ini``, offset by one
-(the engine's science list is 1-based; the file's first entry, ``SCIENCE_AMERICA``,
-is id 1). `SCIENCES` below is that file, transcribed.
-
-The offset was not assumed - it was verified against the corpus two ways, and
-both agree on every entry that either one can see:
-
-1. **Prerequisite chains.** ``SCIENCE_Paradrop2`` lists ``SCIENCE_Paradrop1`` as
-   a prerequisite, so id 17 must never be bought without id 16 first. Sweeping
-   ~580 matches, every multi-level family (Paradrop, A-10, Artillery Barrage,
-   Cash Hack, Frenzy, Rebel Ambush, Cash Bounty, Emergency Repair, the Paradrop
-   variants) shows exactly the chain the file predicts.
-2. **`RequiredScience` links.** ``SpecialPower.ini`` names the science each
-   power needs, so a power must never be *used* before its science is bought.
-   Sixteen such pairs survive that test with zero violations across the corpus
-   - id 14 -> Spy Drone, 16 -> Paradrop, 19 -> A-10, 27 -> Daisy Cutter,
-   36 -> Artillery Barrage, 45 -> Cash Hack, 56 -> Rebel Ambush, 65 -> Anthrax
-   Bomb, 66 -> Sneak Attack, 69 -> Emergency Repair, 72 -> Early Emergency
-   Repair, 83 -> Tank Paradrop, 90 -> Infantry Paradrop, 94 -> Air Force A-10,
-   and the Chem/Nuke variants.
-
-Two classes of id are deliberately *not* in the table:
-
-- **Unpurchasable sciences.** ``Science.ini`` marks several entries
-  ``SciencePurchasePointCost = 0``, which its own comment explains means "not
-  purchasable, NOT free" (Black Market Nuke, Crate Drop, the campaign-only
-  strikes). They can never appear in a ``PurchaseScience`` order, so an id that
-  lands on one means the mapping is wrong there rather than that someone bought
-  a campaign science - see `UNIDENTIFIED` below.
-- **Ids past the end of the file.** The corpus contains purchases at ids 75-77
-  and 97-99, beyond the 96 entries stock Zero Hour ships. Ids 75-77 are a
-  universal, rank-1, three-level chain that ~11% of players take as their very
-  first pick, and buying 75 always precedes that player's first use of the
-  power the stock file calls GPS Scrambler. Whatever the group's build adds
-  there, guessing a name would be worse than admitting we don't know one.
-
-`resolve` therefore returns None rather than a wrong name, and callers render
-the bare id. It also refuses to name a science whose faction disagrees with the
-player's: the tail of the file (the per-general blocks) is where a non-stock
-build is most likely to diverge, and a China player "buying" an Air Force
-science is the signature of exactly that.
-"""
+"""Generals-power identity: what a `PurchaseScience` order actually bought."""
+# The order carries only a 1-based index into the game's Science.ini, which `SCIENCES`
+# transcribes. The offset was checked against prerequisite chains across the corpus.
+# Not in the table: sciences with a 0 purchase cost (that means unpurchasable), and ids
+# past stock Zero Hour's 96, which the group's build adds.
+# `resolve` returns None rather than guess, including when the faction disagrees.
 
 from __future__ import annotations
 
@@ -59,14 +19,8 @@ class Science:
     """One purchasable entry of the game's science list."""
 
     key: str
-    # Display name with the level and the per-general variant stripped, so the
-    # three levels of Paradrop share one family and can be counted together.
-    #
-    # Taken from the *power the science grants*, not from the science's own key,
-    # so a pick and its activations land on the same row: the science is
-    # `SCIENCE_ChinaCarpetBomb` while the power is `SuperweaponChinaCarpetBomb`,
-    # and naming each from its own key put "China Carpet Bomb (picked 70%)" and
-    # "Carpet Bomb (18 uses)" on separate lines of the same table.
+    # The power's name without level or general, so a pick and its uses share a row.
+    # Taken from the power granted, since the science's own key can differ.
     family: str
     level: int
     # "America" / "China" / "GLA", or "" for the ones with no country
@@ -77,12 +31,7 @@ class Science:
     # "" for the base science, else the general it belongs to ("AirF", "Nuke",
     # "Infa", "Slth", "Chem", "Early", ...).
     variant: str
-    # True when some SpecialPower names this science as its `RequiredScience` -
-    # i.e. buying it puts a button on the generals panel. False for the ones
-    # that unlock a *unit* instead (Paladin Tank, Red Guard Training, Marauder
-    # Tank): still a generals point, but nothing to activate, so a page that
-    # showed them alongside powers with a blank usage column would read as
-    # broken rather than as a different kind of purchase.
+    # Whether the science grants an activatable power, rather than unlocking a unit.
     grants_power: bool = True
 
     @property
@@ -268,12 +217,7 @@ SCIENCES: dict[int, Science] = {
 
 
 def faction_of(faction_string: str) -> str:
-    """ "America" / "China" / "GLA" from a replay's `faction` string.
-
-    The replay spells a player's general as `FactionAmericaLaserGeneral` /
-    `FactionChina` / `FactionGLAToxinGeneral`; only the country half is a
-    science prerequisite.
-    """
+    """ "America", "China" or "GLA" from a replay's `faction` string."""
     rest = faction_string.removeprefix("Faction")
     for country in ("America", "China", "GLA"):
         if rest.startswith(country):
@@ -282,12 +226,8 @@ def faction_of(faction_string: str) -> str:
 
 
 def resolve(science_id: int, faction_string: str) -> Science | None:
-    """The science `science_id` names, or None when we can't be sure.
-
-    `faction_string` is the buyer's replay faction. A science whose country
-    prerequisite contradicts it is treated as unresolved rather than reported
-    under the wrong name - see the module docstring.
-    """
+    """The science `science_id` names, or None when we can't be sure."""
+    # `faction_string` is the buyer's; a mismatch counts as unresolved.
     science = SCIENCES.get(science_id)
     if science is None:
         return None
@@ -311,13 +251,8 @@ _WORD_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 
 def clean_power_name(raw: str) -> str:
-    """Strip per-general/faction prefixes and the SpecialPower/Superweapon tag.
-
-    The faction strip runs twice: once in `clean_object_name` to handle a
-    leading `China`/`America`/`GLA`, and again after the power-tag strip in
-    case removing it exposes a faction prefix (e.g.
-    ``Early_SuperweaponChinaCarpetBomb`` -> ``ChinaCarpetBomb`` -> ``CarpetBomb``).
-    """
+    """Strip general and faction prefixes and the SpecialPower/Superweapon tag."""
+    # The faction strip runs twice, since removing the tag can expose another prefix.
     cleaned = clean_object_name(raw)
     for prefix in _POWER_NAME_PREFIXES:
         if cleaned.startswith(prefix):
@@ -327,18 +262,9 @@ def clean_power_name(raw: str) -> str:
 
 
 def pretty_power_name(raw: str) -> str:
-    """`clean_power_name` with the camel case split into words for display.
-
-    Collapsing to the bare power name is deliberate: a general's own spelling
-    of a power (``AirF_SuperweaponSpectreGunship``) is the same power as the
-    base one to anyone comparing two players' habits, and keeping them apart
-    would split one row into several.
-    """
+    """`clean_power_name` split into words; every general's variant reads the same."""
     cleaned = clean_power_name(raw)
-    # A few powers carry the faction as a *suffix* rather than a prefix
-    # (``SuperweaponParadropAmerica``). Dropping it keeps the power's name equal
-    # to the science's ("Paradrop"), which is what lets a pick and its
-    # activations line up in one row.
+    # A few powers carry the faction as a suffix (`SuperweaponParadropAmerica`).
     cleaned = _FACTION_SUFFIX_RE.sub("", cleaned)
     return _WORD_BOUNDARY.sub(" ", cleaned) or raw
 
@@ -360,17 +286,10 @@ _GENERAL_BY_FACTION = {
 
 
 def general_of(faction_string: str) -> General:
-    """The `General` a replay's `faction` string names.
-
-    Separate from `utils.side_to_general`, which reads the *summary* `side`
-    field ("USA Lazr"); this reads `faction`, which is the only one of the two
-    a `PlayerSummaryV2` carries alongside the powers.
-    """
+    """The `General` a replay's `faction` string names."""
+    # `utils.side_to_general` reads the summary's `side` instead.
     return _GENERAL_BY_FACTION.get(faction_string, General.UNRECOGNIZED)
 
 
-# The powers that answer "where is he / what is he doing" rather than dealing
-# damage. Surfaced as their own rate because scouting cadence is the thing
-# people actually compare, and it is split across two names for USA (the Spy
-# Drone you drop and the Spy Satellite sweep) and a third for GLA.
+# Scouting powers, counted together because each faction's have different names.
 RECON_POWERS = frozenset({"Spy Drone", "Spy Satellite", "Radar Van Scan"})

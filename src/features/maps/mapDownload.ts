@@ -7,11 +7,8 @@ import {
 
 export type MapOption = { name: string; playerCount: number }
 
-// Every map with stored geometry (MapData row), flattened out of the
-// player-count groups `/api/maps_by_player_count` returns - the same set that
-// has a hosted `.map`/image in S3, so it's the right source for both search
-// and download. Deduped: a map only ever has one player count, but the
-// grouping shape allows repeats in principle.
+// Every map with stored geometry, which are the ones with a `.map` file to
+// download. Deduplicated, in case a map is in two player-count groups.
 export async function fetchMapOptions(): Promise<MapOption[]> {
   const { data: groups } = await getMapsByPlayerCountApiMapsByPlayerCountGet()
   const byName = new Map<string, number>()

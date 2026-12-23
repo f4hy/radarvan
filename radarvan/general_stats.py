@@ -32,16 +32,8 @@ GENERAL_VALUE_STAT_PREFIX = "__general_value_"
 def general_value_stats(
     games: list[MatchInfo], details: list[SuperlativeData]
 ) -> dict[General, tuple[int, int]]:
-    """Total value destroyed/lost per general across `games`.
-
-    Joins each match's per-player value totals (`details`, keyed by match_id -
-    see superlatives.superlative_data_from_details) back to the general that
-    player piloted in that match (`games`). Both lists are expected to cover
-    the same match set; details for matches missing from `games` (or vice
-    versa) are silently skipped. Scans every match's SuperlativeData, so this
-    is only cheap enough to run as part of the nightly superlatives recompute,
-    not live per-request - see computed_stats.recompute.
-    """
+    """Total value destroyed and lost per general across `games`."""
+    # Reads every match's details, so only for the nightly recompute.
     general_by_match: dict[int, dict[str, General]] = {}
     for g in games:
         general_by_match[g.id] = {
@@ -67,9 +59,7 @@ def general_value_stats(
 
 
 def value_stats_from_computed(stats: list[Statistic]) -> dict[General, tuple[int, int]]:
-    """Decode the `__general_value_*` rows persisted by the nightly recompute
-    (see computed_stats.recompute) back into the same shape
-    `general_value_stats` produces, for `get_generals_stats` to merge in."""
+    """Decode the nightly `__general_value_*` rows into `general_value_stats`' shape."""
     destroyed: dict[General, int] = {}
     lost: dict[General, int] = {}
     for s in stats:
@@ -129,21 +119,9 @@ def get_generals_stats(
 
 
 def get_general_matchups(games: list[MatchInfo]) -> GeneralMatchups:
-    """Actual record for every pair of generals that has faced off, across
-    whatever mix of formats `games` holds (the caller narrows by `gameFormat`
-    the same way `get_generals_stats` does).
-
-    For a 1v1 this is one winner-general-vs-loser-general sample per game. For
-    a team game it's every general on the winning side crossed with every
-    general on the losing side - a 2v2 contributes 4 samples, a 3v3 contributes
-    9 - which is the standard way to turn a team result into pairwise matchup
-    evidence (it's *within*-game correlated, unlike an independent draw, but
-    it's the same tradeoff `general_value_stats` and every other per-general
-    stat on this page already makes by crediting a team's win to each of its
-    generals). Same-general pairs (a mirror matchup) carry no A-vs-B signal
-    and are skipped. One row per unordered pair; the route/frontend fill in
-    both directions of the grid from it.
-    """
+    """The record for every pair of generals that has faced off, one row per pair."""
+    # A team game counts each winning general against each losing one, so a 3v3 adds 9
+    # samples. Mirrors are skipped.
     pair_wins: dict[tuple[General, General], list[int]] = defaultdict(lambda: [0, 0])
     for game in games:
         if game.is_dev or game.incomplete or game.winning_team < 1:

@@ -20,12 +20,8 @@ logger = structlog.get_logger(__name__)
 
 
 def reassign_1v1_teams(players: list[Player]) -> list[Player]:
-    """Reasign teams for 1v1s as players may be team less.
-
-    Only the two actual competitors get numbered; observers keep their
-    original teamless slot. Numbering every slot instead would spread a
-    spectated 1v1 across three or four teams and categorize it as an FFA.
-    """
+    """Give a 1v1's two players teams, as the lobby may have left them teamless."""
+    # Observers stay teamless, or a watched 1v1 would be categorized as an FFA.
     seats = itertools.count(1)
     return [
         p.model_copy(update={"team": str(next(seats))}, deep=True)

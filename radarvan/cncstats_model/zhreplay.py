@@ -64,9 +64,8 @@ class PlayerSummaryV2(BaseModel):
     ]
     color: str
     faction: str
-    # Whether the player was still flagged "hunted" when the game ended, and
-    # the frames of the latest flip in each direction. All three are
-    # `omitempty` on the wire (absent when false / zero), so they default.
+    # Hunted at game end, and the frames of the latest flips. Omitted on the wire when
+    # false or zero.
     hunted: bool = False
     hunted_frame: Annotated[int | None, Field(alias="huntedFrame")] = None
     unhunted_frame: Annotated[int | None, Field(alias="unhuntedFrame")] = None
@@ -127,10 +126,8 @@ class EnrichedStats(BaseModel):
     capture_events: Annotated[list[EnrichedCaptureEvent], Field(alias="captureEvents")]
     death_events: Annotated[list[statsfile.DeathEvent], Field(alias="deathEvents")]
     energy_events: Annotated[list[statsfile.EnergyEvent], Field(alias="energyEvents")]
-    # Nullable, not just defaulted: cncstats is Go, so a nil slice marshals to
-    # `null` rather than `[]` or an absent key, and a default only fires for a
-    # *missing* key. huntedEvents is nil for every replay whose stats predate
-    # statsVersion 3, so read it as `hunted_events or []`.
+    # Go marshals a nil slice as `null`, which a default doesn't catch: read as
+    # `hunted_events or []`.
     hunted_events: Annotated[
         list[statsfile.HuntedEvent] | None, Field(alias="huntedEvents")
     ] = None

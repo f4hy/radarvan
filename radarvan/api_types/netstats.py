@@ -70,11 +70,10 @@ class RosterSlot(BaseModel):
 
 
 class MatchNetstats(BaseModel):
-    """Everything the clients logged about one match, keyed by the match seed.
+    """What the clients logged about one match."""
 
-    `freezes` is one player's view (`freezes_view_slot`, the log that lists
-    every peer); each client logs only the waits it saw itself.
-    """
+    # Each client logs only the waits it saw; `freezes` is the view of
+    # `freezes_view_slot`.
 
     model_config = ConfigDict(populate_by_name=True)
 

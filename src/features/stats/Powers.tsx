@@ -316,13 +316,9 @@ function SignatureCard(props: { unusual: UnusualPick[] }) {
   )
 }
 
-/** The roster, as a one-of-N button set in each player's own identity color.
- *
- * A dropdown for eleven fixed names hides the roster behind a click and makes
- * comparing two people a two-step affair; the whole group fits on one row.
- * `ToggleButtonGroup` clones its direct children to inject selection state, so
- * the buttons are rendered inline rather than through a per-player wrapper
- * component - which also means the palette is computed without a hook.
+/**
+ * The roster as buttons in each player's colour. They are inline because
+ * `ToggleButtonGroup` clones its direct children to mark the selected one.
  */
 function PlayerPicker(props: {
   players: string[]

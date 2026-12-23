@@ -1,24 +1,8 @@
-"""Top-level MatchDetails orchestration.
-
-Builds the wire-shape `MatchDetails` returned by `/api/details/{match_id}` by
-pulling together the per-concern extractors:
-
-- APM / APM-over-time → `radarvan.apm`
-- time-series + first-blood → `radarvan.stats_extraction`
-- per-player build order → `radarvan.build_order`
-- timeline markers → `radarvan.timeline_events`
-- generals-power picks & activations → `radarvan.powers`
-- rank-5 / search-and-destroy timings → `radarvan.stats_extraction`
-
-Also owns the body-stream upgrade extraction (`events_from_replay`),
-per-player kill/loss aggregation, and the DB-bound loaders.
-"""
+"""Builds the `MatchDetails` served by `/api/details/{match_id}`, and caches it."""
 
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import json
 from collections import defaultdict
 from typing import NamedTuple
 
@@ -36,6 +20,7 @@ from .apm import apm_over_time, apms_from_replay
 from .build_order import build_order_from_replay
 from .cncstats_model.zhreplay import EnhancedReplayV2
 from .db_utils import DatabaseManager, ReplayManager
+from .derived.versions import schema_hash
 from .replay_helpers import clean_object_name
 from .stats_extraction import (
     milestone_timings_from_replay,
@@ -52,44 +37,16 @@ import structlog
 logger = structlog.get_logger(__name__)
 
 
-# Bump this when the *logic* of match_details_from_replay (or any extractor it
-# calls) changes the output WITHOUT changing the MatchDetails schema - e.g.
-# extracting more data into an existing field, or fixing a computation. Schema
-# changes (new/renamed/retyped fields) are caught automatically by the
-# model_json_schema hash below, so you do NOT need to bump this for those.
-# v2: APM excludes players with a near-zero active window
-# (apm.py:_MIN_ACTIVE_MINUTES), avoiding a divide-by-near-zero blowup.
-# v3: apm_over_time uses 10s windows (was 1-min) scaled to an APM rate.
-# v4: body-path APM excludes periodic "Checksum" engine heartbeats (an
-# _NON_ACTIONS typo, "Chunksum", had let them count as player actions).
-# v5: money/money_earned/money_spent time series drop rows identical to the
-# previous kept row (stats_extraction._drop_redundant_consecutive).
-# v6: player_summary excludes spectators by role (the prior
-# `s.team == Team.OBSERVER` check missed any whose summary team wasn't -1).
-# v7: timeline_events emits hunted/unhunted markers; MatchDetails gained
-# time_to_hunted (cncstats statsVersion 3 added stats.huntedEvents).
-# v8: uneven teams no longer get a win_prob_over_time curve. (A retrained model
-# needs no bump: winprob_inference.bundle_version() is part of the version.)
-# v9: income_by_source emits each (source, player)'s own plateau edges instead
-# of every source at every point of the shared grid.
-# v10: every stats_data series is capped at ~300 points (stride-thinned,
-# endpoints exact) - long games had 6k+, ~half a cached MatchDetails' memory.
-# v11: stats_data lines are simplified per player (RDP within 2px of the chart,
-# <=600 points) instead of stride-thinned; rows are sparse.
-# v12: income_by_source is simplified per player as one stacked band (RDP within
-# 0.5px) instead of a stride-thinned shared grid; rows are per player.
+# Bump when the logic of match_details_from_replay, or an extractor it calls, changes
+# the output without changing the schema. Schema changes and a retrained model are
+# picked up by themselves.
 _DETAILS_LOGIC_VERSION = 12
 
 
 def _compute_details_version() -> str:
-    """Stable id for the current MatchDetails definition + derivation logic.
-
-    Computed once at import - the schema is fixed for the life of the process.
-    """
-    schema_json = json.dumps(MatchDetails.model_json_schema(), sort_keys=True)
-    schema_hash = hashlib.sha256(schema_json.encode()).hexdigest()[:12]
+    """Id of the current MatchDetails schema, derivation logic and model."""
     model = winprob_inference.bundle_version()
-    return f"{_DETAILS_LOGIC_VERSION}-{schema_hash}-{model}"
+    return f"{_DETAILS_LOGIC_VERSION}-{schema_hash(MatchDetails)}-{model}"
 
 
 DETAILS_VERSION = _compute_details_version()
@@ -146,11 +103,8 @@ def api_player_summaries(
     buildings_lost: dict[str, dict[str, APIObjectSummary]] | None = None,
 ) -> list[APIPlayerSummary]:
     color_map = {p.name: p.color for p in replay.header.metadata.players}
-    # Classify from the header, the same authority every other observer check
-    # uses - the summary's own team field carries 0 for most spectators, so a
-    # Team.OBSERVER test here silently let them through. Matched by name
-    # because summary order is not header order (see CLAUDE.md); spectator
-    # header slots always carry a name, unlike AI slots.
+    # By role from the header: the summary's team is 0 for most spectators. By name,
+    # because the summary isn't in header order.
     observer_names = {
         s.name
         for s in MatchRoster.from_header_players(
@@ -201,15 +155,7 @@ def api_player_summaries(
 def load_match_details(
     match_id: int, replay_manager: ReplayManager
 ) -> MatchDetails | None:
-    """Resolve MatchDetails for one match through the durable, versioned DB cache.
-
-    On a cache hit at the current DETAILS_VERSION we return the small persisted
-    projection without re-reading or re-validating the multi-MB S3 replay. On a
-    miss we recompute from the S3 JSON and write the result back, so every
-    caller (the /api/details + /api/build_orders endpoints via
-    `cache.details_from_id`, and the superlatives / bulk loaders here) shares
-    one warm cache. Returns None if the match isn't found.
-    """
+    """MatchDetails for one match through the durable cache, or None if not found."""
     from . import replay_files
 
     cached = replay_manager.get_cached_details(match_id, DETAILS_VERSION)
@@ -236,11 +182,8 @@ class BackfillResult(NamedTuple):
 def backfill_stale_details(
     replay_manager: ReplayManager, max_to_update: int
 ) -> BackfillResult:
-    """Rebuild details rows that are missing or at an old DETAILS_VERSION, newest first.
-
-    Serial on purpose: each rebuild parses a multi-MB replay, so running them
-    concurrently is a memory spike for no gain on a one-core dyno.
-    """
+    """Rebuild missing or outdated details rows, newest first."""
+    # Serial on purpose: each rebuild parses a multi-MB replay on a small dyno.
     updated = skipped = failed = 0
     for match_id in replay_manager.list_stale_details_match_ids(
         DETAILS_VERSION, max_to_update
@@ -301,11 +244,8 @@ async def load_many_match_details(
     *,
     without_series: bool = False,
 ) -> list[MatchDetails]:
-    """Details for many matches, in `match_ids` order, skipping ones that can't load.
-
-    Cache hits come back in one query; only misses take the per-match S3 parse.
-    `without_series` leaves the chart series empty on hits (misses return them).
-    """
+    """Details for many matches, in `match_ids` order, skipping any that can't load."""
+    # `without_series` empties the chart series on cache hits only.
     cached = await asyncio.to_thread(
         load_cached_details_threadsafe,
         match_ids,
@@ -329,17 +269,8 @@ async def load_many_match_details(
 def load_kill_data_batch_threadsafe(
     match_ids: list[int], db_manager: DatabaseManager
 ) -> dict[int, tuple[list[KillEventOutput], list[APIPlayerSummary]]]:
-    """Load kill_events + player_summary for many matches in one DB round trip.
-
-    Far cheaper than load_many_match_details when a caller only needs those
-    two fields across many matches (e.g. head_to_head's
-    value_destroyed_by_match, which can span hundreds of matches for a
-    long-running matchup): skips validating build_orders/apm_over_time/
-    timeline_events/stats_data/etc., and - more importantly, since the DB here
-    is a remote RDS instance - batches into a single query instead of one
-    round trip per match. Matches with no cached details row are silently
-    omitted rather than falling back to a full per-match recompute.
-    """
+    """Kill events and player summaries for many matches, in one query."""
+    # Matches with no cached row are omitted, not recomputed.
     from .db_utils import ReplayManager as _ReplayManager
 
     try:
@@ -354,8 +285,7 @@ def load_kill_data_batch_threadsafe(
 async def load_many_kill_data(
     match_ids: list[int], db_manager: DatabaseManager
 ) -> dict[int, tuple[list[KillEventOutput], list[APIPlayerSummary]]]:
-    """Async wrapper around load_kill_data_batch_threadsafe (one query, run
-    off the event loop)."""
+    """`load_kill_data_batch_threadsafe`, off the event loop."""
     return await asyncio.to_thread(
         load_kill_data_batch_threadsafe, match_ids, db_manager
     )

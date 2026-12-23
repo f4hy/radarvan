@@ -23,20 +23,14 @@ import {
 } from "./routes"
 import theme from "./lib/theme"
 
-// Preserves whatever preference was stored under the pre-MUI-cssVariables
-// color mode context, so migrating doesn't reset anyone's saved theme.
+// The key visitors' browsers already store their preference under.
 const MODE_STORAGE_KEY = "radarvan-color-mode"
 
 /**
- * The app routed on `?page=<slug>` before it had a router, and those links were
- * built to be pasted into chat — so they exist, in Discord scrollback, forever.
- * This translates one into its path form, carrying the rest of the query string
- * (`date`, `player`, `player1`/`player2`) across untouched.
- *
- * `replace` so the legacy URL doesn't sit in history as a step to go Back to.
- * An unknown `?page=` value falls through to the default page rather than the
- * not-found screen: it is more likely a slug this app renamed than a typo, and
- * the visitor came from a link somebody else wrote.
+ * Redirects a `?page=<slug>` link, still common in Discord history, to its
+ * path, keeping the rest of the query. `replace` keeps the old URL out of
+ * history. An unknown slug goes to the default page, since the visitor followed
+ * someone's link.
  */
 function LegacyPageRedirect() {
   const [params] = useSearchParams()

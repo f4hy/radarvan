@@ -1,10 +1,4 @@
-"""The records added to, and reshaped on, the Records page.
-
-Covers who is allowed to hold a record (`holds_records`), the corpus-derived
-records that need no match details (streaks, attendance, duos, rating peaks,
-upsets), the duration floor on the efficiency records, and the
-superweapon/tech records read off the timeline.
-"""
+"""The Records page: who may hold a record, and what each one counts."""
 
 from datetime import date
 
@@ -53,23 +47,13 @@ def test_known_humans_hold_records(name: str) -> None:
 
 @pytest.mark.parametrize("name", ["HardArmy", "TacticalAI", "MediumArmy", "EasyArmy"])
 def test_no_ai_holds_a_record(name: str) -> None:
-    """The old check was a one-name blocklist ("HardArmy"), which is why
-    "Tactical AI" ended up holding "Worst Record (30d)" on the live page."""
+    """Whatever the AI is called."""
     assert not holds_records(name)
 
 
 @pytest.mark.parametrize("name", ["Dynamics", "MisterHoncho", "Gorn.v.131"])
 def test_no_stranger_holds_a_record(name: str) -> None:
-    """A scraped pickup game passes the competitive filter as long as each team
-    has one group member, so passers-by reach the records pass. Two of them
-    held "Highest APM" and "Fastest to Rank 5". The caster account is here for
-    the same reason - it is a name, not a role, that gives it away.
-
-    The two original names here were "domi" and "[OoE]ExCaL^", who have since
-    been adopted as guests (`player_ids.PLAYER_NAME_MAPPING`) and so are group
-    members entitled to records. They only kept passing as strangers because
-    the raw spellings are not the canonical ones `holds_records` is given.
-    """
+    """Strangers and casters pass the competitive filter in pickup games."""
     assert not holds_records(name)
 
 
@@ -89,8 +73,7 @@ def test_longest_losing_streak_is_the_longest_run_of_losses() -> None:
 
 
 def test_a_win_ends_a_losing_streak() -> None:
-    """Two runs of three losses either side of a win is a streak of three, not
-    six - the win has to reset the loss counter as well as start a win one."""
+    """Three losses, a win, three losses is a streak of three, not six."""
     games = [
         match(1, day=1),
         match(2, day=2),
@@ -106,14 +89,8 @@ def test_a_win_ends_a_losing_streak() -> None:
 
 
 def test_watching_does_not_extend_a_losing_streak() -> None:
-    """A spectator's slot carries won=False. Reading every slot rather than the
-    roster's competitors is the bug that has already booked casters a loss
-    twice; the losing streak is a third place it would land.
-
-    Skip wins all three of his own games, then watches three between other
-    people. If the observer slot counted, he would leave with a streak of
-    three losses instead of none.
-    """
+    """Skip wins his three games, then watches three: no losing streak."""
+    # A spectator's slot has won=False, so reading every slot would count it.
     played = [match(i, day=i) for i in range(1, 4)]
     watched = [
         match(
@@ -220,14 +197,8 @@ def test_a_duo_is_only_counted_on_the_same_team() -> None:
 
 
 def test_no_record_exposes_a_rating_level() -> None:
-    """Ratings are admin-only (see CLAUDE.md): the Records page is public, so a
-    record may report a rating *change* but never a rating. An all-time peak
-    record lived here briefly and had to come out.
-
-    Guarded by feeding the peaks a sentinel no other stat could produce and
-    asserting it reaches no card, rather than by naming the record that was
-    removed - the next one to reach for `ordinal_high` fails here too.
-    """
+    """The Records page is public, so it may show a rating change, not a rating."""
+    # The peaks get a sentinel value, which must reach no card.
     from radarvan import superlatives
 
     games = [match(i, day=1 + i % 20) for i in range(1, 26)]
@@ -307,8 +278,7 @@ def _efficiency_details(match_id: int, *, units: int, name: str = "Skip"):
 
 
 def test_match_records_name_one_human_player() -> None:
-    """These used to be whole-match sums with no holder, and "Most XP Earned"
-    was eight players each at the 5,000 cap."""
+    """One player's match, not a whole-match total."""
     from radarvan.superlatives import get_activity_stats, get_money_stats
 
     details = [
@@ -349,8 +319,7 @@ def _summary(*, name: str, won: bool, units_created_count: int):
 
 
 def test_a_rage_quit_win_is_not_an_efficiency_record() -> None:
-    """Every efficiency record was one of these before the floor: "Fewest Units
-    to Win" was 2, in the same match as "⚡ Shortest 4v4" (2m01s)."""
+    """A win in two minutes needs few units, but isn't efficient."""
     quit_game = match(1, day=1, duration_minutes=2.0)
     real_game = match(2, day=2, duration_minutes=30.0)
     infos = {g.id: g for g in (quit_game, real_game)}
@@ -413,9 +382,7 @@ def _event(
 
 
 def test_only_base_superweapons_count_as_a_launch() -> None:
-    """The timeline tags EMP, anthrax and the Spectre gunship
-    "superweapon_activated" too, so the chart can mark them - but they are
-    generals-panel powers, not superweapons."""
+    """EMP, anthrax and gunships are tagged the same, but are generals powers."""
     data = _details_with_events(
         1,
         [
@@ -530,12 +497,11 @@ def test_no_events_no_superweapon_or_tech_records() -> None:
     assert get_tech_capture_stats(infos, details, COMPUTED_AT) == []
 
 
-# --- what was removed ------------------------------------------------------
+# --- money -----------------------------------------------------------------
 
 
 def test_only_one_money_podium_survives() -> None:
-    """Career money *spent* used to get a podium beside career money collected
-    and always named the same three players in the same order."""
+    """Spending ranks the same players as collecting."""
     from radarvan.superlatives import get_money_stats, get_player_money_stats
 
     details = [

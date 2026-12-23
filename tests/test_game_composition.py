@@ -1,9 +1,4 @@
-"""Pure-function tests for radarvan.game_composition.
-
-Covers the snake->camel alias helper, the game-type categorizer across its
-branches (1v1, 2v2, comp-stomp, and the team-0 = observers rule), and the
-competitive-game filter.
-"""
+"""radarvan.game_composition: game types and the competitive filter."""
 
 from collections.abc import Sequence
 
@@ -18,11 +13,7 @@ from radarvan.player_role import PlayerRole
 
 
 def _categorize(players: Sequence[tuple[int, str]]) -> GameComposition:
-    """(team, "H"/"C") pairs -> composition, via the roster.
-
-    The old PlayerAdapter shape carried no notion of a spectator, so every
-    slot here is a competitor; observer cases live in test_player_role.
-    """
+    """(team, "H"/"C") pairs -> composition; observers are in test_player_role."""
     return MatchRoster(
         RosterSlot(
             name="",
@@ -104,11 +95,7 @@ def test_team_zero_players_ignored_for_game_type() -> None:
 
 
 def test_1v1_with_spectators_is_still_1v1() -> None:
-    # A bracket 1v1 played with observers in the lobby: the two competitors
-    # sit on teams of their own and the spectators land on team 0. Judging
-    # "everyone in a solo team = FFA" on the spectator slots too used to send
-    # these to FFA, which dropped them out of head-to-head and the bracket's
-    # played-games list.
+    # A 1v1 with observers on team 0 is still a 1v1, not an FFA.
     for n_spectators in (1, 2, 3):
         comp = _categorize([(2, "H"), (3, "H")] + [(0, "H")] * n_spectators)
         assert comp.category == "1v1", f"{n_spectators} spectators"
@@ -120,9 +107,7 @@ def test_1v1_with_spectators_is_still_1v1() -> None:
 
 
 def test_ffa_with_spectators_is_still_ffa() -> None:
-    # The flip side: three or more real solo teams stay an FFA no matter how
-    # many team-0 spectators are watching. Two spectators used to make the
-    # largest "team" size 2 and turned this into a 1v1v1.
+    # And an FFA stays one however many team-0 spectators are watching.
     for n_spectators in (1, 2):
         comp = _categorize([(1, "H"), (2, "H"), (3, "H")] + [(0, "H")] * n_spectators)
         assert comp.category == "FFA", f"{n_spectators} spectators"

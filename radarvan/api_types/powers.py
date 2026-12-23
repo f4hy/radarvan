@@ -8,12 +8,7 @@ from .common import General, Minute, SmallRate
 
 
 class PowerRow(BaseModel):
-    """One power, for one player, on one general - against the group baseline.
-
-    The baseline is every *other* player on the same general, not the whole
-    group including this player. With a roster this small, leaving someone in
-    their own comparison flattens exactly the signal the row exists to show.
-    """
+    """One player's use of one power on one general, against everyone else on it."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -33,8 +28,7 @@ class PowerRow(BaseModel):
     group_avg_pick_minute: Minute | None = Field(
         default=None, alias="groupAvgPickMinute"
     )
-    # Mean number of levels bought in the games this was taken (1.0 = never
-    # upgraded past the first). None when never taken.
+    # Mean levels bought when taken (1.0 = never upgraded). None when never taken.
     avg_levels: SmallRate = Field(alias="avgLevels")
     group_avg_levels: SmallRate = Field(alias="groupAvgLevels")
     uses: int
@@ -61,12 +55,7 @@ class GeneralPowers(BaseModel):
 
 
 class UnusualPick(BaseModel):
-    """A pick rate that stands out from the rest of the group.
-
-    `surprise` is the gap in pick rate scaled by how much evidence there is for
-    it - a binomial z-score against the group's rate. It exists so one game of
-    something odd doesn't outrank a habit held over thirty.
-    """
+    """A pick rate that stands out; `surprise` is its z-score against the group."""
 
     model_config = ConfigDict(populate_by_name=True)
 

@@ -118,8 +118,8 @@ def _matches(
 
 class TestFavoriteScoring:
     def _three_player_data(self) -> list[ProfileMatchData]:
-        """12 games, all USA. A builds 4 Quads/game vs peers' 1; everyone
-        builds 10 Tanks/game; A builds 30 workers/game (raw max by far)."""
+        """12 USA games: A builds 4 Quads each to peers' 1; all build 10 Tanks."""
+        # A also builds 30 workers a game, the raw maximum by far.
         games = []
         for _ in range(12):
             games.append(
@@ -208,10 +208,8 @@ class TestFavoriteScoring:
         assert "A" not in compute_favorites(agg, ObjectCategory.UNITS)
 
     def test_nameless_cross_faction_object_falls_back_to_usage_dominance(self) -> None:
-        # "Upgrade_StealthComanche" carries no faction word at all (Comanche
-        # is a USA unit, but its name doesn't say "America"), so the name
-        # check can't catch a China player using it via a captured Airfield.
-        # Usage dominance must still exclude it: 24 America uses vs 6 China.
+        # "Upgrade_StealthComanche" has no faction word, so only usage dominance (24
+        # America, 6 China) excludes it for a China player.
         games = []
         for _ in range(24):
             games.append(
@@ -240,11 +238,8 @@ class TestFavoriteScoring:
         assert "A" not in favorites
 
     def test_genuinely_neutral_nameless_object_excluded_from_everyone(self) -> None:
-        # No faction word AND no usage-dominant faction (used evenly across
-        # every faction that plays it): not attributable to any one general,
-        # so it can't be anyone's favorite - matches how powers already
-        # behave. A2/B2/C2 give each general a peer so the peer-count gate
-        # doesn't hide the faction check being exercised.
+        # No faction word and no dominant faction, so it can't be anyone's favorite.
+        # A2/B2/C2 are peers, so the peer-count gate doesn't hide the check.
         games = []
         for _ in range(20):
             games.append(
@@ -290,13 +285,11 @@ class TestFavoriteScoring:
 
 
 class TestDamageDealt:
-    """aggregate_damage / compute_top_damage_dealer / compute_damage_favorites
-    / _damage_by_unit_totals - the kill_events-sourced counterpart to
-    TestFavoriteScoring's build-count favorites."""
+    """Damage from kill_events, the counterpart of TestFavoriteScoring."""
 
     def _three_player_data(self) -> list[ProfileMatchData]:
-        """12 games, all USA. A deals $2000/game with the Quad (peers deal
-        $500/game); everyone deals $1000/game with the common Crusader."""
+        """12 USA games: A deals $2000 each with the Quad to peers' $500."""
+        # Everyone deals $1000 a game with the common Crusader.
         games = []
         for _ in range(12):
             games.append(
@@ -462,11 +455,8 @@ class TestAversions:
         assert not compute_aversions(agg, ObjectCategory.UNITS).get("A")
 
     def test_nameless_cross_faction_upgrade_is_not_an_aversion(self) -> None:
-        # Same Comanche-upgrade scenario as the favorites test (70/30 USA-
-        # dominant, clears the 65% threshold), checking the aversion side:
-        # China peers who occasionally get it via a captured Airfield must
-        # not make "never gets it" an aversion for other China players,
-        # since it isn't a China-general thing at all.
+        # The Comanche upgrade again, as an aversion: China peers who captured it must
+        # not make "never gets it" count.
         games = []
         for _ in range(70):
             games.append(
@@ -494,10 +484,8 @@ class TestAversions:
         assert not compute_aversions(agg, ObjectCategory.UPGRADES).get("A")
 
     def test_foreign_dominant_power_is_not_an_aversion(self) -> None:
-        # Laser-guided missiles is a USA unit ability; China players only use
-        # it via gifted units. Even when China peers gift-use it above the
-        # rate floor, a China player who never does must not get it as an
-        # aversion (the power's usage is USA-dominant).
+        # A USA ability China only gets through gifts, so never using it isn't an
+        # aversion.
         power = {"SpecialAbilityMissileDefenderLaserGuidedMissiles": 1}
         games = []
         for _ in range(40):
@@ -672,10 +660,8 @@ class TestComputeAllProfiles:
         assert profiles == {}
 
     def test_favorites_ignore_below_threshold_peers(self) -> None:
-        # Guest plays only 5 games but builds a Quad Cannon every game -
-        # an extreme, unrepresentative rate. A and B are the active (>=20
-        # games, satisfying the default min_peer_games too) population;
-        # Guest must not set their peer bar.
+        # Guest's extreme rate over 5 games must not set the bar for A and B, the active
+        # players.
         games = []
         for _ in range(20):
             games.append(

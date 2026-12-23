@@ -1,12 +1,10 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## You are the maintainer
 
 You own this repo's long-term health, not just the task in front of you. Write code that the next session, reading it cold, can understand and change safely.
 
-- **Leave it better than you found it.** Within code you touch: delete dead code and unused helpers, collapse duplication into the existing shared module, shorten legacy docstrings, and fix names that mislead.
+- **Leave it better than you found it.** Within code you touch: delete dead code and unused helpers, collapse duplication into the existing shared module, and fix names that mislead.
 - **Keep the guidance true.** When a change makes this file, a `.claude/skills/` skill, or a repo doc (`LOCAL_DEV.md`, `ENVIRONMENT.md`, …) stale or wrong, update it in the same change. Add a rule here only when it's non-obvious and durable; prune ones that no longer hold.
 - **Prefer the boring, existing pattern.** Reuse the repo's established modules, caches and route/query split before inventing a new abstraction; one way to do a thing beats two.
 - **Report debt you don't fix.** If you notice a larger structural problem outside the task's scope, name it in your final report with where it lives and a suggested fix — don't silently expand the task to cover it.
@@ -16,7 +14,7 @@ You own this repo's long-term health, not just the task in front of you. Write c
 
 `make help` lists every target. `make all` — format + auto-fix lint + type-check **both** Python and TypeScript; run this before pushing.
 
-**Client codegen**: `make gen-client` (`./gen_client.sh`) regenerates the TypeScript client in `src/api/` from the OpenAPI spec, built offline by `scripts/dump_openapi.py` — no server needed. Always use it (it pins `@hey-api/openapi-ts` and the TypeScript it needs; config in `openapi-ts.config.mjs`). Never hand-edit `src/api/` (auto-generated); CI's `make client-check` fails if it's stale. Usage patterns are in `src/CLAUDE.md`.
+**Client codegen**: `make gen-client` (`./gen_client.sh`) regenerates the TypeScript client in `src/api/` from the OpenAPI spec, with no server needed. Never hand-edit `src/api/`; CI's `make client-check` fails if it's stale. Route and Pydantic-model docstrings are part of the spec, so editing one needs a regenerate too. Usage patterns are in `src/CLAUDE.md`.
 
 ## Dev workflow
 
@@ -33,9 +31,9 @@ See `ENVIRONMENT.md` for environment variables.
 
 ## Architecture
 
-Backend lives in `radarvan/` — the layout is self-describing, read the module you need. What isn't obvious from the file itself:
+The backend is `radarvan/`. What isn't obvious from the code itself:
 
-- **`api_types/` is the canonical wire schema** (a package, one module per domain — `players.py`, `matches.py`, `bracket.py`, etc.). TS types are generated from the resulting OpenAPI spec, so change the Pydantic model, not the generated client.
+- **`api_types/` is the canonical wire schema**: change the Pydantic model, never the generated TS types.
 - **`cncstats_model/zhreplay.py`'s `EnhancedReplayV2` is the replay type** — the wire model for cncstats' parsed JSON.
 - **Prefer the specific repo in `repositories/`** over the `ReplayManager` facade in `db_utils.py`; the facade exists for legacy callers.
 - **`main.py` is app composition only** (middleware order, router registration, lifespan, the global exception handler, static serving). Handlers go in `routes/`.
@@ -48,12 +46,12 @@ Data flow: replays arrive by scheduled scrape or `POST /api/upload_replay` → c
 
 ## Python conventions
 
-- **This is Python 3.14** (`requires-python = ">=3.14"`). Unparenthesized `except ValueError, TypeError:` is valid — [PEP 758](https://peps.python.org/pep-0758/) — and `ruff format` actively rewrites the parenthesized form to it. That is correct, current code: do not "fix" it back, and never report it as a syntax error.
-- **Exception: any `radarvan/` module reachable from `ml/` must stay parseable by Python 3.13** (torch has no 3.14 wheel; training runs in `.venv-ml`). There, PEP 758's bare form *is* a SyntaxError — keep those `except` clauses parenthesized and tagged `# fmt: skip` (`player_role.py` is the live example). Many modules open with `from __future__ import annotations` for the same reason (PEP 649 only defers annotation evaluation by default on 3.14+) — that's repo-wide and load-bearing; don't add a comment re-explaining it in individual files.
+- **This is Python 3.14** (`requires-python = ">=3.14"`). Unparenthesized `except ValueError, TypeError:` is valid ([PEP 758](https://peps.python.org/pep-0758/)), and `ruff format` writes it that way. Don't "fix" it or report it as a syntax error.
+- **Exception: any `radarvan/` module reachable from `ml/` must stay parseable by Python 3.13** (torch has no 3.14 wheel; training runs in `.venv-ml`). There the bare form *is* a SyntaxError, so keep the parentheses and tag them `# fmt: skip` (as in `player_role.py`). `from __future__ import annotations` is needed for the same reason; keep it, without a comment.
 - **Never use `TYPE_CHECKING`** — resolve circular imports by moving code to a module that already has access to all needed types.
 - **Never mutate function inputs** — return new values (`model_copy(update=...)` for Pydantic).
 - camelCase wire aliases with `populate_by_name`. Don't add `slots=True` to a `BaseModel`'s `ConfigDict` expecting a memory win — it's silently ignored for `BaseModel`.
-- **Default to short minimal comments, and no multi-line docstrings.** Add a comment only for something that would still be non-obvious to someone reading this code cold on an unrelated task — a hidden constraint, a subtle invariant, a workaround for a specific bug — not what the code does or why *this task* touched it. If it would age out the moment the current task is forgotten, it doesn't belong in the source.
-- **This rule beats the surrounding code.** Roughly 60% of existing docstrings here are multi-line, some 30+ lines; that is legacy, not the house style, and "match the surrounding idiom" does not apply to comment length. Match the neighbours on naming and structure, never on verbosity — write the short version next to the long ones. Shorten what you touch; don't expand to fit.
+- **Comments and docstrings say what is true now, briefly.** Docstrings are one line. Add a `#` comment under one only for what someone reading the code cold would get wrong: a hidden constraint, a subtle invariant, a workaround. Never tell history (what it replaced, which bug prompted it, what was measured on the way): that belongs in the commit message. The same goes for TypeScript, tests, this file and the skills.
+- The module docstrings of the ML scripts are their `--help` text; keep the run command in a comment below.
 
-Docs elsewhere in the repo: `auth.md` (Discord OAuth setup), `SYNERGY_METHODOLOGY.md`, `docs/wrapped.md` (yearly Wrapped), `ml/model_design.md`, `LOCAL_DEV.md`. `radarvan/api_types/` is the source of truth for the wire format.
+Docs elsewhere in the repo: `auth.md` (Discord OAuth setup), `SYNERGY_METHODOLOGY.md`, `ml/model_design.md`, `LOCAL_DEV.md`, `docs/mapparse.md` (the committed map-parser binary).

@@ -9,7 +9,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAPPARSE = REPO_ROOT / "mapparse"
-README = REPO_ROOT / "README.md"
+PROVENANCE = REPO_ROOT / "docs" / "mapparse.md"
 
 EXPECTED_SHA256 = "f1463691d74e439058cde85b4ad960648e582b771de784e35e08d6a527ad0e8c"
 EXPECTED_VCS_REVISION = "673567269893914c9a8c073f1375127e99a38242"
@@ -25,18 +25,18 @@ def test_the_binary_matches_the_recorded_hash() -> None:
     actual = hashlib.sha256(MAPPARSE.read_bytes()).hexdigest()
     assert actual == EXPECTED_SHA256, (
         "mapparse changed. If deliberate: update this hash and the provenance "
-        "table in README.md, then plan a POST /api/reparse_maps - every MapData "
+        "table in docs/mapparse.md, then plan a POST /api/reparse_maps - every MapData "
         "row now has a stale mapparse_bin_hash."
     )
 
 
-def test_the_readme_records_the_same_hash() -> None:
-    assert EXPECTED_SHA256 in README.read_text()
+def test_the_docs_record_the_same_hash() -> None:
+    assert EXPECTED_SHA256 in PROVENANCE.read_text()
 
 
-def test_the_readme_names_the_upstream_repository() -> None:
+def test_the_docs_name_the_upstream_repository() -> None:
     # The one fact not recoverable from the binary itself.
-    assert "github.com/bill-rich/mapparse" in README.read_text()
+    assert "github.com/bill-rich/mapparse" in PROVENANCE.read_text()
 
 
 @pytest.mark.skipif(

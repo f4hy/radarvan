@@ -1,21 +1,6 @@
-"""CPU inference + evaluation harness (model vs baselines).
-
-Loads a run bundle on CPU and reports log-loss / accuracy / AUC / Brier on the
-dev split, alongside the baselines the model must beat: coin flip, the training
-block's base rate, the repo's openskill ``predict_win``, and a 17-parameter
-Bradley-Terry logistic (all fit on the *train* split, evaluated on dev). See
-``ml.baselines`` for why the last one is the bar that matters - openskill's
-log-loss is worse than a coin flip's, so clearing it proves very little.
-
-``--eval`` scores **one** dev slice, which at this corpus size is ~180 games -
-enough for a quick sanity check on a run, not enough to report: the bootstrap CI
-on that AUC spans 0.470-0.637, and per-block AUC ranges 0.54-0.79 across the
-corpus. Use ``ml.rolling_eval`` for any number that leaves this directory.
-
-Usage::
-
-    uv run python -m ml.predict ml/data/split-*/runs/<ts>/ --eval
-"""
+"""Evaluate a run on its dev split against the baselines, on CPU."""
+# Usage: uv run python -m ml.predict <run_dir> --eval
+# A sanity check only: ~180 games are too few to report. Use ml.rolling_eval.
 
 from __future__ import annotations
 
@@ -78,11 +63,7 @@ def openskill_probs(
     """openskill predict_win for team_a (smaller team id), fit on train only."""
     model = player_rating.get_model()
     rc = player_rating.compute_player_ratings(train)
-    # `rating_for`, not `{r.name: r for r in rc.ratings}` + a default for the
-    # misses: that view is gated on MIN_GAMES, so the baseline used to throw
-    # away the real computed rating of every sub-45-game player and seed them at
-    # openskill's mu=25 - which on this corpus is above two thirds of the
-    # regulars. The balancer had the same bug; see create_teams.rate_roster.
+    # `rating_for` covers everyone; `ratings` leaves out players under MIN_GAMES.
     rated = {
         name: rc.rating_for(name).to_rating(model)
         for name in {

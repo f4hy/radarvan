@@ -1,32 +1,11 @@
-"""Executes every GET endpoint against a stubbed data layer.
-
-The route handlers hold real logic (corpus selection, filtering, serialization)
-that no other test reaches, because the only way to call them is an HTTP request.
-This module supplies that call: each GET route runs against an in-memory corpus,
-and the response must be a 200 that validates against the route's declared
-response model.
-
-Two properties are worth keeping:
-
-* **Nothing here may touch a real database.** ``DATABASE_URL`` commonly points at
-  *production* in a developer shell (see CLAUDE.md), so ``db_manager`` is patched
-  to raise. A handler that reaches past its injected dependency fails loudly
-  instead of quietly querying prod.
-* **Coverage can only shrink deliberately.** A new GET route enrols in the run
-  automatically and has to pass, so the one way to lose coverage is to excuse an
-  endpoint in ``NOT_EXERCISED`` - which ``test_excused_list_does_not_grow``
-  turns into a visible decision rather than a quiet one.
-
-Of the 111 ``/api`` routes: 48 GETs run here, 25 are excused with a reason, and
-the rest are mutating (checked for a usable response model, not executed).
-"""
+"""Runs every GET endpoint against a stubbed data layer."""
+# `db_manager` is patched to raise, so nothing can reach a real database. New GET routes
+# are included automatically; NOT_EXERCISED lists the excused ones.
 
 import os
 
-# dependencies.py builds the engine at import time, so point it somewhere inert
-# before that happens - a developer shell's DATABASE_URL is usually *production*.
-# This only helps when this module is imported first; the guarantee that nothing
-# reaches a real database is _forbid_db below, which holds either way.
+# The engine is built at import, so point it somewhere inert first. _forbid_db is the
+# real guarantee.
 os.environ["DATABASE_URL"] = "postgresql://stub:stub@127.0.0.1:1/stub-not-used"
 
 import gzip
@@ -64,12 +43,7 @@ structlog.configure(
 
 
 def _walk(routes: object) -> list[APIRoute]:
-    """Flatten the route tree.
-
-    ``include_router`` wraps each router in a ``_IncludedRouter`` whose real
-    routes hang off ``original_router``, so ``app.routes`` alone shows only the
-    handful declared directly on the app.
-    """
+    """Flatten the route tree; `app.routes` alone hides included routers' routes."""
     found: list[APIRoute] = []
     for route in routes:  # type: ignore[attr-defined]
         if isinstance(route, APIRoute):
@@ -169,12 +143,7 @@ GET_ROUTES = sorted(
 
 
 class _StubRepo:
-    """Returns an empty result for any repository method a handler calls.
-
-    Empty is a valid answer for every list/lookup endpoint, so handlers still run
-    end to end and their responses still have to satisfy the response model - the
-    point is to exercise the handler, not to assert on data.
-    """
+    """Returns an empty result for any repository method a handler calls."""
 
     _EMPTY: ClassVar[dict[str, object]] = {}
 
@@ -330,14 +299,8 @@ def client() -> TestClient:
 
 
 def _clear_caches() -> None:
-    """Empty every registered derivation.
-
-    ``derived.clear_all()`` rather than ``cache.invalidate_match_caches()``: the
-    latter kicks the background warm thread, which opens its own session against
-    the real database. This used to enumerate six caches by name and so missed
-    the ten declared in other modules - which is the problem the registry exists
-    to remove, so it would be a poor place to keep reproducing it.
-    """
+    """Empty every registered derivation."""
+    # Not `invalidate_match_caches()`, whose warm thread opens a real session.
     derived.clear_all()
 
 
@@ -364,10 +327,7 @@ def test_get_endpoint_returns_a_valid_response(
         TypeAdapter(route.response_model).validate_python(response.json())
 
 
-# A new GET route enrols in the smoke run automatically, so the only way to
-# lose coverage is to add an entry to NOT_EXERCISED. This ceiling is what makes
-# that a deliberate act: lower it as endpoints become testable, and treat raising
-# it as a change worth justifying in review.
+# A ceiling on NOT_EXERCISED, so losing coverage is deliberate. Lower it when you can.
 MAX_EXCUSED = 25
 
 
@@ -380,13 +340,7 @@ def test_excused_list_does_not_grow() -> None:
 
 
 def test_mutating_routes_declare_a_resolvable_response_type() -> None:
-    """Mutating endpoints aren't executed, but their contract is still checked.
-
-    Running a POST/DELETE against a stub would assert nothing about real
-    behaviour, so instead every one has to expose a response type that pydantic
-    can actually build a schema for - which catches a broken or renamed
-    annotation without touching any data.
-    """
+    """Mutating routes aren't run, but their response types must build a schema."""
     broken: list[str] = []
     for route in ALL_ROUTES:
         if route.methods <= {"GET", "HEAD"} or not route.path.startswith("/api"):

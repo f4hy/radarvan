@@ -1,5 +1,4 @@
-"""hype_data: profile/head-to-head -> trimmed Hype* types -> plain-text
-render. No network calls - pure data transformation."""
+"""hype_data: from profile and head-to-head to plain text."""
 
 from datetime import UTC, date, datetime
 
@@ -184,11 +183,8 @@ def test_render_head_to_head_handles_no_games() -> None:
     assert "No matches on record." in rendered
 
 
-# --- Tournament-so-far context ---
-#
-# The fixtures below mirror the real bracket's format: a randomized general
-# draw played both ways on one map ("random reverse for armies"), and a
-# same-general mirror when a set is level going into its last game.
+# Tournament so far. As in the real bracket, each draw is played both ways on one map,
+# with a mirror as decider.
 
 
 def _match(

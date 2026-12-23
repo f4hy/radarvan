@@ -3,15 +3,9 @@ import { BILLED_QUERY_OPTIONS, queryClient, STALE_TIME_MS } from "./queryClient"
 
 describe("BILLED_QUERY_OPTIONS", () => {
   /**
-   * `GET /api/matchup_commentary/` and `GET /api/bracket_summary/{id}` generate
-   * on a cache miss, and generating bills a real LLM call. Every one of these
-   * flags is off for that reason — a default-configured query would happily
-   * re-ask on window focus, which is a charge, silently, whenever someone tabs
-   * back to a bracket popup they left open.
-   *
-   * If a future default makes one of these redundant, delete it from the object
-   * and this test together, deliberately. Do not loosen one to fix a staleness
-   * complaint: stale flavor text is free, a refetch is not.
+   * These endpoints bill an LLM call on a cache miss, so any automatic refetch
+   * can cost money. Never loosen a flag to fix staleness; to drop a redundant
+   * one, remove it here and in the object together.
    */
   it("turns off every automatic refetch", () => {
     expect(BILLED_QUERY_OPTIONS.refetchOnWindowFocus).toBe(false)

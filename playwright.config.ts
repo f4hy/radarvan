@@ -1,23 +1,9 @@
 import { defineConfig, devices } from "@playwright/test"
 
 /**
- * End-to-end tests for the built frontend.
- *
- * What this replaced: the unmodified `npm init playwright` scaffold, which
- * navigated to playwright.dev and asserted things about *their* documentation.
- * It ran on every push and PR across three browsers, so CI carried a permanently
- * green end-to-end job that had never once loaded this app.
- *
- * Firefox only, deliberately — the repo's Chromium build isn't installed (see
- * the root CLAUDE.md), and three engines for a small internal app buys
- * repetition rather than coverage.
- *
- * The API is mocked at the network layer (`e2e/mockApi.ts`), so these tests need
- * no database and no backend. That is a real division of labour, not a shortcut:
- * the server's own behaviour — including the SPA fallback that makes these URLs
- * work at all — is covered by `tests/test_spa_fallback.py`, and the payload
- * shapes are pinned to the generated client's types, so a backend schema change
- * breaks `tsc` rather than drifting silently.
+ * End-to-end tests of the built frontend, in Firefox only. The API is mocked
+ * (`e2e/mockApi.ts`), so they need no backend or database; the server's half,
+ * like the SPA fallback, is tested in Python.
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -26,8 +12,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 3 : undefined,
   reporter: process.env.CI ? [["html"], ["list"]] : "list",
-  // Generous but finite: a hung page should fail the run, not hold it for the
-  // job's whole 60-minute budget the way the old config allowed.
+  // A hung page should fail the run, not hold it until the job times out.
   timeout: 30_000,
   expect: { timeout: 10_000 },
 

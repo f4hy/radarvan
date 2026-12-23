@@ -1,9 +1,4 @@
-"""Keeps src/lib/mapName.ts in step with replay_files.map_key/map_display_name.
-
-The TS copy exists because the bracket keys map names it holds as literals
-against server records, with no request to ask on. Delete it once the map pool
-lives in the database.
-"""
+"""Keeps src/lib/mapName.ts in step with replay_files' map names."""
 
 import json
 from pathlib import Path

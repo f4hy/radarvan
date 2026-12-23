@@ -1,22 +1,7 @@
-"""Dump the UNK/UNK faction matrix for a single (model.onnx, vocab.json) pair.
-
-Deliberately independent of ``radarvan.ml_inference``: that module serves the
-*production* N-model ensemble (``ML_ENSEMBLE_DIR``, one fixed set of
-replicates), whereas ``ml.bootstrap_matrix`` needs to evaluate one
-freshly-trained candidate model at a time while building up a *new* ensemble -
-a different concern that would silently break if it piggybacked on
-production's model-loading env vars (see the git history of this file: it
-used to set ``ML_MODEL_PATH``/``ML_VOCAB_PATH``, which stopped meaning
-anything the moment ``ml_inference`` became ensemble-only).
-
-A standalone process on purpose, in a fresh subprocess per replicate: cheap
-(the model is ~6.9K params) and avoids any risk of stale process-level caches
-leaking a previous replicate's session into the next one's evaluation.
-
-Usage::
-
-    uv run python -m ml.dump_matrix_worker <model.onnx> <vocab.json> <out.json>
-"""
+"""Dump the faction matrix, players and map unknown, for one model and vocab."""
+# Usage: uv run python -m ml.dump_matrix_worker <model.onnx> <vocab.json> <out.json>
+# Not `radarvan.ml_inference`, which serves the production ensemble. A process per
+# replicate, so no cached session carries over.
 
 from __future__ import annotations
 

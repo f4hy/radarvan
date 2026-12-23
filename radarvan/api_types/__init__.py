@@ -1,12 +1,5 @@
-"""The canonical wire schema: every REST request/response shape.
-
-TypeScript clients are generated from the OpenAPI spec these models produce, so
-this package - not the generated ``src/api/`` - is the place to change a payload.
-
-Split by bounded context purely for navigability; ``from .api_types import X``
-keeps working for every name, and the import direction between the submodules is
-acyclic (common <- matches <- details <- profiles <- head_to_head).
-"""
+"""The canonical wire schema; the TypeScript client is generated from these models."""
+# Submodules import one way: common <- matches <- details <- profiles <- head_to_head.
 
 from .auth import (
     AdminUser,

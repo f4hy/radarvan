@@ -12,11 +12,9 @@ from .base import BaseRepo
 
 
 class MapRegistryRevision(NamedTuple):
-    """Cheap identity of the map_data table's current contents.
+    """Cheap identity of the map_data table's current contents."""
 
-    `rows` rather than `count`: NamedTuple inherits tuple.count, and shadowing it
-    with an int field is a mypy error.
-    """
+    # `rows`, because a NamedTuple field called `count` shadows tuple.count.
 
     rows: int
     updated_at: datetime | None
@@ -37,12 +35,7 @@ class MapRepo(BaseRepo):
         crc: str | None = None,
         mapparse_bin_hash: str | None = None,
     ) -> None:
-        """Upsert map geometry data (and optionally the CRC) for the given name.
-
-        Loads-or-creates the row and sets only the fields provided, so a
-        geometry save without a CRC leaves any existing CRC untouched (and vice
-        versa via `set_map_crc`) - no `merge()`/`onupdate` NULL-clobber to guard.
-        """
+        """Upsert a map's geometry, and its CRC if given; else the CRC is kept."""
         row = self.session.get(MapData, map_name)
         if row is None:
             row = MapData(map_name=map_name)
@@ -64,11 +57,7 @@ class MapRepo(BaseRepo):
         return True
 
     def set_map_crc(self, map_name: str, crc: str) -> bool:
-        """Store the CRC on an existing MapData row. Returns False if no such row.
-
-        Updates a loaded row in place (so it never clobbers `data`); callers that
-        also have geometry should use `save_map_data(..., crc=...)` instead.
-        """
+        """Store the CRC on an existing row. False if there is none."""
         row = self._find_map_data_row(map_name)
         if row is None:
             return False
@@ -86,24 +75,14 @@ class MapRepo(BaseRepo):
         return list(self.session.scalars(select(MapData.map_name)).all())
 
     def map_registry_revision(self) -> MapRegistryRevision:
-        """Cheap revision marker for the whole map_data table.
-
-        Row count plus the newest `updated_at`, which carries `onupdate=func.now()`
-        - so this moves when a map is added, deleted, or re-parsed, but costs a
-        single aggregate rather than loading every row and its JSON blob. Backs
-        `derived.MAPS`; see radarvan/derived/versions.py.
-        """
+        """Row count and newest `updated_at`; moves on any add, delete or re-parse."""
         row = self.session.execute(
             select(func.count(MapData.map_name), func.max(MapData.updated_at))
         ).one()
         return MapRegistryRevision(rows=row[0] or 0, updated_at=row[1])
 
     def unsynced_maps(self, limit: int | None = None) -> list[tuple[str, str | None]]:
-        """(map_name, crc) for maps not yet known to be on cncstats, by name.
-
-        Excludes maps we've already pushed / confirmed present (cncstats_synced_at
-        set), so a push run never re-sends them.
-        """
+        """(map_name, crc) for maps not yet known to be on cncstats, by name."""
         stmt = (
             select(MapData.map_name, MapData.crc)
             .where(MapData.cncstats_synced_at.is_(None))
@@ -121,11 +100,7 @@ class MapRepo(BaseRepo):
     def maps_needing_reparse(
         self, current_hash: str, limit: int | None = None
     ) -> list[str]:
-        """map_name for rows whose stored geometry predates `current_hash`.
-
-        A row with no hash at all (parsed before this column existed) counts as
-        stale too. Ordered by map_name for a deterministic, resumable backfill.
-        """
+        """Maps whose geometry predates `current_hash`, or has no hash, by name."""
         stmt = (
             select(MapData.map_name)
             .where(self._stale_mapparse_filter(current_hash))
@@ -162,10 +137,7 @@ class MapRepo(BaseRepo):
         return MapDataPayload.model_validate(row.data)
 
     def _find_map_data_row(self, map_name: str) -> MapData | None:
-        # Case-insensitive *equality*, not ILIKE: map names routinely contain
-        # "_" (and can contain "%"), which ILIKE would treat as wildcards and
-        # so match a different map (e.g. "Tournament_Desert" matching
-        # "TournamentXDesert").
+        # Equality, not ILIKE: map names contain "_", which ILIKE treats as a wildcard.
         stmt = select(MapData).where(func.lower(MapData.map_name) == map_name.lower())
         row = self.session.scalar(stmt)
         if row is not None:

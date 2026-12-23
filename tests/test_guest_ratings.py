@@ -1,15 +1,4 @@
-"""Guest ratings - the (semi-)pro visitors seeded at a static, high starting mu.
-
-`player_rating.GUEST_INITIAL_MU` gives each guest a rating floor high enough to
-reflect that they already outclass the group, without waiting on MIN_GAMES worth
-of real results to prove it - useful both for `/api/balance_teams/` (building a
-fair game around someone who outclasses the whole roster) and for the admin
-ratings page, which now lists them too. Unlike the old asserted-forever design,
-the seed is only a *starting point*: `compute_player_ratings` runs a single
-pass (see its module docstring), so nothing ever pulls a guest back toward a
-prior the way a multi-pass design would - real games just move their rating
-like anyone else's from there.
-"""
+"""Guests start at a high seed, and real games move them from there."""
 
 import pytest
 
@@ -47,16 +36,13 @@ def computed():
     ],
 )
 def test_the_in_game_spellings_resolve(spelling: str, canonical: str) -> None:
-    """These are the spellings that actually appear in the corpus. A guest whose
-    in-game name does not resolve gets none of the seed - `rating_for` would be
-    asked about "[OoE]ExCaL^" and hand back the newcomer prior."""
+    """Spellings from the corpus; an unresolved one would miss the seed."""
     assert player_ids.resolve_player_name(spelling) == canonical
 
 
 @pytest.mark.parametrize("name", GUESTS)
 def test_a_guest_is_a_selectable_player(name: str) -> None:
-    """`PlayerEnum` - the Tonight page's roster - is generated from
-    `PLAYER_NAMES`, so membership here *is* being on the page."""
+    """The Tonight page's roster is generated from `PLAYER_NAMES`."""
     assert name in player_ids.PLAYER_NAMES
     assert name in player_ids.HUMAN_NAMES
 
@@ -68,8 +54,7 @@ def test_a_guest_is_a_selectable_player(name: str) -> None:
 def test_a_guest_who_has_not_played_sits_exactly_at_its_seed(
     computed, name: str
 ) -> None:
-    """With no real games to move it, a guest's rating is exactly the static
-    value in `GUEST_INITIAL_MU` - `rated_corpus` contains none of the three."""
+    """`rated_corpus` contains no guest games."""
     assert computed.rating_for(name).mu == player_rating.GUEST_INITIAL_MU[name]
 
 
@@ -82,18 +67,13 @@ def test_the_guests_outrank_everyone_in_the_stated_order(computed) -> None:
 
 
 def test_a_guest_who_has_never_played_still_has_a_rating(computed) -> None:
-    """The point of the feature is next week's game night, before which one of
-    them may have no games in the corpus at all. `rated_corpus` contains neither
-    guest, so this is that case."""
+    """`rating_for` must answer before a guest's first game."""
     assert "Excal" not in {p.name for g in rated_corpus() for p in g.players}
     assert computed.rating_for("Excal").sigma == player_rating.GUEST_SIGMA
 
 
 def test_a_guest_is_stated_confidently(computed) -> None:
-    """`predict_win` divides the mu gap by the teams' pooled uncertainty, so a
-    wide sigma would make a guest read as a smaller edge than intended. All
-    three start at the tight guest sigma - not the wide "unseen newcomer"
-    default a name we don't recognize at all would get."""
+    """A wide sigma would shrink the edge `predict_win` gives them."""
     assert {computed.rating_for(n).sigma for n in GUESTS} == {player_rating.GUEST_SIGMA}
     assert player_rating.GUEST_SIGMA < player_rating.NEWCOMER_PRIOR_SIGMA
 
@@ -110,9 +90,7 @@ def _excal_losing_streak():
 
 
 def test_a_guest_who_actually_lost_moves_off_the_seed() -> None:
-    """The whole point of seeding rather than asserting forever: a real losing
-    streak against clearly weaker opponents has to pull the rating down, not
-    leave it pinned at the starting value."""
+    """The seed is only a start, so losses must count."""
     computed = player_rating.compute_player_ratings(
         rated_corpus() + _excal_losing_streak()
     )
@@ -120,8 +98,7 @@ def test_a_guest_who_actually_lost_moves_off_the_seed() -> None:
 
 
 def test_a_guest_who_actually_won_stays_at_or_above_the_seed() -> None:
-    """Symmetric check: winning every real game should not pull the rating
-    down from the seed the way losing does."""
+    """Winning every game must not pull the rating down."""
     wins = [
         match(9600 + i, day=28 + i, winner=Team.ONE, team_one=("Excal", "Skip"))
         for i in range(4)
@@ -131,13 +108,7 @@ def test_a_guest_who_actually_won_stays_at_or_above_the_seed() -> None:
 
 
 def test_a_few_losses_do_not_drop_a_guest_below_a_converged_regular() -> None:
-    """A regression case: a guest's tight starting sigma (`GUEST_SIGMA`) exists
-    so their ordinal isn't crushed by uncertainty a handful of games can never
-    shrink away the way hundreds of real games let a regular's sigma converge
-    - without it, a guest could read as *worse* on ordinal than an established
-    regular despite a clearly higher mu, backwards for someone asserted to
-    outclass the group. A losing streak should cost a guest ground, but not
-    hand it all back this fast."""
+    """A few losses must not put a guest's ordinal below a regular's."""
     established = [
         match(9700 + i, day=5 + (i % 23), winner=Team.ONE if i % 3 else Team.TWO)
         for i in range(500)
@@ -150,9 +121,7 @@ def test_a_few_losses_do_not_drop_a_guest_below_a_converged_regular() -> None:
 
 
 def test_a_guest_who_has_played_shows_up_in_rating_over_time() -> None:
-    """`over_time` normally cuts anyone under 30 tracked entries - guests are
-    exempted from that cut too, since the point of a starting seed instead of
-    a forever-asserted number is to be able to see it move."""
+    """Guests skip the cut for players with few tracked games."""
     computed = player_rating.compute_player_ratings(
         rated_corpus() + _excal_losing_streak()
     )
@@ -164,11 +133,7 @@ def test_a_guest_who_has_played_shows_up_in_rating_over_time() -> None:
 
 
 def test_a_guest_does_reach_the_published_leaderboard(computed) -> None:
-    """`.ratings` is the display list and the only place a rating *level* is
-    meant to reach the wire (see CLAUDE.md) - but that page is admin-gated, so
-    there's no public-exposure concern here. A guest's rating starts asserted
-    rather than earned, so the MIN_GAMES "not enough games to trust it" cut
-    doesn't apply: guests are exempted from it and always appear."""
+    """Guests skip the MIN_GAMES cut on the admin-only leaderboard."""
     assert {r.name for r in computed.ratings} & set(GUESTS) == set(GUESTS)
 
 
@@ -183,19 +148,13 @@ def test_a_guest_does_not_reach_synergy() -> None:
 
 
 def test_the_seed_moves_nobody_else(monkeypatch) -> None:
-    """Seeding a guest high changes how *their own* real games rate (see the
-    tests above) - it must not change anyone else's rating who never played
-    them. `rated_corpus` contains no guest games, so this isolates the seed
-    itself from the real-game-movement behavior."""
+    """Seeding a guest must not change anyone who never played them."""
     games = rated_corpus()
     seeded = player_rating.compute_player_ratings(games)
 
     monkeypatch.setattr(player_rating, "GUEST_INITIAL_MU", {})
     try:
-        # `compute_player_ratings` is @derived: its key is the corpus, which has
-        # not changed, so the patched run needs the entry gone both on the way
-        # in and on the way out. Skipping the second clear leaves the *unseeded*
-        # ratings cached under the real corpus key for every later test.
+        # Clear the derivation before and after: its key doesn't know about the patch.
         player_rating.compute_player_ratings.cache_clear()
         plain = player_rating.compute_player_ratings(games)
     finally:
@@ -207,8 +166,7 @@ def test_the_seed_moves_nobody_else(monkeypatch) -> None:
 
 
 def test_a_guest_does_not_anchor_the_newcomer_prior(computed) -> None:
-    """The prior is one beta *below the weakest established player*. A guest
-    leaking into that set would drag every stranger's assumed rating with it."""
+    """The prior sits below the weakest regular, and a guest must not shift it."""
     assert computed.newcomer_prior.mu < computed.ratings[-1].mu
 
 
@@ -216,16 +174,8 @@ def test_a_guest_does_not_anchor_the_newcomer_prior(computed) -> None:
 
 
 def test_the_balancer_hands_a_guest_the_weaker_partner() -> None:
-    """The whole point of the feature. Given Excal, the group's best player and
-    its two weakest, the closest game is the one that does *not* put Excal with
-    the best player - which is the answer the balancer gave before the seed
-    only by accident, when the guest read as a newcomer and got stacked with the
-    strongest side to make up the difference.
-
-    Asserted as "not the strongest" rather than a named partner: the fixture
-    corpus has two exact rating tiers, so which of the two weak regulars comes
-    back is a tie-break, not a result.
-    """
+    """With Excal, the closest game doesn't add the best player."""
+    # Not a named partner: the two weak regulars tie.
     games = rated_corpus()
     computed = player_rating.compute_player_ratings(games)
     by_ordinal = sorted(
@@ -244,9 +194,7 @@ def test_the_balancer_hands_a_guest_the_weaker_partner() -> None:
 
 
 def test_a_guest_is_worth_more_than_the_whole_gap_between_regulars() -> None:
-    """A sanity floor on the seed: taking Excal has to outweigh every swap
-    available among the regulars, or the balancer would still be shuffling
-    the group and ignoring him."""
+    """Or the balancer would only shuffle the regulars."""
     games = rated_corpus()
     computed = player_rating.compute_player_ratings(games)
     ordinals = [computed.rating_for(n).ordinal() for n in TEAM_ONE + TEAM_TWO]

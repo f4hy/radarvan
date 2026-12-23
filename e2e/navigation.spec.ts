@@ -4,12 +4,8 @@ import { playerProfile } from "./fixtures"
 import { mockApi } from "./mockApi"
 
 /**
- * The router's contract with the outside world.
- *
- * Most of this exists because the app spent years routing on `?page=`, and those
- * links were built to be pasted into chat — so they are still in Discord
- * scrollback and have to keep resolving. The rest is the reason paths replaced
- * that scheme: a page you can link to is only useful if the link is a real one.
+ * The router's contract with the outside world. Links of the form `?page=` are
+ * still in Discord history, so they must keep resolving.
  */
 
 test.describe("links already pasted into chat still work", () => {
@@ -80,9 +76,7 @@ test.describe("the URL is the state", () => {
   test("picking a different player from a chip changes the page", async ({
     page,
   }) => {
-    // This was broken before the URL became the single copy: the chip pushed a
-    // new ?player= and the component kept rendering the old one, because its
-    // state was seeded from the URL once at mount.
+    // The chip pushes a new ?player=, and the page must follow it.
     const problems = watchForProblems(page)
     // Skip's profile names CoreDawg as their nemesis, so there is a link to
     // another player on the page you are already on.

@@ -1,5 +1,4 @@
-"""Golden values for replay JSON -> MatchDetails on the checked-in fixture
-(match 92990953, a 3v3), and the durable details-cache tiers around it."""
+"""Golden MatchDetails values for the fixture replay, and the details cache."""
 
 import json
 from collections import Counter

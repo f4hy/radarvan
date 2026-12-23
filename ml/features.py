@@ -1,15 +1,6 @@
-"""Vocab + feature encoding: ``MatchInfo`` -> plain-int ``EncodedMatch``.
-
-Torch-free on purpose so the snapshot/split steps can build and freeze the vocab
-without importing torch. Tensorisation happens in ``ml/dataset.py``.
-
-Conventions:
-- Index 0 is always the ``UNK`` slot for every categorical vocab. Players/maps
-  unseen at train time fall through to ``UNK`` at dev/inference time, mirroring
-  production where new players and maps appear.
-- General/faction vocabs are fixed from the ``api_types`` enums (closed set), so
-  they are identical across snapshots and never depend on the data.
-"""
+"""Vocab and feature encoding: `MatchInfo` -> plain-int `EncodedMatch`."""
+# Torch-free, as production uses it too. Index 0 is always UNK, for players and maps
+# unseen in training.
 
 from __future__ import annotations
 
@@ -91,12 +82,7 @@ class Vocab:
         return self.map.get(name, UNK)
 
     def map_feature_vector(self, name: str) -> list[float]:
-        """Standardised numeric features for a map name.
-
-        Falls back to the train mean (-> standardised zeros) for any map with no
-        geometry — i.e. "an average map", not a degenerate UNK. Generalises to
-        maps unseen in training as long as they have a MapData row.
-        """
+        """Standardised map features; a map without geometry counts as average."""
         raw = self.map_feat_raw.get(normalize_map_name(name))
         if raw is None:
             return [0.0] * N_MAP_FEATURES
@@ -150,11 +136,7 @@ class Vocab:
 
 
 def resolved_real_players(match: MatchInfo) -> list[tuple[str, RosterSlot]]:
-    """(resolved_name, slot) for every competitor on a real team.
-
-    Goes through MatchRoster so training and serving classify observers and AI
-    the same way the rest of the backend does - see CLAUDE.md.
-    """
+    """(resolved_name, slot) for every competitor on a real team."""
     return [
         (player_ids.resolve_player_name(p.name, p.color), p)
         for p in match.roster().participants
@@ -165,13 +147,8 @@ def build_vocab(
     matches: Iterable[MatchInfo],
     map_feat_table: dict[str, list[float]] | None = None,
 ) -> Vocab:
-    """Freeze the vocab from (training) matches. Sorted for determinism.
-
-    ``map_feat_table`` (normalized-name -> raw features, from MapData over *all*
-    maps) is stored as-is for serving; the standardisation mean/std are computed
-    from only the maps that appear in these (training) matches, so normalisation
-    reflects the training distribution.
-    """
+    """Freeze the vocab from training matches, sorted for determinism."""
+    # `map_feat_table` covers all maps, but is standardised on the training ones.
     players: set[str] = set()
     maps: set[str] = set()
     formats: set[str] = set()
@@ -247,19 +224,9 @@ class EncodedMatch:
 def recency_weighted(
     matches: list[EncodedMatch], half_life_days: float | None
 ) -> list[EncodedMatch]:
-    """Copy of ``matches`` with loss weights decaying by age:
-    ``w = 0.5 ** (age_days / half_life_days)``.
-
-    Age is measured from the newest match *in this list*, so a training block
-    never dates itself against games it hasn't seen — the same weights come out
-    whether the block is scored today or a year from now. Weights are
-    renormalised to mean 1.0, so the loss keeps its scale (and the learning rate
-    its meaning) whatever the half-life is.
-
-    ``half_life_days=None`` returns the input unchanged (uniform weights). Only
-    ever applied to training data: dev has to stay uniform or val_loss stops
-    being comparable across runs.
-    """
+    """Copy of `matches` with weights `0.5 ** (age_days / half_life_days)`."""
+    # Age counts from the newest match here, and weights average 1.0, so the loss keeps
+    # its scale. Training data only.
     if half_life_days is None or not matches:
         return matches
     if half_life_days <= 0:
@@ -279,11 +246,8 @@ def _start_pos_idx(pos: int | None) -> int:
 
 
 def encode_match(match: MatchInfo, vocab: Vocab) -> EncodedMatch | None:
-    """Encode a match for training. Returns None if it isn't a usable 2-team game.
-
-    Team-order is canonicalised by ascending team id; the model head is
-    antisymmetric so this choice does not bias the prediction.
-    """
+    """Encode a match for training; None if it isn't a usable 2-team game."""
+    # Team A is the lower team id.
     teams: dict[int, list[EncodedPlayer]] = {}
     for name, p in resolved_real_players(match):
         teams.setdefault(p.team, []).append(

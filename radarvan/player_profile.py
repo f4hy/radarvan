@@ -1,28 +1,12 @@
-"""Per-player profile computation: peer-normalized favorites, aversions,
-behavioral percentiles, and the live MatchInfo-derived profile parts.
-
-The interesting question is never "what does this player build most" (that is
-always workers) but "what does this player build more than everyone else
-playing the same general". For each (player, general, object) we compare the
-player's per-game build rate against the pooled rate of every *other* player
-on the same general, with Bayesian shrinkage toward the pooled rate so rare
-objects and small samples collapse to a neutral score instead of exploding.
-
-Two halves, split by data source:
-
-- ``compute_all_profiles`` needs full ``MatchDetails`` (the per-object count
-  dicts in ``player_summary``); it runs as a batch across every profiled
-  player because percentiles are relative to that population, and its result
-  is persisted per player (see ``repositories.profiles``).
-- ``compute_live_profile`` needs only ``list[MatchInfo]`` and is cheap enough
-  to run per request from ``cache.competitive_matches``.
-"""
+"""Player profiles: what someone builds more than peers on the same general."""
+# Rates are shrunk toward the pooled rate, so rare objects and small samples score
+# neutral.
+# `compute_all_profiles` needs full MatchDetails and is a batch, because percentiles are
+# relative to everyone. `compute_live_profile` is cheap enough per request.
 
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import json
 import statistics
 from collections import defaultdict
 from collections.abc import Callable
@@ -55,6 +39,7 @@ from .api_types import (
 )
 from .build_order import is_economy_unit
 from .db_utils import DatabaseManager
+from .derived.versions import schema_hash
 from .player_ids import CPU_NAMES, resolve_player_name
 from .player_synergy import PairSynergy
 from .replay_files import map_basename
@@ -64,84 +49,19 @@ from .generals_powers import clean_power_name
 logger = structlog.get_logger(__name__)
 
 
-# Bump when the profile *logic* changes without changing the
-# PlayerProfileComputed schema (scoring constants, new exclusions, ...).
-# Schema changes are caught automatically by the model_json_schema hash below.
-# v2: favorites require a minimum per-game rate (rare novelty objects with a
-# zero peer rate were winning on ratio alone), scores are capped at 100, and
-# aversions are deduped by object name across generals.
-# v3: cross-faction objects are excluded from favorites and aversions - any
-# side can build another faction's units after capturing an enemy production
-# building, and those rare capture plays produced nonsense results ("avoids
-# Quad Cannons" as China, who can't normally build them).
-# v6: powers require a *dominant* faction (>=90% of all uses) matching the
-# player's faction, and powers with no dominant faction are excluded from
-# favorites and aversions altogether (earlier attempts at partial-dominance
-# filtering and no filtering at all were both tried and abandoned). Name
-# checks can't classify powers (ability names carry the unit name), and
-# neutral powers used by every faction (GPSScrambler is a per-player habit
-# across all generals in this community) make no sense framed per-general.
-# v7: favorites/aversions peer baselines are restricted to other ACTIVE
-# (>= min_profile_games) players only - an occasional guest's rate on a
-# rarely-played general was setting the peer bar for regulars.
-# v8: units/buildings misclassified by cncstats (same raw object name
-# appearing under both dicts, e.g. a vehicle occasionally logged as a
-# building) are reconciled to their dominant category before aggregation -
-# see _reconcile_unit_building_split.
-# v9: objects that never cost anything (e.g. GLA Stealth's free "Hole"
-# tunnel-network exit points, logged with TotalSpent always 0) are dropped
-# entirely from favorites/aversions - see _drop_zero_cost_objects.
-# v11: academy badges are rank-based medals (gold/silver/bronze for the top
-# 3 players per stat) instead of a percentile threshold - a fixed medal
-# count reads more clearly than a percentile cutoff with a dozen-ish players.
-# v12: units/buildings/upgrades whose raw name has no faction word (e.g.
-# "Comanche", a USA unit whose name doesn't say "America") fall back to
-# usage-dominance classification, same mechanism powers already used -
-# renamed _power_faction_map -> _usage_faction_map, dominance threshold
-# lowered 90% -> 65% (empirically still cleanly separates faction-locked
-# objects from genuinely shared ones; see _FACTION_DOMINANCE_THRESHOLD).
-# v13: dropped the "Promotion Chaser" (generals_points_spent) badge - already
-# captured in spirit by the Avg Time to Rank 5 tendency stat. Badge
-# descriptions reworded to a direct superlative ("Builds the most X") instead
-# of "more than nearly anyone else" phrasing.
-# v14: general-flavor-prefixed raw names (Lazr_, Infa_, Tank_, ...) are merged
-# into their canonical form before aggregation - a minority of a player's
-# builds mistagged with another general's flavor prefix were fragmenting off
-# a common unit and, with zero peers under that exact key, spuriously winning
-# as a "100% unique" favorite (e.g. Modus's ordinary Missile Defenders showing
-# "peers never build this" because 27 of 751 were Lazr_-tagged). See
-# _merge_general_flavor_variants.
-# v15: added object_usage - every unit/building/upgrade a player has enough
-# games to compare, z-scored against the other profiled players who played
-# the same general (mean/stddev over the raw per-player rate distribution,
-# not the smoothed favorite/aversion ratio). See _object_usage_rates.
-# v16: object_usage also reports the peer median per-game rate, labeled
-# directly on the usage chart (the mean/stddev band alone doesn't give
-# readers a concrete number to anchor on).
-# v17: added damage-dealt stats, sourced from MatchDetails.kill_events (value
-# = build cost of what was killed - the damage-dealt proxy, since replays
-# don't carry raw HP). top_damage_dealer is the player's own highest per-game
-# value-destroyed rate for one unit (not peer-normalized); signature_damage_
-# dealer is the peer-normalized pick, scored the same way as favorite_unit
-# etc. (see compute_damage_favorites); damage_by_unit is the full per-unit
-# total across every game, not scoped to a single general. Kill events carry
-# raw (not general-flavor-canonicalized) killer names, so
-# _merge_general_flavor_variants now also merges unit_kills/unit_damage_dealt.
+# Bump when the profile logic changes without changing the PlayerProfileComputed schema;
+# schema changes are picked up by themselves.
 _PROFILE_LOGIC_VERSION = 17
 
 
 def _compute_profile_version() -> str:
-    schema_json = json.dumps(PlayerProfileComputed.model_json_schema(), sort_keys=True)
-    schema_hash = hashlib.sha256(schema_json.encode()).hexdigest()[:12]
-    return f"{_PROFILE_LOGIC_VERSION}-{schema_hash}"
+    return f"{_PROFILE_LOGIC_VERSION}-{schema_hash(PlayerProfileComputed)}"
 
 
 PROFILE_VERSION = _compute_profile_version()
 
-# Resolved names never profiled nor used as peer baselines. AI slots are
-# already gone by this point, dropped by the roster partition
-# (roster().humans / .human_participants); this is the backstop for a row that
-# reached us by name rather than by role.
+# Never profiled nor used as peers. The roster already drops AI slots; this catches rows
+# that arrive by name.
 _NON_HUMAN_PLAYERS: frozenset[str] = CPU_NAMES
 
 # Deep stats need enough games for peer-normalized rates to mean anything.
@@ -249,13 +169,9 @@ class ObjectCategory(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class PlayerMatchProjection:
-    """One player's contribution to one match, reduced from MatchDetails.
+    """One player's contribution to one match, reduced from MatchDetails."""
 
-    Object dicts are keyed by RAW replay names (``Lazr_AmericaInfantryRanger``);
-    they are only cleaned for display when a favorite/aversion is reported.
-    Raw names are consistent within a general, which is the only grouping the
-    scorer uses.
-    """
+    # Keyed by raw replay names, which are cleaned only for display.
 
     name: str  # canonical (alias + color resolved)
     general: General
@@ -275,11 +191,7 @@ class PlayerMatchProjection:
     time_to_rank_5: float | None
     academy: AcademyStats | None
     superweapons_built: int
-    # Kills and value destroyed (build cost of the victim - the damage-dealt
-    # proxy) per raw killer object name, from MatchDetails.kill_events. Paired
-    # dicts, same keying convention as units/unit_spent above. Defaulted
-    # (unlike the other dicts above) so existing test/call-site construction
-    # that predates this data doesn't need updating for an unrelated field.
+    # Kills and value destroyed per raw killer object name.
     unit_kills: dict[str, int] = dataclass_field(default_factory=dict)
     unit_damage_dealt: dict[str, int] = dataclass_field(default_factory=dict)
 
@@ -301,14 +213,8 @@ class ProfileMatchData:
 def profile_data_from_details(
     details: MatchDetails, info: MatchInfo
 ) -> ProfileMatchData:
-    """Reduce one match's MatchDetails to the per-player projection.
-
-    ``details.player_summary`` and ``info.players`` come from the same replay,
-    so they share raw names; ``info`` supplies general/team/color (and the
-    color-aware alias resolution), ``details`` supplies the object counts.
-    Observers, CPUs, and excluded players are dropped here so they can never
-    become profile subjects or peer baselines.
-    """
+    """Reduce one match's MatchDetails to the per-player projection."""
+    # Drops observers, CPUs and excluded players, so they can't become peers.
     by_raw_name: dict[str, tuple[str, General, bool]] = {}
     for p in info.roster().human_participants:
         if not p.has_known_general:
@@ -373,12 +279,8 @@ async def load_many_profile_data(
     max_concurrent: int = 2,
     chunk_size: int = 10,
 ) -> list[ProfileMatchData]:
-    """Load profile projections for many matches with bounded concurrency.
-
-    Each match is loaded as full MatchDetails (through the durable details
-    cache), immediately reduced to ProfileMatchData, and the details discarded
-    to keep peak memory low - same shape as load_many_superlative_data.
-    """
+    """Load profile projections for many matches with bounded concurrency."""
+    # Each match's details are discarded once reduced, to keep peak memory low.
     # Imported here to break a cycle: match_details imports api_types which
     # this module also feeds; the DB-bound loader is the only coupling point.
     from .match_details import load_match_details_threadsafe
@@ -409,11 +311,10 @@ async def load_many_profile_data(
 
 @dataclass(frozen=True, slots=True)
 class CategoryAggregate:
-    """Cross-match totals for one object category.
+    """Cross-match totals for one object category."""
 
-    counts: (player, general, raw object) -> total built
-    games:  (player, general) -> matches played
-    """
+    # counts: (player, general, raw object) -> total built. games: (player, general) ->
+    # matches played.
 
     counts: dict[tuple[str, General, str], int]
     games: dict[tuple[str, General], int]
@@ -467,11 +368,7 @@ class ScoredObject:
 
 
 class SmoothedRates(NamedTuple):
-    """A player's per-game rate and their peers', both shrunk to the same prior.
-
-    Named rather than a bare pair: the scorer divides one by the other, and
-    silently swapping two floats would invert every favorite into an aversion.
-    """
+    """A player's per-game rate and their peers', both shrunk to the same prior."""
 
     player: float
     peer: float
@@ -480,12 +377,8 @@ class SmoothedRates(NamedTuple):
 def _smoothed_rates(
     c_p: int, n_p: int, c_q: int, n_q: int, pseudo_games: float
 ) -> SmoothedRates:
-    """Per-game rates shrunk toward the pooled rate by ``pseudo_games``.
-
-    The pooled prior keeps both denominators positive whenever anyone built
-    the object at all, so ratios are always finite; objects with little total
-    evidence shrink toward score 1.0 (neutral) instead of dominating.
-    """
+    """Per-game rates shrunk toward the pooled rate by `pseudo_games`."""
+    # Keeps ratios finite, and little evidence neutral.
     r0 = (c_p + c_q) / (n_p + n_q)
     player = (c_p + pseudo_games * r0) / (n_p + pseudo_games)
     peer = (c_q + pseudo_games * r0) / (n_q + pseudo_games)
@@ -518,13 +411,8 @@ _GENERAL_FACTION: dict[General, str] = {
 
 
 def _object_faction(raw: str) -> str | None:
-    """Faction word embedded in a raw replay object name, if any.
-
-    Raw names carry zero or more ``Token_`` prefixes before the faction word
-    (``GLAVehicleQuadCannon``, ``Lazr_AmericaInfantryRanger``,
-    ``SupW_Upgrade_AmericaAdvancedControlRods``). Neutral names like
-    ``Upgrade_InfantryCaptureBuilding`` have no faction word - return None.
-    """
+    """The faction word in a raw replay object name, or None if it has none."""
+    # It can follow `Token_` prefixes, as in `Lazr_AmericaInfantryRanger`.
     name = raw
     while True:
         for faction in _FACTION_WORDS:
@@ -535,27 +423,15 @@ def _object_faction(raw: str) -> str | None:
         name = name.split("_", 1)[1]
 
 
-# An object belongs to a faction when at least this share of all its uses
-# come from that faction's generals. Empirically chosen: in this dataset,
-# genuinely faction-locked objects cluster at ~86%+ dominance even accounting
-# for capture-play/gifting noise (one raw Comanche upgrade name sits at the
-# low end, 70%), while genuinely shared/neutral mechanics (GPSScrambler,
-# InfantryCaptureBuilding) never exceed ~55% for any single faction - 0.65
-# sits cleanly in the gap between the two clusters.
+# An object belongs to a faction with at least this share of its uses. Chosen from our
+# data: faction-locked objects are at 70% or more, shared ones never above ~55%.
 _FACTION_DOMINANCE_THRESHOLD = 0.65
 
 
 def _usage_faction_map(agg: CategoryAggregate) -> dict[str, str]:
-    """Dominant faction per object, derived from who actually uses it.
-
-    Ground truth for faction ownership: cross-faction use exists (captured
-    enemy production, allied unit gifting, or - as this community's data
-    shows for a handful of upgrades - an internal ability name that doesn't
-    match which faction actually uses it) but is a minority share, so a
-    faction-owned object's own faction dominates its total count. Objects
-    with no dominant faction are genuinely shared (e.g. GPSScrambler is a
-    per-player habit used on every general) and get no entry.
-    """
+    """Dominant faction per object, derived from who actually uses it."""
+    # Captures and gifts make some cross-faction use normal. Shared objects get no
+    # entry.
     totals: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for (_, general, obj), count in agg.counts.items():
         faction = _GENERAL_FACTION.get(general)
@@ -576,23 +452,10 @@ def _is_foreign_faction(
     category: ObjectCategory,
     usage_factions: dict[str, str],
 ) -> bool:
-    """True when the object doesn't belong to the general's own faction.
-
-    Cross-faction objects only reach a player through captured enemy
-    production buildings or allied unit gifts - rare plays that must not
-    drive favorites ("favorite unit: Scorpion" as China) or aversions
-    ("avoids Quad Cannons" as a general who can't normally build them).
-
-    Units/buildings/upgrades are classified by the faction word in their raw
-    name when present (exact signal). Powers always rely on usage dominance
-    (``usage_factions``, from :func:`_usage_faction_map`): their raw names
-    carry the owning unit/ability name, never a faction word. Units/
-    buildings/upgrades whose name has no faction word - e.g. "Comanche",
-    a USA unit whose name doesn't contain "America" - also fall back to
-    dominance. Either way, an object with no dominant faction is neutral -
-    used across generals - and a per-general framing for it is meaningless,
-    so it's excluded from consideration entirely, not attributed to anyone.
-    """
+    """Whether the object isn't clearly the general's own faction's."""
+    # Foreign objects come only from captures and gifts, so they mustn't drive
+    # favorites. Uses the faction word in the name, else usage dominance; powers never
+    # have the word. An object with no dominant faction is excluded for everyone.
     faction = _GENERAL_FACTION.get(general)
     if faction is None:
         return False
@@ -628,10 +491,8 @@ def _peer_totals(agg: CategoryAggregate) -> PeerTotals:
     )
 
 
-# A favorite must be something the player builds regularly, not a novelty:
-# without a rate floor, an object nobody else ever builds wins on ratio alone
-# even at a handful of total builds. Per-game floors per category (powers and
-# upgrades are naturally lower-frequency than units).
+# A favorite must be built regularly: without a floor, an object nobody else builds wins
+# on ratio alone.
 _MIN_FAVORITE_RATE: dict[ObjectCategory, float] = {
     ObjectCategory.UNITS: 0.4,
     ObjectCategory.BUILDINGS: 0.2,
@@ -653,16 +514,8 @@ def compute_favorites(
     peer_totals: PeerTotals | None = None,
     usage_factions: dict[str, str] | None = None,
 ) -> dict[str, ScoredObject]:
-    """Each player's signature object: highest peer-normalized build rate.
-
-    Only (player, general) pairs with ``min_games`` games qualify, peers must
-    have ``min_peer_games`` on the same general, and the player must have
-    built the object ``min_count`` times total at ``min_rate``+ per game.
-    Economy units (workers, dozers, supply trucks) are excluded from UNITS -
-    every game has them. ``peer_totals``/``usage_factions`` let a caller that
-    already computed them for this ``agg`` (e.g. to share with
-    compute_aversions) pass them in instead of paying for another scan.
-    """
+    """Each player's signature object: highest peer-normalized build rate."""
+    # Economy units are excluded. Pass `peer_totals`/`usage_factions` to reuse a scan.
     if min_rate is None:
         min_rate = _MIN_FAVORITE_RATE[category]
     count_by_go, games_by_general = peer_totals or _peer_totals(agg)
@@ -706,14 +559,8 @@ def compute_favorites(
     return best
 
 
-# ---------------------------------------------------------------------------
-# Damage dealt (value destroyed by unit) - not an ObjectCategory: kill-event
-# killer names span both units and structures, and "damage per game" isn't a
-# "thing built" count, so this gets its own aggregate/scoring pair rather than
-# being routed through the build-count machinery above. The low-level helpers
-# (_smoothed_rates, _object_faction, _is_foreign_faction, _usage_faction_map)
-# are reused as-is since they're generic over any raw-object-name counts.
-# ---------------------------------------------------------------------------
+# Damage dealt (value destroyed by unit). Not an ObjectCategory: killers span units and
+# structures, and this isn't a build count.
 
 
 class DamageTotals(NamedTuple):
@@ -723,11 +570,10 @@ class DamageTotals(NamedTuple):
 
 @dataclass(frozen=True, slots=True)
 class DamageAggregate:
-    """Cross-match value-destroyed totals, mirroring CategoryAggregate.
+    """Cross-match value-destroyed totals."""
 
-    totals: (player, general, raw killer object) -> (value destroyed, kills)
-    games: (player, general) -> matches played
-    """
+    # totals: (player, general, raw killer object) -> (value, kills). games: (player,
+    # general) -> matches played.
 
     totals: dict[tuple[str, General, str], DamageTotals]
     games: dict[tuple[str, General], int]
@@ -750,11 +596,7 @@ def aggregate_damage(data: list[ProfileMatchData]) -> DamageAggregate:
     return DamageAggregate(totals=totals, games=dict(games))
 
 
-# Same spirit as _MIN_FAVORITE_RATE: a floor so a unit used a handful of
-# times with one lucky big kill doesn't win on ratio/rate alone. Expressed in
-# total dollars (not a per-game rate like the build-count favorites) since
-# "value destroyed" has no natural per-object unit-count scale to floor - a
-# couple of average-cost vehicle kills is enough evidence to be a real signal.
+# A floor in total dollars, so one lucky big kill doesn't win on rate alone.
 _MIN_DAMAGE_VALUE = 2000
 _MIN_DAMAGE_GAMES = 10
 _MIN_DAMAGE_PEER_GAMES = 20
@@ -766,9 +608,7 @@ def compute_top_damage_dealer(
     min_games: int = _MIN_DAMAGE_GAMES,
     min_value: int = _MIN_DAMAGE_VALUE,
 ) -> dict[str, UnitDamageStat]:
-    """Each player's own highest per-game value-destroyed rate for one unit -
-    their own best, not compared to peers (see compute_damage_favorites for
-    the peer-relative pick)."""
+    """Each player's own highest value-destroyed rate for one unit, not vs peers."""
     best: dict[str, UnitDamageStat] = {}
     best_rate: dict[str, float] = {}
     for (player, general, obj), totals in agg.totals.items():
@@ -801,17 +641,9 @@ def compute_damage_favorites(
     pseudo_games: float = _DEFAULT_PSEUDO_GAMES,
     min_score: float = 1.25,
 ) -> dict[str, ScoredObject]:
-    """Each player's signature damage dealer: highest peer-normalized
-    value-destroyed-per-game rate for one unit. Same Bayesian-shrunk-ratio
-    algorithm as compute_favorites, scored on value destroyed instead of
-    build count.
-    """
-    # Killer object names are raw unit/structure names, same space as UNITS/
-    # BUILDINGS - ObjectCategory.UNITS here only selects the name-based
-    # faction check in _is_foreign_faction (category != POWERS), not "this is
-    # a unit" in any other sense. Reuses the existing build-count helpers via
-    # a CategoryAggregate view onto the value totals (same shape: counts +
-    # games), rather than re-deriving peer totals/faction dominance by hand.
+    """Each player's signature damage dealer, scored like `compute_favorites`."""
+    # UNITS here only selects the name-based faction check; killers may be structures
+    # too.
     value_by_key = {key: t.value for key, t in agg.totals.items()}
     category_view = CategoryAggregate(counts=value_by_key, games=agg.games)
     count_by_go, games_by_general = _peer_totals(category_view)
@@ -851,10 +683,7 @@ def compute_damage_favorites(
 
 
 def _damage_by_unit_totals(agg: DamageAggregate) -> dict[str, dict[str, ObjectSummary]]:
-    """Flat per-player, per-unit totals across every general played - the
-    full browsable "damage by unit" table, unlike the two picks above which
-    are scoped to a single (player, general) pair.
-    """
+    """Per-player, per-unit damage totals across every general played."""
     # Keyed by cleaned name (not raw), since cleaning can merge two raw names
     # onto the same display name across generals - accumulate rather than
     # build the per-player dict directly.
@@ -881,13 +710,8 @@ def _objects_by_general(
     category: ObjectCategory,
     usage_factions: dict[str, str],
 ) -> dict[General, set[str]]:
-    """Every object anyone built per general, excluding foreign-faction/
-    captured-play objects (see ``_is_foreign_faction``) - so a player's zero
-    count for a real object is visible instead of the object being silently
-    absent. Shared by ``compute_aversions`` (peers regularly build it, the
-    player avoids it) and ``_object_usage_rates`` (the full per-player rate
-    distribution).
-    """
+    """Every object anyone built per general, without foreign-faction ones."""
+    # Lets a player's zero count for a real object show up.
     objects_by_general: dict[General, set[str]] = defaultdict(set)
     for _, general, obj in agg.counts:
         if not _is_foreign_faction(obj, general, category, usage_factions):
@@ -907,17 +731,9 @@ def compute_aversions(
     peer_totals: PeerTotals | None = None,
     usage_factions: dict[str, str] | None = None,
 ) -> dict[str, list[ScoredObject]]:
-    """Objects peers build regularly on a shared general that a player avoids.
-
-    Candidates: peers average at least ``min_peer_rate`` builds/game over
-    ``min_peer_games`` games, while the player (with ``min_games`` on the
-    general) builds under ``max_ratio`` of the peer rate. ``score`` is the
-    inverted smoothed ratio (higher = stronger avoidance). Returns ALL
-    qualifying items per player, sorted by score; the caller trims.
-    ``peer_totals``/``usage_factions`` let a caller that already computed
-    them for this ``agg`` (e.g. to share with compute_favorites) pass them in
-    instead of paying for another scan.
-    """
+    """Objects peers build regularly on a shared general that a player avoids."""
+    # `score` is the inverted smoothed ratio. Returns all that qualify, sorted. Pass
+    # `peer_totals`/`usage_factions` to reuse a scan.
     count_by_go, games_by_general = peer_totals or _peer_totals(agg)
     cleaner = _CATEGORY_CLEANERS[category]
     usage_factions = (
@@ -974,12 +790,7 @@ def _object_usage_rates(
     category: ObjectCategory,
     usage_factions: dict[str, str],
 ) -> dict[tuple[General, str], dict[str, float]]:
-    """Every profiled player's per-game rate for every (general, object) pair
-    anyone built on that general - 0 for players who never built it, so a
-    non-builder is part of the distribution instead of silently absent, kept
-    here as the raw per-player spread rather than collapsed into one pooled
-    peer rate (see ``_objects_by_general``).
-    """
+    """Every profiled player's rate for each (general, object); 0 if never built."""
     objects_by_general = _objects_by_general(agg, category, usage_factions)
 
     result: dict[tuple[General, str], dict[str, float]] = defaultdict(dict)
@@ -996,11 +807,7 @@ def _player_object_usage(
     usage_rates: dict[ObjectCategory, dict[tuple[General, str], dict[str, float]]],
     games_by_player_general: dict[tuple[str, General], int],
 ) -> list[ObjectUsageStat]:
-    """Every unit/building/upgrade ``name`` has enough games to compare,
-    z-scored against the other profiled players who played the same general.
-    A browsable reference (see ObjectUsageStat) - unlike favorites/aversions,
-    nothing here is filtered for being a signature or an outlier.
-    """
+    """Everything `name` has enough games to compare, z-scored against peers."""
     stats: list[ObjectUsageStat] = []
     for category, by_key in usage_rates.items():
         cleaner = _CATEGORY_CLEANERS[category]
@@ -1071,14 +878,9 @@ def _map_projections(
     ]
 
 
-# The 9 non-base generals each get a short "flavor" prefix cncstats attaches
-# to some of that general's builds (Lazr_ = Laser General, Infa_ = Infantry
-# General, ...) - purely cosmetic, never a different underlying object. It's
-# redundant with the (player, general) grouping every scorer already uses,
-# and appears inconsistently: a handful of a player's builds can carry a
-# flavor tag that doesn't match their attributed general for that match (see
-# _merge_general_flavor_variants). A closed, verified set - "Upgrade_" is a
-# different kind of marker (object type, not general) and is left alone.
+# Cosmetic prefixes cncstats puts on some builds of the 9 non-base generals. They can
+# disagree with the player's general. "Upgrade_" marks a type, not a general, so it
+# isn't here.
 _GENERAL_FLAVOR_PREFIXES = (
     "AirF_",
     "Lazr_",
@@ -1111,18 +913,9 @@ def _merge_by_canonical_name(counts: dict[str, int]) -> dict[str, int]:
 def _merge_general_flavor_variants(
     data: list[ProfileMatchData],
 ) -> list[ProfileMatchData]:
-    """Collapse general-flavor-prefixed raw names into their canonical form.
-
-    Without this, a player whose declared general is (say) USA but who has a
-    handful of builds mistagged "Lazr_AmericaInfantryMissileDefender" (Laser
-    General's flavor) ends up with that object split into two raw-name
-    buckets: the common "AmericaInfantryMissileDefender" (scores normally)
-    and the rare flavor-tagged variant, which - since literally no peer ever
-    used that exact prefixed key - looks like a 100%-unique favorite despite
-    being a small fraction of the player's actual usage of an ordinary unit.
-    Run first, before the other reconciliation passes, so they see fully
-    pooled counts/spend per canonical object.
-    """
+    """Collapse general-flavor-prefixed raw names into their canonical form."""
+    # Otherwise a mistagged build has no peers and looks like a unique favorite. Run
+    # before the other reconciliation passes.
 
     def fix(proj: PlayerMatchProjection) -> PlayerMatchProjection:
         units = _merge_by_canonical_name(proj.units)
@@ -1159,17 +952,7 @@ def _merge_general_flavor_variants(
 def _reconcile_unit_building_split(
     data: list[ProfileMatchData],
 ) -> list[ProfileMatchData]:
-    """Fix cncstats' occasional unit/building misclassification.
-
-    cncstats' per-player summary puts a small number of raw object names in
-    the wrong dict some of the time - e.g. ``ChinaVehicleListeningOutpost``
-    (a vehicle) shows up under ``BuildingsBuilt`` for a minority of its
-    occurrences, which without this fix can make it a player's spurious
-    "favorite building" (their real favorite unit, undercounted). For every
-    object name seen in both dicts anywhere in the data, all its counts move
-    to whichever dict holds the majority of its total builds. Objects that
-    only ever appear in one dict are untouched (the common case).
-    """
+    """Move each object cncstats logs as both unit and building to its usual one."""
     unit_totals: dict[str, int] = defaultdict(int)
     building_totals: dict[str, int] = defaultdict(int)
     for match in data:
@@ -1243,17 +1026,8 @@ def _without(d: dict[str, int], drop: set[str]) -> dict[str, int]:
 
 
 def _drop_zero_cost_objects(data: list[ProfileMatchData]) -> list[ProfileMatchData]:
-    """Drop objects that never cost anything, across every occurrence.
-
-    Some raw cncstats object names are free, automatically-spawned artifacts
-    rather than something the player chose to build - e.g. GLA Stealth's
-    "Hole" tunnel-network exit points are logged with TotalSpent always 0,
-    distinct from the real (paid) Tunnel Network building - and would
-    otherwise surface as a spurious favorite/aversion. Units, buildings, and
-    upgrades are checked independently; powers have no cost field and are
-    unaffected. Run after :func:`_reconcile_unit_building_split` so counts
-    and their paired spend have already settled into one category.
-    """
+    """Drop objects that never cost anything: they spawn by themselves."""
+    # Run after `_reconcile_unit_building_split`. Powers have no cost and are untouched.
     free_units = _free_objects(data, lambda p: p.units, lambda p: p.unit_spent)
     free_buildings = _free_objects(
         data, lambda p: p.buildings, lambda p: p.building_spent
@@ -1288,13 +1062,8 @@ def _drop_zero_cost_objects(data: list[ProfileMatchData]) -> list[ProfileMatchDa
 def _compute_academy_badges(
     academy_means: dict[str, dict[str, float]],
 ) -> dict[str, list[ProfileBadge]]:
-    """Top-3 medal badges per academy stat: gold/silver/bronze by rank.
-
-    Ranked by per-game rate among players who ever posted a nonzero rate for
-    that stat; ties break alphabetically by name for determinism. A stat with
-    fewer than 3 such players awards fewer medals (no bronze if only two
-    people ever did the thing at all).
-    """
+    """Gold, silver and bronze per academy stat, by per-game rate."""
+    # Only nonzero rates get a medal; ties break by name.
     badges_by_player: dict[str, list[ProfileBadge]] = defaultdict(list)
     for field, meta in _ACADEMY_BADGES.items():
         candidates = sorted(
@@ -1321,15 +1090,9 @@ def compute_all_profiles(
     *,
     min_profile_games: int = DEFAULT_MIN_PROFILE_GAMES,
 ) -> dict[str, PlayerProfileComputed]:
-    """Batch-compute the persisted deep stats for every profiled player.
-
-    Must always run over the full population: percentiles are relative to the
-    other profiled players, so per-player recomputation would skew them.
-    Favorites/aversions/percentiles all compare a player only against other
-    *active* players (>= ``min_profile_games``) - an occasional guest's
-    lopsided rate on a rarely-played general shouldn't set the peer bar a
-    regular is judged against.
-    """
+    """Batch-compute the persisted deep stats for every profiled player."""
+    # Must run over everyone, because percentiles are relative. Peers are only players
+    # with `min_profile_games`, so an occasional guest can't set the bar.
     data = _merge_general_flavor_variants(data)
     data = _reconcile_unit_building_split(data)
     data = _drop_zero_cost_objects(data)
@@ -1363,8 +1126,7 @@ def compute_all_profiles(
         # only needs capturing once.
         if not games_by_player_general:
             games_by_player_general = agg.games
-        # Shared between favorites/aversions below so each is computed once
-        # per category rather than once per caller.
+        # Shared by favorites and aversions, so each is computed once per category.
         peer_totals = _peer_totals(agg)
         usage_factions = _usage_faction_map(agg)
         min_count = 3 if category == ObjectCategory.POWERS else 5
@@ -1494,14 +1256,9 @@ def compute_live_profile(
     player: str,
     synergy_pairs: list[PairSynergy] | None = None,
 ) -> PlayerProfile:
-    """The cheap MatchInfo-derived profile: W/L, generals, maps, people, tempo.
-
-    ``player`` must already be canonical (the route's PlayerName type resolves
-    aliases). ``computed`` is left None; the route attaches the persisted deep
-    stats. ``synergy_pairs`` (from player_synergy.compute_player_synergy)
-    picks the favorite teammate; without a qualifying pair we fall back to
-    most games together.
-    """
+    """The cheap MatchInfo-derived profile: W/L, generals, maps, people, tempo."""
+    # `player` must be canonical. `computed` stays None for the route to attach. The
+    # favorite teammate falls back to most games together.
     wins = 0
     losses = 0
     general_wl: dict[General, list[int]] = defaultdict(lambda: [0, 0])

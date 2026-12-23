@@ -1,8 +1,5 @@
-"""The win-probability curve read as a story, from the eventual winner's side.
-
-The curve is jumpy and snaps to ~100% on its last bucket, so each measure here
-is windowed or banded rather than read point to point.
-"""
+"""The win-probability curve read as a story, from the winner's side."""
+# The curve is jumpy and snaps to ~100% at the end, so measures are windowed.
 
 from __future__ import annotations
 
@@ -22,8 +19,7 @@ MIN_SWING = 0.25
 # crossing 50% there is not a lead changing hands.
 SETTLING_MINUTES = 2.0
 
-# A lead only changes hands once the curve has clearly left 50% on the other
-# side, so jitter around even odds doesn't count as a lead change.
+# A lead changes only once the curve has clearly left 50%, so jitter doesn't count.
 LEAD_BAND = 0.10
 
 # The band of "either side could still win" for `contested_share`.

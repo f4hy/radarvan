@@ -71,14 +71,8 @@ def win_estimation_str(win_estimation: WinEstimation) -> str:
 
 
 def _every_multi_member_team_has_a_survivor(head: GeneralsHeader) -> bool:
-    """True unless some team of 2+ players had every member disconnect.
-
-    A lone disconnect on an otherwise-live team (or a size-1 "team", as in a
-    1v1 or FFA slot) doesn't invalidate the match - the remaining teammates
-    (or the winner-determination logic for solo slots) can still carry the
-    game to a real result. Only a team wiped out purely by disconnection
-    should count as a match-ending disconnect.
-    """
+    """False if some team of 2+ players had every member disconnect."""
+    # A lone disconnect doesn't invalidate a match.
     header_players = head.metadata.players if head.metadata else []
     discons = head.player_discons or []
     team_total: Counter[str] = Counter()
@@ -95,14 +89,8 @@ def _every_multi_member_team_has_a_survivor(head: GeneralsHeader) -> bool:
 
 
 def _first_desync_frame(replay: EnhancedReplayV2) -> int | None:
-    """Frame of the first checksum round the clients disagreed on.
-
-    Every client stamps its own simulation checksum into the command stream
-    each `crcInterval` frames, so the first round whose values disagree is
-    where the simulations parted. None when the replay carries no checksum
-    orders - newer cncstats output can ship an empty body (see `apm.py`) - in
-    which case there is no way to place the divergence in time.
-    """
+    """Frame of the first checksum round the clients disagreed on."""
+    # None without checksum orders, which newer replays may lack.
     rounds: dict[int, set[object]] = {}
     for chunk in replay.body:
         if chunk.order_name != "Checksum" or not chunk.arguments:
@@ -113,21 +101,9 @@ def _first_desync_frame(replay: EnhancedReplayV2) -> int | None:
 
 
 def _game_decided_frame(replay: EnhancedReplayV2) -> int | None:
-    """Frame at which one side lost its last player, or None if none did.
-
-    `stats.deathEvents` covers surrenders as well as eliminations - the engine
-    emits one either way - so "every team but one has a death event for every
-    member" is the same condition the game itself ends on.
-
-    cncstats can report a competitor in `stats` that the header never
-    described (a lobby AI written into the header's `S=` slot string as an
-    empty token), and there is no way here to tell whose side such a slot was
-    on. Both directions are handled conservatively: one still alive means the
-    game may not have been decided at all, so we decline; one that died pushes
-    the decision point out to its death, since it may have been the losing
-    side's last player. In 603038953 an unlisted AI outlived its three human
-    teammates by 39 seconds, which is exactly that second case.
-    """
+    """Frame at which one side lost its last player, or None if none did."""
+    # deathEvents include surrenders. `stats` can hold an AI the header never lists,
+    # whose side is unknown: if it lives, decline; if it died, wait for its death.
     stats = replay.stats
     if stats is None:
         return None
@@ -159,20 +135,8 @@ def _game_decided_frame(replay: EnhancedReplayV2) -> int | None:
 
 
 def _desync_after_the_result(replay: EnhancedReplayV2) -> bool:
-    """True if the mismatch only happened once a side had already lost.
-
-    A mid-game desync invalidates a match: from the divergence on the clients
-    were simulating different games, so nothing recorded after it can be
-    trusted. A desync *after* the last member of a team died changes nothing -
-    every client agreed on every checksum for the whole of the game that
-    decided the result. 603038953 is the case this exists for: three players
-    surrendered and their AI teammate was destroyed, and only two seconds
-    later - with both diverging clients already out of the game - did the
-    checksums split, 56 frames from the end of the replay.
-
-    Conservative when it cannot tell: no checksums in the body means no way to
-    date the divergence, so the match stays flagged.
-    """
+    """Whether the clients only diverged once a side had already lost."""
+    # Such a match is still valid. With no checksums to date it, it stays flagged.
     desync_frame = _first_desync_frame(replay)
     if desync_frame is None:
         return False
@@ -304,14 +268,8 @@ def match_to_matchinfo(
     override: db.WinnerOverride | None = None,
     link: db.TournamentGame | None = None,
 ) -> MatchInfo:
-    """Convert. If an override is set it takes full precedence: winner, player won-flags,
-    and incomplete/notes are all replaced regardless of what the replay headers say.
-    An override with no winning_team_id (e.g. one that only sets `incomplete`) leaves
-    the replay-derived winner alone - it must not be treated as "no team won".
-
-    ``link`` is this match's ``tournament_games`` row, if it has one - passed
-    in (rather than looked up per match) so the caller can load them all in
-    one query."""
+    """Convert, with any override replacing winner, won-flags, incomplete and notes."""
+    # An override with no winning_team_id keeps the replay's winner.
     override_winner = override.winning_team_id if override is not None else None
     has_winner_override = override_winner is not None
     winner = override_winner if has_winner_override else db_match.winning_team_id
@@ -375,20 +333,9 @@ def register_parsed_replay(
     replay_manager: ReplayManager,
     is_dev: bool = False,
 ) -> RegisteredReplay:
-    """Turn a parsed replay into a match row, or decline to.
-
-    The single place a `Match` is created from a replay, so the duration floor
-    cannot be applied by one ingest path and forgotten by the other. Upload and
-    the gentool scrape both come through here; reparse paths deliberately do
-    not, since they update a match that already exists and must not re-litigate
-    whether it should.
-
-    Declining writes nothing but the SKIPPED mark: the `.rep` and parsed
-    `.json` rows already exist, so the artifact survives and only the match row
-    is conditional. Registering first and validating afterwards left short
-    games with a committed row that no listing would show (`register_match`
-    commits on its own; the request-scoped rollback never sees it).
-    """
+    """Turn a parsed replay into a match row, or decline to."""
+    # The one place matches are created, so the duration floor always applies. Check
+    # before register_match, which commits. Reparses don't come here.
     match_info = match_from_replay(replay)
     if match_info is None:
         replay_manager.mark_not_a_match(json_s3_uri)
@@ -414,11 +361,8 @@ class RegisterOutcome(NamedTuple):
 
     # Matches this pass actually inserted.
     registered: int
-    # Replays read from S3, registered or declined. `max_to_update` bounds this
-    # rather than just `registered`, so a queue of short replays can't turn a
-    # capped ops call into an unbounded pile of S3 reads - which also means
-    # `registered == 0` no longer implies the queue is drained, so callers need
-    # this number to know whether to run again.
+    # Replays read from S3, registered or declined. `max_to_update` bounds this, so
+    # `registered == 0` doesn't mean the queue is drained.
     examined: int
 
 
@@ -501,8 +445,7 @@ def promote_decided_recordings(
     max_to_update: int,
     dry_run: bool,
 ) -> DecidedWinnersResult:
-    """Rebuild matches whose row came from an undecided result from the
-    recording whose winner was decided by eliminations."""
+    """Rebuild undecided matches from a recording decided by eliminations."""
     candidates = replay_manager.list_decided_recordings(since, until)
     changes, skipped, unchanged = [], [], 0
     for candidate in candidates[:max_to_update]:
@@ -565,11 +508,7 @@ def reparse_replay(match_id: int, replay_manager: ReplayManager) -> MatchInfo | 
 
 @dataclass(frozen=True)
 class ReparseInputs:
-    """Plain values from a ParsedReplayJson row.
-
-    Extracted on the owning session's thread so reparse work can run in worker
-    threads without carrying session-bound ORM objects across.
-    """
+    """Plain values from a ParsedReplayJson row, safe to pass to worker threads."""
 
     match_id: int
     json_path: str
@@ -700,15 +639,8 @@ def filter_matches(
     game_format: str | None = None,
     exclude_dev: bool = False,
 ) -> list[MatchInfo]:
-    """Narrow a match list by player, map and format - the Matches page's filters.
-
-    Each argument is independent; None means "don't filter on that". The player
-    test goes through the roster rather than a bare name scan over ``players``,
-    so a spectator doesn't make a night show up under their name.
-
-    Applied cheapest-first: the format test reads one already-computed field,
-    the map test one string, and only what survives both pays for a roster.
-    """
+    """Narrow a match list by player, map and format; None skips a filter."""
+    # Players go through the roster, so spectators don't match. Cheapest test first.
     filtered = filter_by_format(games, game_format)
     if exclude_dev:
         filtered = [g for g in filtered if not g.is_dev]
@@ -727,13 +659,7 @@ def filter_since[T](
     key: Callable[[T], date],
     today: date | None = None,
 ) -> list[T]:
-    """Drop items older than ``days_back`` days ago (by ``key(item)``).
-
-    Returns the list unchanged if ``days_back`` is None. Shared by every
-    "restrict to the last N days" filter in this codebase (e.g. the
-    player-ratings upsets endpoint) so the cutoff-and-filter idiom lives in
-    one place.
-    """
+    """Drop items older than `days_back` days, by `key(item)`; None keeps all."""
     if days_back is None:
         return items
     cutoff = (today or datetime.now(UTC).date()) - timedelta(days=days_back)
@@ -741,21 +667,14 @@ def filter_since[T](
 
 
 def months_back_cutoff(months_back: int, today: date | None = None) -> date:
-    """The cutoff date ``filter_by_months_back`` would apply, exposed on its
-    own for callers that need the cutoff itself (e.g. to bucket items into
-    recent/older in a single pass) rather than a pre-filtered list.
-    """
+    """The cutoff date `filter_by_months_back` would apply."""
     return (today or datetime.now(UTC).date()) - timedelta(days=months_back * 30)
 
 
 def filter_by_months_back(
     games: list[MatchInfo], months_back: int | None, today: date | None = None
 ) -> list[MatchInfo]:
-    """Drop games older than ``months_back`` months ago. Returns unchanged list if None.
-
-    Months are approximated as 30 days each, consistent with this codebase's
-    other relative-date filters.
-    """
+    """Drop games older than `months_back` 30-day months; None keeps all."""
     if months_back is None:
         return games
     cutoff = months_back_cutoff(months_back, today)

@@ -1,12 +1,8 @@
 import { expect, type Page } from "@playwright/test"
 
 /**
- * Collects the things a passing-looking page can still be doing wrong.
- *
- * A Playwright assertion only checks what it was told to look at, so a page can
- * render its heading perfectly while throwing in a chart below the fold. Every
- * spec installs this and asserts it is empty, which is what turns "the h1 says
- * Matches" into "the page rendered without incident".
+ * Collects console errors and page errors, so every spec can assert there were
+ * none. A page can render its heading and still throw in a chart below.
  */
 export interface PageProblems {
   consoleErrors: string[]
@@ -28,13 +24,9 @@ export function expectClean(problems: PageProblems) {
 }
 
 /**
- * The routed page did not fall into its error boundary.
- *
- * Worth asserting separately from the console: a caught render error is handled
- * — React logs it, the boundary draws a panel, the shell survives — so a test
- * that only waits for an `<h1>` can pass on the frame before the throw and go
- * green on a page that is actually broken. That happened while writing this
- * suite, and this is the check that caught it.
+ * The page didn't fall into its error boundary. Checked separately because a
+ * caught render error leaves the shell up, so waiting for an `<h1>` alone can
+ * pass.
  */
 export async function expectNoErrorBoundary(page: Page) {
   await expect(page.getByText("Something went wrong in this page")).toHaveCount(

@@ -1,26 +1,7 @@
-"""Split a snapshot into train/dev and freeze the vocab from train only.
-
-Two modes:
-- ``temporal`` (default): train on older games, dev on the most recent fraction.
-  The honest "predict the future" measure we report.
-- ``random``: stratified random split. Measures raw capacity / overfitting gap.
-
-The vocab is built from the **train** matches only; players/maps unseen in train
-fall through to UNK at dev time, exactly as in production.
-
-Usage::
-
-    uv run python -m ml.split ml/data/snapshot-YYYYMMDD.jsonl.gz \\
-        [--mode temporal|random] [--dev-frac 0.15] [--seed 1234] \\
-        [--months-back 24]
-
-``--months-back`` drops games older than N months from the snapshot before
-splitting (train and dev both), for experimenting with a shorter recency
-window without re-pulling from the DB. Same idiom as the app's own
-``radarvan.matches.filter_by_months_back``.
-
-Writes ``ml/data/split-<snapshot>/{train.jsonl.gz,dev.jsonl.gz,vocab.json,split.json}``.
-"""
+"""Split a snapshot into train and dev, freezing the vocab from train only."""
+# Usage: uv run python -m ml.split <snapshot> [--mode temporal|random] [--dev-frac 0.15]
+# [--seed 1234] [--months-back 24]
+# `temporal` is what we report; `random` measures capacity.
 
 from __future__ import annotations
 
@@ -46,19 +27,9 @@ logger = structlog.get_logger(__name__)
 def temporal_split(
     matches: list[MatchInfo], dev_frac: float, *, holdout_1v1: bool = False
 ) -> tuple[list[MatchInfo], list[MatchInfo]]:
-    """Oldest games train, the most recent ``dev_frac`` are dev.
-
-    1v1s are routed into train by default, whatever their date. Nearly every
-    1v1 in the snapshot was played in the last few months, so a plain temporal
-    cut puts most of them in dev: the model then trains on almost no 1v1s,
-    "1v1" barely reaches the train-only vocab, and serving one falls back
-    toward the UNK format embedding - exactly the state that including them was
-    meant to fix. They're worth more as signal than as a held-out set at this
-    volume. Pass ``holdout_1v1`` for the plain cut.
-
-    The dev fraction applies to the games that can land in dev, so holding the
-    1v1s back grows train rather than shrinking dev.
-    """
+    """Oldest games train, the most recent `dev_frac` are dev."""
+    # 1v1s go to train by default: nearly all are recent, so a plain cut would leave
+    # almost none to train on. `holdout_1v1` gives the plain cut.
     ordered = sorted(matches, key=lambda m: m.timestamp)
     if holdout_1v1:
         reserved, splittable = [], ordered

@@ -1,14 +1,5 @@
-"""The mid-game model must not early-stop on the set it is scored against.
-
-Same invariant as ``tests/test_ml_validation_split.py``, same reason: with
-``val_frac = 0`` this trainer watched ``dev.jsonl.gz``, which is exactly what
-``ml_win_prediction_over_time.predict --eval`` then reports. The bug was found in
-the pre-game model first, where it was worth about +0.06 AUC of inflation, and
-this module had a verbatim copy of it.
-
-Needs torch, so it runs in ``.venv-ml`` (3.13) - see
-``tests/test_ml_venv_imports.py`` for why that venv exists.
-"""
+"""The mid-game model must not early-stop on the set it is scored against."""
+# Needs torch, so it runs in `.venv-ml`.
 
 import json
 import subprocess

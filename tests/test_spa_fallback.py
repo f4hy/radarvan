@@ -1,10 +1,4 @@
-"""The static mount must serve the app shell for client-routed paths.
-
-The frontend routes on the path (``/game-night``, not ``/?page=game-night``), so
-a hard refresh or a pasted link lands on a path with no file behind it. What the
-fallback must *not* swallow is an API 404 or a missing hashed asset - both are
-real answers, and turning either into HTML hides the failure somewhere worse.
-"""
+"""Client-routed paths get the app shell; API 404s and missing assets don't."""
 
 import shutil
 from pathlib import Path
@@ -74,23 +68,21 @@ def test_an_unknown_path_is_a_404_that_still_renders_the_app(
 
 
 def test_query_string_links_redirect_to_the_path_form(client: TestClient) -> None:
-    """The old ``?page=`` links pasted into chat keep working."""
+    """``?page=`` links are still in Discord history, so they must resolve."""
     resp = client.get("/?page=game-night&date=2026-08-28", follow_redirects=False)
     assert resp.status_code == 301
     assert resp.headers["location"] == "/game-night?date=2026-08-28"
 
 
 def test_an_unknown_api_path_still_404s_as_json(client: TestClient) -> None:
-    """The mount is registered last, so an unmatched /api path lands here. It
-    must keep its JSON 404 rather than being handed the HTML shell."""
+    """The mount is registered last, so unmatched /api paths land here."""
     resp = client.get("/api/no_such_endpoint")
     assert resp.status_code == 404
     assert not resp.headers["content-type"].startswith("text/html")
 
 
 def test_a_missing_hashed_asset_404s(client: TestClient) -> None:
-    """A miss under /assets/ means index.html names a build that is gone.
-    Serving HTML there would surface as a JS syntax error instead of a 404."""
+    """HTML there would surface as a JS syntax error instead."""
     resp = client.get("/assets/index-DoesNotExist.js")
     assert resp.status_code == 404
     assert not resp.headers["content-type"].startswith("text/html")

@@ -1,16 +1,6 @@
-"""Single HTTP client for the cncstats web API.
-
-Every outbound call to ``cncstats.computersrfun.org`` goes through
-``CncstatsClient``: replay parsing (``POST /replay``) and the map registry
-(``GET /get_map`` / ``POST /add_map``). Get the process-wide instance via the
-``cncstats_client()`` factory - it is ``@cache``d so one ``httpx2.Client`` is
-reused for the lifetime of the process (connection pooling, one place to
-configure).
-
-Two distinct credentials are involved and must not be conflated:
-  * ``CNCSTATS_APIKEY``  - Bearer token for ``/replay`` parsing.
-  * ``CNCSTATS_API_KEY`` - X-API-Key for the ``/add_map`` registry.
-"""
+"""The one HTTP client for the cncstats web API; get it from `cncstats_client()`."""
+# Two credentials, not interchangeable: CNCSTATS_APIKEY is the Bearer token for /replay,
+# CNCSTATS_API_KEY the X-API-Key for /add_map.
 
 from __future__ import annotations
 
@@ -37,11 +27,9 @@ _MAP_TIMEOUT = 60.0
 
 
 class CncstatsClient:
-    """Thin wrapper over a shared ``httpx2.Client`` for the cncstats API.
+    """Thin wrapper over a shared `httpx2.Client`."""
 
-    Credentials are sent per-request (the underlying client carries no default
-    auth header) so the Bearer parse token never leaks onto map-registry calls.
-    """
+    # Credentials go on each request, so the parse token never leaks to map calls.
 
     def __init__(
         self,
@@ -66,11 +54,7 @@ class CncstatsClient:
     # --- replay parsing -------------------------------------------------
 
     def parse_replay(self, data: bytes) -> httpx2.Response:
-        """POST a raw replay to ``/replay`` and return the response.
-
-        Does not ``raise_for_status``; the caller validates the JSON body (and
-        logs ``response.elapsed`` / headers).
-        """
+        """POST a raw replay to `/replay`; the caller checks the response."""
         if not self._parse_token:
             raise RuntimeError(f"{PARSE_BEARER_ENV} is not set; cannot parse replays")
         headers = {"Authorization": f"Bearer {self._parse_token}"}
@@ -89,10 +73,7 @@ class CncstatsClient:
         return bool(self._map_api_key)
 
     async def map_exists_async(self, crc_decimal: int) -> bool:
-        """GET /map_exists - True if cncstats already stores this map's CRC.
-
-        Plain-text ``"true"``/``"false"``; no auth required.
-        """
+        """Whether cncstats already stores this map's CRC. No auth."""
         resp = await self._aclient().get(
             f"{self._base_url}/map_exists", params={"crc": crc_decimal}
         )
@@ -126,12 +107,7 @@ class CncstatsClient:
     def _add_map_headers(
         self, crc_decimal: int, file_type: str, map_name: str | None
     ) -> dict[str, str]:
-        """X-Map-* headers for an /add_map call.
-
-        ``file_type`` is an X-Map-File value (``map``, ``preview``, ``ini``,
-        ``str``, ``solo``, ``assets``, ``readme``). cncstats keys assets by
-        ``crc_decimal``; an identical CRC overwrites silently.
-        """
+        """X-Map-* headers for /add_map; an identical CRC overwrites silently."""
         if not self._map_api_key:
             raise RuntimeError(f"{MAP_API_KEY_ENV} is not set; cannot push to cncstats")
         headers = {

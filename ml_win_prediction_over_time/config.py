@@ -1,8 +1,4 @@
-"""Paths and hyperparameters for the win-probability-over-time model.
-
-Plain dataclasses (no torch import) so the snapshot / split steps that don't need
-the model stay cheap to import.
-"""
+"""Paths and hyperparameters for this model; no torch import."""
 
 from __future__ import annotations
 
@@ -43,17 +39,11 @@ class TrainConfig:
     max_epochs: int = 100
     patience: int = 15  # early-stop patience on val log-loss
     seed: int = 1234
-    # Fraction of the *train* split (its most recent tail) held out for early
-    # stopping and best-checkpoint selection. Validating on dev.jsonl.gz - which
-    # is what this trainer used to do, and what `predict.py --eval` then scores -
-    # is test-set model selection; the same bug in ../ml inflated its published
-    # AUC by ~0.06. 0.0 restores that behaviour.
+    # The most recent share of train, held out for early stopping. 0.0 validates on dev,
+    # which leaks.
     val_frac: float = 0.15
-    # After early stopping picks an epoch count on the held-out tail, refit from
-    # scratch on the *whole* train split for that many epochs. The holdout costs
-    # the model its most recent games; this buys them back without letting the
-    # validation set influence anything but the epoch count. The temperature
-    # stays the one fitted on the held-out slice. Mirrors ml.config.TrainConfig.
+    # Then refit on all of train for the chosen number of epochs. The temperature stays
+    # from the held-out fit.
     refit_on_full: bool = True
     # Later timesteps are weighted up to this multiple of early ones: a game's
     # outcome is genuinely uncertain early, so we don't punish the model as hard

@@ -1,9 +1,4 @@
-"""Tests for radarvan.stats_extraction, focused on the income_by_source breakdown.
-
-Minimal replays are assembled directly from the model classes via
-`model_construct` (see tests/test_apm.py) rather than a committed JSON fixture -
-only the fields stats_data_from_replay actually reads are populated.
-"""
+"""radarvan.stats_extraction, mainly income by source."""
 
 from radarvan.cncstats_model.header import GeneralsHeader, Metadata
 from radarvan.cncstats_model.zhreplay import (
@@ -45,8 +40,7 @@ def _summary(name: str, index: int) -> PlayerSummaryV2:
 
 
 def _income(n: int = 2, **overrides: list[int]) -> IncomeBySource:
-    """An IncomeBySource with every source zeroed for `n` snapshots except
-    the given overrides."""
+    """An IncomeBySource of `n` zeroed snapshots, with the given overrides."""
     fields: dict[str, list[int]] = {src: [0] * n for src in IncomeBySource.model_fields}
     fields.update(overrides)
     return IncomeBySource.model_construct(**fields)
@@ -129,9 +123,7 @@ def test_income_by_source_sparsifies_unchanged_snapshots() -> None:
 
 
 def test_income_by_source_rows_are_per_player() -> None:
-    """Each player has rows only at their own simplified points, with every
-    source they earned from present there; another player's corners don't add
-    rows for them."""
+    """Another player's points must not add rows for this one."""
     supply = [0, 10, 20, 30, 40, 50]
     p1 = _income(n=6, supply=supply, salvage=[0, 50, 50, 50, 50, 50])
     p2 = _income(n=6, supply=[0, 0, 0, 100, 100, 100])
@@ -162,8 +154,7 @@ def test_income_by_source_rows_are_per_player() -> None:
 
 
 def test_income_by_source_stacked_edges_within_tolerance() -> None:
-    """Every edge the stacked chart draws (cumulative sum of sources in the
-    client's order) stays within half a pixel of the full-resolution one."""
+    """Every drawn edge stays within half a pixel of the full data."""
     rng = np.random.default_rng(0)
     n = 1200
     cols = {
@@ -242,9 +233,7 @@ def test_stats_rows_sparse_but_first_and_last_complete() -> None:
 
 
 def test_income_by_source_absent_on_older_replays() -> None:
-    """Older cncstats outputs don't populate incomeBySource at all; the
-    breakdown must come back completely empty, not partially filled with
-    zeros, so the frontend can hide the tab entirely."""
+    """Must be empty, not zeros, so the frontend can hide the tab."""
     replay = _replay([_ts_player(1, None), _ts_player(2, None)])
 
     result = stats_data_from_replay(replay)

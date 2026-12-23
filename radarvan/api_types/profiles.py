@@ -10,12 +10,7 @@ from .details import ObjectSummary
 
 
 class FavoriteObject(BaseModel):
-    """A peer-normalized signature (or avoided) object for a player.
-
-    Rates are per-game on the general the object was scored against; ``score``
-    is the smoothed ratio player_rate/peer_rate (>1 = builds it more than
-    peers playing the same general).
-    """
+    """An object a player builds more, or less, than peers on the same general."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -29,15 +24,7 @@ class FavoriteObject(BaseModel):
 
 
 class ObjectUsageStat(BaseModel):
-    """One object's per-game usage rate for a player against the peer
-    distribution - every other profiled player who played the same general.
-
-    Unlike ``FavoriteObject`` (top signature picks only), this covers every
-    unit/building/upgrade the player has enough games to compare, so ``z_score``
-    can be small or negative - it's a browsable reference, not a highlight reel.
-    ``peer_stddev_per_game`` is the population stddev across those peers;
-    ``z_score`` is None when it's 0 (every peer had the identical rate).
-    """
+    """A player's per-game rate for one object against peers on the same general."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -54,12 +41,7 @@ class ObjectUsageStat(BaseModel):
 
 
 class UnitDamageStat(BaseModel):
-    """A player's own highest per-game value-destroyed rate for one unit on
-    one general - their own best, not peer-normalized (see FavoriteObject /
-    PlayerProfileComputed.signature_damage_dealer for the peer-relative
-    pick). "Value destroyed" is build cost of everything killed with this
-    unit - the damage-dealt proxy, since replays don't carry raw HP.
-    """
+    """A player's own highest value-destroyed rate for one unit on one general."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -86,12 +68,7 @@ class ProfileBadge(BaseModel):
 
 
 class GeneralWinRatePoint(BaseModel):
-    """One point in a player's running win-rate-over-time series for a general.
-
-    ``wins``/``losses`` are cumulative as of this game (not just this game's
-    result), so plotting ``win_rate`` against ``game_number`` traces how the
-    player's record on this general evolved.
-    """
+    """A player's cumulative record on a general as of one game."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -130,8 +107,8 @@ class TeammateProfileStat(BaseModel):
     name: str
     games_together: int = Field(alias="gamesTogether")
     wins_together: int = Field(alias="winsTogether")
-    # Pair's per-game win rate above pregame expectation (0.08 = +8pp); None
-    # when the teammate was picked by games played.
+    # Win rate above pregame expectation (0.08 = +8pp); None when picked by games
+    # played.
     synergy: float | None = None
 
 
@@ -144,11 +121,7 @@ class OpponentProfileStat(BaseModel):
 
 
 class PlayerProfileComputed(BaseModel):
-    """MatchDetails-derived deep stats for one player.
-
-    Computed as a batch across all profiled players (percentiles are relative
-    to that population) and persisted per player; see radarvan.player_profile.
-    """
+    """MatchDetails-derived deep stats for one player."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -193,8 +166,7 @@ class PlayerProfileComputed(BaseModel):
 
 
 class PlayerProfile(BaseModel):
-    """Full profile for one player: live MatchInfo-derived stats plus the
-    persisted deep stats (None until the batch recompute has run)."""
+    """Live stats plus the persisted deep stats (None until the batch has run)."""
 
     model_config = ConfigDict(populate_by_name=True)
 

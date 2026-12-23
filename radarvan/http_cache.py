@@ -1,33 +1,7 @@
-"""Serving the built frontend: cache headers, and the SPA fallback.
-
-Cache headers. Starlette's StaticFiles sends an ETag and a Last-Modified but no
-Cache-Control at all, which leaves the decision to the browser's *heuristic*
-freshness - roughly a tenth of the file's age, reused without asking. Two rules
-fix that, and they are the standard ones for a Vite/SPA build:
-
-* ``/assets/*`` is content-hashed, so a changed bundle is a changed URL and the
-  old one is never requested again. Immutable, cached for a year.
-* everything else - ``index.html`` above all - revalidates. A stale index is the
-  whole app going stale, because it names the previous build's bundles and no
-  amount of correct API headers can undo that.
-
-The ``/assets/`` test is against the request path, so this assumes the mount is
-at the site root; under a prefix the hashed bundles would quietly fall back to
-revalidating on every load.
-
-SPA fallback. The frontend routes on the path (``/game-night``, not
-``/?page=game-night``), and nothing on disk matches those paths - so a hard
-refresh, a bookmark, or a link pasted into Discord would 404 without this.
-``html=True`` alone does not cover it: it serves ``index.html`` for ``/`` and
-looks for a ``404.html``, but never falls back for an arbitrary path.
-
-What must *not* fall back is the API. This mount sits at ``/`` and is registered
-last, so every request that matched no API route arrives here - including a
-typo'd or removed ``/api/...`` path. Those have to keep their JSON 404, both
-because a client parsing HTML as JSON fails confusingly and because
-``main.handle_http_exception`` reports 401/403 from that same path space. Hence
-the explicit ``/api`` exclusion rather than a blanket fallback.
-"""
+"""Serving the built frontend: cache headers, and the SPA fallback."""
+# `/assets/*` is content-hashed, so immutable; the rest revalidates, because a stale
+# index.html names bundles that are gone. Assumes a mount at the site root.
+# Unmatched paths get index.html, except `/api`, which keeps its JSON 404.
 
 import os
 from collections.abc import Callable
@@ -53,8 +27,7 @@ _API_PREFIX = "api"
 
 
 class CachedStaticFiles(StaticFiles):
-    """StaticFiles that says how long each kind of file may be kept, and serves
-    ``index.html`` for client-routed paths."""
+    """StaticFiles with cache headers, and index.html for client-routed paths."""
 
     def __init__(self, *, shell: ShellRenderer | None = None, **kwargs: Any) -> None:
         super().__init__(**kwargs)
@@ -105,14 +78,8 @@ class CachedStaticFiles(StaticFiles):
 
     @staticmethod
     def _is_client_route(path: str) -> bool:
-        """True for a path the React router should get a chance to handle.
-
-        ``path`` is relative to the mount point (no leading slash), which is the
-        site root here. A missing file under ``/assets/`` is a genuine 404 - the
-        bundle names are content-hashed, so a miss there means a stale
-        ``index.html`` is naming a build that no longer exists, and quietly
-        handing back HTML would turn that into a syntax error in the console
-        instead of a 404 in the network tab.
-        """
+        """Whether the React router should get a chance to handle this path."""
+        # A missing `/assets/` file stays a 404: HTML there would be a baffling syntax
+        # error.
         first = Path(path).parts[0] if path else ""
         return first not in (_API_PREFIX, "assets")

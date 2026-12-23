@@ -1,10 +1,4 @@
-"""Extract time-series and milestone data from a parsed `replay.stats` block.
-
-Builds cumulative per-frame series for money / xp / units / buildings /
-captures, plus the first-blood detection used by MatchDetails. Also exposes
-`milestone_timings_from_replay` for one-off "first time player hit X"
-extractions used by the superlatives.
-"""
+"""Time series, first blood and milestone timings from `replay.stats`."""
 
 from __future__ import annotations
 
@@ -22,24 +16,9 @@ from .replay_helpers import is_initial_seed_frame
 from .utils import minutes_per_step
 
 
-# These two are plain slotted dataclasses, not BaseModels, on purpose. They
-# are internal hand-offs between `stats_data_from_replay` and
-# `match_details.match_details_from_replay` - the dicts they carry were built
-# by this process a few lines earlier and are handed straight to
-# `MatchDetails`, which validates them. As BaseModels they cost a full
-# validate-copy of all twelve series on the way in and a `model_dump()` copy
-# on the way out - 4.5 ms and 1.2 MB of garbage per match on a reference
-# replay (21k leaf entries), to check types nothing external ever supplied,
-# and then MatchDetails copied a third time. Slotted dataclasses pass the
-# dicts by reference: 3.6 us, one copy total. `FirstBlood` is the wire type
-# from api_types rather than a local duplicate, so it reaches MatchDetails
-# without a dict round-trip.
-#
-# `frozen=True` because neither is ever rebound after construction and the
-# +1.2 us it costs is noise against a ~32 ms detail build. Note it is shallow:
-# it stops `sd.xp = ...`, not `sd.xp[t] = ...`, and `as_series_map` hands the
-# live dicts out - so it documents the hand-off, it does not make the payload
-# immutable.
+# Slotted dataclasses, not BaseModels: MatchDetails validates these dicts anyway, and a
+# BaseModel would copy every series twice more. `frozen` is shallow, so the dicts can
+# still change.
 @dataclass(frozen=True, slots=True)
 class StatsData:
     xp: dict[float, dict[str, int]]
@@ -56,22 +35,16 @@ class StatsData:
     faction_buildings_captured: dict[float, dict[str, int]]
 
     def as_series_map(self) -> dict[str, dict[float, dict[str, int]]]:
-        """The twelve series keyed by name, the shape `MatchDetails.stats_data`
-        wants. Returns the live dicts by reference - the caller hands them
-        straight to `MatchDetails`, whose own validation makes the one copy.
-        Adding a field above adds it here with no further edit."""
+        """The series keyed by name, as `MatchDetails.stats_data` wants them."""
+        # These are the live dicts, not copies.
         return {f.name: getattr(self, f.name) for f in fields(self)}
 
 
 @dataclass(frozen=True, slots=True)
 class AllExtractedData:
     stats_data: StatsData
-    # Cumulative income broken down by source, keyed by the IncomeBySource
-    # field name ("supply", "oil_derrick", ...). Only populated when cncstats
-    # supplied `incomeBySource` for this replay (newer replay versions only).
-    # Sparse: an all-zero source is omitted, a player who never earned from a
-    # source is omitted from it, and each player only has rows at their own
-    # simplified points (all of their sources at once) - see _income_by_source.
+    # Cumulative income by source. Empty on older replays. Sparse: zero sources are
+    # omitted, and each player has rows only at their own points.
     income_by_source: dict[str, dict[float, dict[str, int]]]
     first_blood: FirstBlood | None
     building_first_blood: FirstBlood | None
@@ -81,10 +54,8 @@ class AllExtractedData:
 # extraction (and the wire dict) without further edits here.
 _INCOME_SOURCES = tuple(IncomeBySource.model_fields)
 
-# The income chart stacks sources in ShowMatchDetails.tsx's KNOWN_INCOME_SOURCES
-# order, with every other source summed into one "Other" band on top. The
-# stacked edges are what's drawn, so they're what simplification bounds: this
-# order must match the client's.
+# Must match KNOWN_INCOME_SOURCES in ShowMatchDetails.tsx: the chart stacks in this
+# order, and the stacked edges are what gets simplified.
 _INCOME_STACK_ORDER = (
     "supply",
     "oil_derrick",
@@ -110,8 +81,8 @@ _MAX_POINTS_PER_LINE = 600
 def _simplify_lines(
     series: dict[float, dict[str, int]],
 ) -> dict[float, dict[str, int]]:
-    """Simplify each player's line on its own, so rows come back sparse; the
-    first and last rows stay complete for readers that take the final value."""
+    """Simplify each player's line on its own, so rows are sparse."""
+    # The first and last rows stay complete, for readers of the final value.
     if not series:
         return {}
     times = sorted(series)
@@ -138,8 +109,8 @@ def _income_by_source(
     interval: int,
     scale: float,
 ) -> dict[str, dict[float, dict[str, int]]]:
-    """Each player's stacked income band simplified as one, so every drawn edge
-    stays within tolerance; a kept row carries all of that player's sources."""
+    """Each player's stacked income band simplified as one."""
+    # A kept row carries all of that player's sources.
     if not earned_by_player:
         return {}
     ymax = max(sum(v[-1] for _, v in e) for e in earned_by_player.values())
@@ -194,12 +165,7 @@ def _event_counts_to_series(
 def _drop_redundant_consecutive(
     series: dict[float, dict[str, int]],
 ) -> dict[float, dict[str, int]]:
-    """Drop rows identical to the previously kept row (the first row always stays).
-
-    Lossless: a straight line between two equal-valued points looks the same
-    whether or not identical points sit between them, so a flat run only needs
-    its starting point.
-    """
+    """Drop rows identical to the previously kept one; lossless on a line chart."""
     result: dict[float, dict[str, int]] = {}
     last: dict[str, int] | None = None
     for t, values in series.items():
@@ -360,12 +326,7 @@ def stats_data_from_replay(replay: EnhancedReplayV2) -> AllExtractedData | None:
 
 
 class MilestoneTimings(NamedTuple):
-    """Minutes to each milestone, keyed by player name.
-
-    Named rather than a bare tuple: every field is ``dict[str, float]``, so
-    swapping two at a call site would type-check and silently mislabel every
-    rank-5 time as a search-and-destroy time.
-    """
+    """Minutes to each milestone, keyed by player name."""
 
     time_to_rank_5: dict[str, float]
     time_to_search_destroy: dict[str, float]
@@ -375,11 +336,7 @@ class MilestoneTimings(NamedTuple):
 def milestone_timings_from_replay(
     replay: EnhancedReplayV2, name_by_idx: dict[int, str]
 ) -> MilestoneTimings:
-    """Minutes to rank 5, to Search & Destroy, and to going hunted, keyed by
-    player name.
-
-    Each map only contains entries for players who actually reached the milestone.
-    """
+    """Minutes to rank 5, Search & Destroy and going hunted, for those who did."""
     time_to_rank_5: dict[str, float] = {}
     time_to_search_destroy: dict[str, float] = {}
     time_to_hunted: dict[str, float] = {}
@@ -400,10 +357,8 @@ def milestone_timings_from_replay(
         if name is None or name in time_to_search_destroy:
             continue
         time_to_search_destroy[name] = bpev.frame * scale
-    # First time each player went hunted (no dozer/worker left and no way to
-    # produce one). Sorted because we want the *first* flip and the event
-    # stream carries un-hunted flips interleaved; a player who rebuilds and
-    # goes hunted again keeps their earliest time.
+    # Sorted, since we want each player's first hunted flip and the stream mixes in
+    # recoveries.
     for hev in sorted(replay.stats.hunted_events or [], key=lambda e: e.frame):
         if not hev.hunted or is_initial_seed_frame(hev.frame):
             continue

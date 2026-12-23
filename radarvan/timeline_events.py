@@ -1,10 +1,4 @@
-"""Per-player timeline markers for the match-details Event Chart.
-
-Aggregates upgrades, rank ups, generals powers, superweapon builds and
-activations, search & destroy activations, low-power transitions, hunted
-flips, player eliminations, tech-building captures, and first-radar
-acquisitions into a single chronological `list[TimelineEvent]`.
-"""
+"""Per-player timeline markers for the match details page."""
 
 from __future__ import annotations
 
@@ -32,12 +26,8 @@ BASE_SUPERWEAPON_LAUNCHES = (
     "ScudStorm",
 )
 
-# Substrings inside SpecialPower order names that mark a *base* superweapon
-# launch (as opposed to a generals-panel power that the engine also tags
-# "Superweapon*"). Wider than BASE_SUPERWEAPON_LAUNCHES on purpose: the timeline
-# chart wants the big generals-panel powers marked too, so EMP/anthrax/gunship
-# also produce a "superweapon_activated" event. Anything counting *actual*
-# superweapon launches must filter on BASE_SUPERWEAPON_LAUNCHES instead.
+# Orders shown as superweapons, including big generals powers like EMP and gunships. To
+# count real superweapon launches, use BASE_SUPERWEAPON_LAUNCHES.
 _SUPERWEAPON_ACTIVATION_KEYWORDS = (
     *BASE_SUPERWEAPON_LAUNCHES,
     "EMPPulse",

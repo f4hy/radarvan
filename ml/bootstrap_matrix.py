@@ -1,48 +1,10 @@
-"""Error bars on the UNK/UNK faction matrix via a bootstrap + reseed ensemble.
-
-Given how little data there is (~1000 train matches), a single trained model's
-matrix cell values shouldn't be read as precise. This resamples the *training
-set* with replacement (bootstrap - estimates data uncertainty) and reseeds the
-optimizer each time (estimates optimization-noise on top), retraining and
-re-exporting K times, then re-derives the 144-cell matrix from each. Training
-is cheap here (~10-20s/run on GPU) so K in the 30-50 range is a few minutes,
-not an overnight job.
-
-vocab.json is held fixed across replicates (copied from the source split, not
-resampled) so every replicate's matrix cells line up on the same general/player
-indices. Each replicate holds out the same recent tail of train for early
-stopping and the temperature fit, and resamples only the games before it -
-dev.jsonl.gz is never read during training.
-
-Usage::
-
-    uv run --group ml --python 3.13 python -m ml.bootstrap_matrix \\
-        ml/data/split-YYYYMMDD-temporal/ [--k 30] [--base-seed 1234] [--promote]
-
-Writes ``<split_dir>/bootstrap/results.json``: per-cell mean/std/percentiles
-plus the raw KxN_cells array, and prints a summary of which cells' 90% CI
-excludes 0.5 (i.e. look real) vs. which don't (indistinguishable from noise
-given this much data). Each replicate's split/run/model files are kept under
-``<split_dir>/bootstrap/boot-NNN/`` for inspection - safe to delete once
-you're happy with the result and have promoted (everything here is
-reproducible by rerunning this script against the same split).
-
-``--promote`` copies the K replicate ``model.onnx`` files + the shared
-``vocab.json`` into ``ml_ensemble/`` at the repo root (override with
-``--ensemble-dir``) - the directory ``radarvan/ml_inference.py`` actually
-serves from (``ML_ENSEMBLE_DIR``). This is the one step that changes what's
-live; everything else here only writes under ``ml/data/`` (git-ignored).
-Without ``--promote``, review ``results.json`` first, then rerun with
-``--k 0 --promote`` to promote the replicates already on disk without
-retraining (``--k 30 --promote`` in one go retrains a *fresh* set of K
-replicates before promoting - fine, just redundant if you already have one
-you're happy with).
-
-Must run under the ml-training environment (torch); dump_matrix_worker.py (the
-per-replicate inference step) is shelled out to ``uv run python`` instead,
-which uses the main app's normal (torch-free) environment - the same one that
-actually serves predictions in production.
-"""
+"""Bootstrap an ensemble of models, for error bars on the faction matrix."""
+# Usage: uv run --group ml --python 3.13 python -m ml.bootstrap_matrix <split_dir> [--k
+# 30] [--promote]
+# Each replicate resamples the training games and reseeds; vocab.json stays fixed so
+# their cells line up. dev is never read.
+# `--promote` copies the models to `ml_ensemble/`, which is what production serves. `--k
+# 0 --promote` does so without retraining.
 
 from __future__ import annotations
 
@@ -81,14 +43,9 @@ def _write_jsonl_gz(matches: list[MatchInfo], path: Path) -> None:
 def _bootstrap_replicate(
     split_dir: Path, boot_dir: Path, train_matches: list[MatchInfo], seed: int
 ) -> Path:
-    """One replicate: resample the fit games, keep the validation tail intact.
-
-    Only the *fit* portion is resampled. The recent tail that early stopping and
-    the temperature fit use is held out first and appended unchanged, so it stays
-    time-ordered, free of bootstrap duplicates, and disjoint from what the
-    weights see - none of which survives resampling the whole block and then
-    taking its last 15%.
-    """
+    """One replicate: resample the fit games, keep the validation tail intact."""
+    # The tail is held out first, or early stopping would see duplicates of the fit
+    # games.
     cfg = Config()
     cfg.train.seed = seed
 
@@ -204,20 +161,8 @@ def run_bootstrap(split_dir: Path, k: int, base_seed: int) -> dict:
 
 
 def promote_ensemble(split_dir: Path, ensemble_dir: Path = DEFAULT_ENSEMBLE_DIR) -> int:
-    """Copy every replicate's ``model.onnx`` + the shared ``vocab.json`` into
-    ``ensemble_dir`` - the directory ``radarvan/ml_inference.py`` actually
-    serves from. Replaces whatever was there before (stale ``model-*.onnx``
-    from a smaller/older ensemble are removed first) so ``ensemble_dir``
-    always reflects exactly this split's replicates, not a mix of two runs.
-
-    **One model per replicate: the newest run.** Re-running ``--k N`` against a
-    split that already has a ``bootstrap/`` rewrites each ``boot-NNN``'s data but
-    ``train()`` writes a *new* timestamped run dir beside the old one, so a
-    replicate that has been retrained holds several. Taking them all shipped a
-    2N-model ensemble, half of it trained under the previous config - which is
-    silent, because the count is the only visible symptom. Run dirs are
-    ``%Y%m%d-%H%M%S``, so the last by name is the newest.
-    """
+    """Replace `ensemble_dir` with every replicate's model and the shared vocab."""
+    # Takes only each replicate's newest run: retraining leaves older ones beside it.
     boot_dirs = sorted((split_dir / "bootstrap").glob("boot-*"))
     model_paths = []
     stale = 0

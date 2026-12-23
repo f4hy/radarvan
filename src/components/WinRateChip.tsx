@@ -6,13 +6,9 @@ import { EASE, growInSx, slideInSx } from "../lib/motion"
 import { CHART_LOSS, CHART_WIN } from "../lib/theme"
 import { formatPercent, winRateTone } from "../lib/utils"
 
-// A win-rate chip that is honest about uncertainty. Color is driven by the 95%
-// Wilson confidence interval rather than the raw rate:
-//   - green  when we're confident the rate is above 50% (lower bound > 0.5)
-//   - red    when we're confident it's below 50% (upper bound < 0.5)
-//   - grey   when the interval straddles 50% — i.e. the sample can't tell us,
-//            which is exactly the "this cell is noise" case.
-// Tiny samples are additionally dimmed, and the CI is shown on hover.
+// A win rate coloured by its 95% Wilson interval: green when clearly above 50%,
+// red when clearly below, grey when the sample can't tell. Small samples are
+// dimmed, and the interval shows on hover.
 export default function WinRateChip(props: {
   wins: number
   losses: number
@@ -52,13 +48,8 @@ export default function WinRateChip(props: {
 }
 
 /**
- * The same verdict as a bar: fill is the win rate, color is the shared tone,
- * and the whole bar fades with `confidence` so a 3-0 record reads quieter than
- * a 21-8 one.
- *
- * TeamStats and MapStats each had this block character-for-character —
- * `winRateTone` centralized the *rule* but left the rendering copied, which is
- * how the 0.55/0.45 thresholds it replaced drifted apart in the first place.
+ * The same verdict as a bar, faded by `confidence`, so 3-0 reads quieter than
+ * 21-8.
  */
 export function WinRateBar(props: { wins: number; losses: number }) {
   const { rate, confidence, hex } = winRateTone(props.wins, props.losses)
@@ -78,17 +69,9 @@ export function WinRateBar(props: { wins: number; losses: number }) {
 }
 
 /**
- * Wins and losses as one bar whose *length* is how many games there were.
- *
- * `WinRateBar` above fills by rate, so 3-0 and 30-0 draw an identical bar.
- * This one is for where the sample size is the point: the split says how the
- * games went, the length says how many of them there were, so "great on this
- * general" and "played it twice" can't look the same.
- *
- * `max` is the length a full-width bar means. Pick it from the set being
- * compared — across a row of players a global max is right, but for one
- * player's twelve generals it should be that player's own busiest, or a light
- * player's whole chart collapses to slivers.
+ * Wins and losses as one bar whose *length* is the number of games, for when
+ * sample size is the point. `max` is what a full-width bar means: take it from
+ * the set being compared.
  */
 export function WinLossVolumeBar(props: {
   wins: number

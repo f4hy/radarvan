@@ -8,11 +8,8 @@ import {
 import { mockApi, unmockedReport } from "./mockApi"
 
 /**
- * Every page renders, and renders without incident.
- *
- * The slug/title pairs are duplicated from `src/routes.tsx` on purpose: a test
- * that imported the route table would agree with it by construction and could
- * never catch a page being renamed, regrouped, or dropped.
+ * Every page renders without incident. Slugs and titles are repeated here on
+ * purpose: importing the route table would agree with it by construction.
  */
 const PAGES: [slug: string, title: string][] = [
   ["matches", "Matches"],
@@ -39,14 +36,9 @@ const PAGES: [slug: string, title: string][] = [
 ]
 
 /**
- * Routes that are gated out of the sidebar but still reachable by URL — which is
- * deliberate (see the rating-levels note in the root CLAUDE.md), so they still
- * have to render.
- *
- * Checked separately because these four predate `Page` and render their own
- * headings, so they have no `<h1>` to assert on. That is worth fixing, but the
- * assertion that matters here is the one that would have caught a crash on
- * Player Ratings reaching a user: no error boundary, no console errors.
+ * Pages missing from the sidebar but reachable by URL, on purpose (see rating
+ * levels in the root CLAUDE.md). They render their own headings and have no
+ * `<h1>`, so check for errors only.
  */
 const GATED_PAGES = [
   "player-rating",

@@ -1,9 +1,8 @@
 import type { MapData } from "../api/types.gen"
 import { winRate } from "./utils"
 
-// Shared by MapStats (pivoted by map) and GeneralStats (pivoted by general) -
-// both read the same `/api/map_stats` payload, just grouped along a different
-// axis, so the derivation lives once here.
+// Shared by MapStats and GeneralStats, which group the same `/api/map_stats`
+// payload by map and by general.
 export const MIN_SUMMARY_GAMES = 3
 
 export interface MapEntry {

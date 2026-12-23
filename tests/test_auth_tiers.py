@@ -1,18 +1,5 @@
-"""API-key auth tiers: normal vs admin.
-
-Two things are pinned here:
-
-1. The dependencies themselves (`verify_api_key`, `require_admin_key`,
-   `has_admin_access`) resolve a presented key to the right tier, and enforce
-   only when ENFORCE_AUTH is set.
-2. Which routes are elevated. Every mutating route in `radarvan.routes` must
-   pick one of the three elevated gates or be listed below, so adding an ops
-   endpoint without `dependencies=ADMIN_ONLY` / `ADMIN_LOGIN` / `OPS_ADMIN`
-   fails this test instead of silently shipping reachable by any key.
-3. That the two cookie gates and the routers carrying them stay consistent:
-   a route gated on a session cookie must not also sit behind the API key,
-   and vice versa.
-"""
+"""API-key tiers and cookie gates, and which routes carry them."""
+# Every mutating route must pick an elevated gate or be listed below.
 
 import asyncio
 import importlib
@@ -115,8 +102,7 @@ def test_resolve_tier(keys: None, key: str | None, tier: AccessTier) -> None:
 
 @pytest.mark.parametrize("key", [NORMAL_KEY, ADMIN_KEY])
 def test_verify_api_key_accepts_any_tier(keys: None, key: str) -> None:
-    """The baseline gate no longer cares about the HTTP method: a normal key
-    may POST (uploading a replay is normal-tier)."""
+    """A normal key may POST: uploading a replay is normal-tier."""
     response = Response()
     run(verify_api_key(_request(method="POST"), response, key))
     assert response.headers["X-Auth-Valid"] == "true"
@@ -175,10 +161,8 @@ NORMAL_TIER_MUTATIONS = {
     ("POST", "/api/predict"),  # win prediction from raw features
 }
 
-# Mutating routes on the cookie-session routers whose privilege check is done
-# *inside* the handler rather than as a route dependency - see
-# the caller's database-backed Discord identity. The admin/ops routes are not
-# listed here: they carry ADMIN_LOGIN / OPS_ADMIN, which `_is_elevated` sees.
+# Cookie routes that check privilege inside the handler, by the caller's Discord
+# identity.
 COOKIE_AUTH_MUTATIONS = {
     ("POST", "/api/auth/select_player"),
     ("POST", "/api/auth/logout"),
@@ -230,8 +214,7 @@ def _is_elevated(route: APIRoute) -> bool:
 
 
 def _session_routes() -> set[str]:
-    """Paths on every module's ``session_router`` - the routers main.py
-    includes *without* ``verify_api_key``, because the credential is a cookie."""
+    """Paths on every `session_router`, included without `verify_api_key`."""
     paths = set()
     for info in pkgutil.iter_modules(routes.__path__):
         module = importlib.import_module(f"{routes.__name__}.{info.name}")
@@ -385,8 +368,7 @@ def test_require_admin_login_accepts_admin_key_for_scripts(keys: None) -> None:
 
 
 def test_require_admin_login_open_in_dev(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No keys configured (the dev default) = permissive, like every other
-    gate here - so local curl and a logged-out DebugData still work."""
+    """No keys configured (the dev default) means permissive."""
     monkeypatch.setattr(dependencies, "API_KEYS_NORMAL", set())
     monkeypatch.setattr(dependencies, "API_KEYS_ADMIN", set())
     run(require_admin_login(_request(), None))
@@ -433,8 +415,7 @@ def test_require_ops_admin_rejects_normal_key_without_session(keys: None) -> Non
 
 
 def test_require_ops_admin_accepts_admin_key_for_scripts(keys: None) -> None:
-    """These paths moved off the API-key router; curl with an admin key must
-    still reach them, or every ops script breaks."""
+    """Ops scripts send an admin key to these cookie-gated paths."""
     run(require_ops_admin(_request(key=ADMIN_KEY), None))
 
 
@@ -459,26 +440,20 @@ def test_cookie_gated_routes_exist() -> None:
 
 
 def test_cookie_gated_routes_are_not_behind_the_api_key() -> None:
-    """A route gated on the session cookie must live on a ``session_router``,
-    which main.py includes without verify_api_key - a browser sends the
-    cookie, not an admin key, and would be rejected by the baseline gate
-    before its own gate ever ran."""
+    """A browser's request would be rejected by the API-key gate before its own."""
     session_paths = _session_routes()
     for module, route in _cookie_gated_routes():
         assert route.path in session_paths, f"{module}: {route.path}"
 
 
 def test_session_routes_all_carry_a_cookie_gate() -> None:
-    """The converse: ``session_router`` has no gate of its own, so a route
-    parked there without ADMIN_LOGIN/OPS_ADMIN would be wide open."""
+    """`session_router` has no gate of its own, so each route must carry one."""
     gated = {route.path for _, route in _cookie_gated_routes()}
     assert _session_routes() == gated
 
 
 def test_cookie_gated_routes_advertise_no_api_key_security() -> None:
-    """The cookie is the credential these routes expect, so the OpenAPI spec
-    must not name APIKeyHeader as their security scheme (which is what
-    declaring the header as a Security param would do)."""
+    """The OpenAPI spec must not name APIKeyHeader for cookie routes."""
     from radarvan.main import app
 
     spec = app.openapi()
@@ -495,11 +470,7 @@ def test_cookie_gated_routes_advertise_no_api_key_security() -> None:
 
 @pytest.fixture
 def notices(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Capture webhook messages, and start each test with an empty throttle.
-
-    `notify_throttled` resolves `notify_background` through the notify module
-    namespace, so patching it there intercepts every path into the webhook.
-    """
+    """Capture webhook messages, and start each test with an empty throttle."""
     sent: list[str] = []
     monkeypatch.setattr(notify, "notify_background", sent.append)
     monkeypatch.setattr(notify, "_throttle_store", InMemoryRateLimitStore())
@@ -532,8 +503,7 @@ def test_throttle_is_per_client_route_and_outcome(notices: list[str]) -> None:
 
 
 def test_a_scan_across_distinct_urls_is_capped(notices: list[str]) -> None:
-    """Per-key dedupe alone doesn't stop a sweep - every URL is a fresh key -
-    so the global budget is what bounds the damage."""
+    """Every URL is a fresh key, so only the global budget stops a sweep."""
     for i in range(200):
         notify_auth_event(
             _request(path=f"/api/probe/{i}", forwarded="1.2.3.4"), 403, "d"
@@ -545,10 +515,7 @@ def test_a_scan_across_distinct_urls_is_capped(notices: list[str]) -> None:
 def test_handler_notifies_only_on_auth_rejections(
     notices: list[str], status: int, expected: int
 ) -> None:
-    """Catching this centrally is what makes it total - no gate has to remember
-    to notify, whichever module raised. The handler owns every other status
-    too, so a 404 must still get its normal response and no webhook call.
-    """
+    """A 404 must still get its normal response, and no webhook call."""
     from radarvan.main import handle_http_exception
 
     response = run(
@@ -564,8 +531,7 @@ def test_handler_notifies_only_on_auth_rejections(
 def test_unenforced_missing_key_notifies_without_rejecting(
     keys: None, monkeypatch: pytest.MonkeyPatch, notices: list[str]
 ) -> None:
-    """Observe-only mode is the one case that notifies about a request it let
-    through - knowing what *would* have been blocked is the point of it."""
+    """Observe-only mode reports what *would* have been blocked."""
     monkeypatch.setattr(dependencies, "ENFORCE_AUTH", False)
     run(verify_api_key(_request(forwarded="1.2.3.4"), Response(), None))
     assert len(notices) == 1

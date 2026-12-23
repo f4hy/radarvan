@@ -1,19 +1,5 @@
-"""Retell one match as an ordered list of sentences, from data already parsed.
-
-Every beat is a fact the match details already carry - who drew first blood,
-who reached rank 5 first, who launched a superweapon, who ran out of dozers -
-rendered as a sentence and sorted onto a timeline. There is no model call and
-no new derivation: this is a projection of ``MatchDetails``, the same way
-``routes/matches.get_build_orders`` is, so it shares the durable details cache
-and adds nothing to ``DETAILS_VERSION``.
-
-The editorial work is the *selection*. A four-versus-four game has eight
-players' worth of rank-ups, upgrades and powers - dumping all of them is a
-log, not a story - so the per-player milestones are narrowed to the first
-player to reach each one, superweapon launches are kept in full because they
-decide games, and the closing summary beats name only the leader of each
-ledger.
-"""
+"""Retell one match as ordered sentences, from facts in its details. No LLM."""
+# Selection is the point: only the first player to a milestone, only ledger leaders.
 
 from __future__ import annotations
 
@@ -44,8 +30,7 @@ MAX_SUPERWEAPON_BEATS = 6
 # than a tech structure is just a skirmish trade.
 BIG_KILL_MIN_VALUE = 1500
 
-# The destroyed-value line on a turning point is only worth saying when
-# something real was destroyed in the window.
+# Only mention destroyed value on a turning point when it was substantial.
 TURNING_POINT_MIN_VALUE = 1000
 
 # The turning point names at most this many launches/powers from its window.
@@ -53,12 +38,8 @@ MAX_TURNING_POINT_LAUNCHES = 2
 
 
 def _canonical_names(match: MatchInfo) -> dict[str, str]:
-    """Raw in-game name -> canonical player name for this match's competitors.
-
-    Every ``MatchDetails`` field is keyed by the raw replay name, so this is
-    the bridge to the names the rest of the app shows. Colour disambiguates
-    the shared "pc" alias (see CLAUDE.md).
-    """
+    """Raw in-game name -> canonical name, for this match's competitors."""
+    # Colour disambiguates the shared "pc" alias.
     return {
         slot.name: resolve_player_name(slot.name, slot.color)
         for slot in match.roster().competitors
@@ -78,13 +59,8 @@ class Side(NamedTuple):
 
 
 def _sides(match: MatchInfo) -> list[Side]:
-    """The match's sides, in a stable order, each flagged with whether it won.
-
-    Teams when there are teams. An FFA has none - every competitor sits on team
-    0, so ``participants`` is empty there - and each player is their own side,
-    with the result read off their own ``won`` flag rather than
-    ``winning_team`` (which is NONE for a free-for-all).
-    """
+    """The match's sides in a stable order, each flagged with whether it won."""
+    # In an FFA `participants` is empty, so each player is a side with their own `won`.
     grouped: dict[int, list[RosterSlot]] = defaultdict(list)
     for slot in match.roster().participants:
         grouped[slot.team].append(slot)
@@ -190,11 +166,7 @@ def _earliest(times: dict[str, float]) -> tuple[str, float] | None:
 def _milestone_beats(
     details: MatchDetails, canonical: dict[str, str]
 ) -> list[NarrativeBeat]:
-    """First-to-reach beats for the milestones a game is often decided by.
-
-    Only the first player is named: in an 8-player game every one of these is
-    otherwise eight nearly identical lines.
-    """
+    """The first player to reach each milestone."""
     beats = []
     rank_5 = _earliest(details.time_to_rank_5)
     if rank_5 is not None:
@@ -224,11 +196,7 @@ def _milestone_beats(
 def _collapse_beats(
     details: MatchDetails, canonical: dict[str, str]
 ) -> list[NarrativeBeat]:
-    """Every player who went "hunted" - no dozer left and no way to build one.
-
-    Not narrowed to the first: this is the moment a player is mathematically
-    finished, and in a team game which of them it happened to is the story.
-    """
+    """Every player who went "hunted": no dozer left and no way to build one."""
     return [
         NarrativeBeat(
             kind="collapse",
@@ -241,25 +209,17 @@ def _collapse_beats(
 
 
 class _Launches(NamedTuple):
-    """When a (player, weapon) pair first fired, and how often it did.
+    """When a (player, weapon) pair first fired, and how often."""
 
-    ``times`` rather than ``count``: a NamedTuple field named ``count``
-    shadows ``tuple.count`` and the annotation is rejected.
-    """
+    # `times`, because a NamedTuple field called `count` shadows tuple.count.
 
     first_minute: float
     times: int
 
 
 def is_base_superweapon(event_name: str) -> bool:
-    """True for a launch from one of the three base-bound superweapons.
-
-    The engine tags several generals-panel powers ``Superweapon*`` too, so
-    ``event_type == "superweapon_activated"`` alone is far wider than "a
-    superweapon fired" - a Spectre Gunship is a star power off the generals
-    panel, not a Scud Storm. ``timeline_events`` says so explicitly and
-    ``superlatives`` filters the same way; this is that filter, named.
-    """
+    """A launch from one of the three base-built superweapons."""
+    # The engine also tags generals powers like the Spectre Gunship `Superweapon*`.
     return any(kw in event_name for kw in BASE_SUPERWEAPON_LAUNCHES)
 
 
@@ -274,12 +234,7 @@ def _launch_clause(who: str, weapon: str, times: int = 1) -> str:
 def _grouped_activations(
     details: MatchDetails, *, base_superweapons: bool
 ) -> list[tuple[tuple[str, str], _Launches]]:
-    """Activations grouped by (player, weapon) and ordered by first use.
-
-    Grouped rather than listed one per firing: a Spectre Gunship called in six
-    times is one recurring habit, and rendered a line at a time it crowds every
-    other beat out of the timeline.
-    """
+    """Activations grouped by (player, weapon), ordered by first use."""
     grouped: dict[tuple[str, str], _Launches] = {}
     for event in details.timeline_events:
         if event.event_type != "superweapon_activated":
@@ -302,16 +257,8 @@ def _grouped_activations(
 def _superweapon_beats(
     details: MatchDetails, canonical: dict[str, str]
 ) -> list[NarrativeBeat]:
-    """Launches from the three base-bound superweapons - the game-deciding ones.
-
-    The beat text names the category ("the ScudStorm superweapon") rather than
-    leaving it to ``kind``, which is a field only a consumer that knows to look
-    ever reads. The night recap did not: it rendered ``text`` alone, so the
-    distinction between this and ``_power_beats`` reached the model as nothing
-    but a choice of verb, and the guidelines had to spend a paragraph teaching
-    it that a gunship is not a superweapon. Naming it here makes the confusion
-    unavailable instead of forbidden.
-    """
+    """Launches from the base-built superweapons."""
+    # The text says "superweapon" itself, since not every consumer reads `kind`.
     beats = []
     for (raw, weapon), launches in _grouped_activations(
         details, base_superweapons=True
@@ -330,12 +277,7 @@ def _superweapon_beats(
 def _power_beats(
     details: MatchDetails, canonical: dict[str, str]
 ) -> list[NarrativeBeat]:
-    """The heavy generals-panel powers: EMP, anthrax, gunships and the like.
-
-    Narrowed to the ones the engine itself tags ``Superweapon*`` - the rest of
-    the generals panel (spy drones, single artillery barrages) is ordinary play
-    and would bury the timeline.
-    """
+    """The heavy generals powers (EMP, anthrax, gunships); the rest are routine."""
     beats = []
     for (raw, power), launches in _grouped_activations(
         details, base_superweapons=False
@@ -397,11 +339,8 @@ def _launches_between(
 def _turning_point_beat(
     match: MatchInfo, details: MatchDetails, canonical: dict[str, str]
 ) -> NarrativeBeat | None:
-    """Where the model's read moved most toward the winners, and what was in that window.
-
-    A swing with nothing under it is the model catching up, not a moment, so it
-    yields no beat. The odds are worded as the model's read, never as fact.
-    """
+    """The model's biggest move toward the winners, and what happened in it."""
+    # No beat if nothing did. Worded as the model's read, never as fact.
     curve = win_curve.winner_curve(details.win_prob_over_time)
     swing = win_curve.biggest_swing(curve) if curve is not None else None
     if swing is None:
@@ -526,12 +465,8 @@ def _tournament_label(match: MatchInfo) -> str | None:
 
 
 def build_narrative(match: MatchInfo, details: MatchDetails | None) -> MatchNarrative:
-    """The match as an ordered story: setup, then the timeline, then the ledger.
-
-    ``details`` is None for a match whose replay hasn't been parsed - the
-    headline still comes from the match row, so the caller always has
-    something to render.
-    """
+    """The match as an ordered story: setup, timeline, then the ledger."""
+    # `details` is None for an unparsed replay; the headline still works.
     canonical = _canonical_names(match)
     headline = _headline(match, canonical)
     tournament = _tournament_label(match)

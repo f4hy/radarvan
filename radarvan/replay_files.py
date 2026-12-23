@@ -34,14 +34,9 @@ s3_root = "s3://generals-stats/radarvan/dev/"
 def presigned_url(
     s3_path: str, expires_in: int = 3600, save_as: str | None = None
 ) -> str:
-    """preSign a s3_path. expires_in is the URL validity in seconds (S3 caps at 7 days).
-
-    ``save_as`` names the file the browser should write. It has to be signed
-    into the URL rather than set by the caller: the presigned URL points at S3,
-    so a cross-origin `<a download>` attribute is ignored and the download
-    would land under the S3 key - a content hash. Pass a name from
-    `download_filename`.
-    """
+    """Presign an S3 path for `expires_in` seconds (S3 caps it at 7 days)."""
+    # `save_as` must be signed in, because browsers ignore `<a download>` across
+    # origins.
     return s3_store.get_store().presigned_get_url(s3_path, expires_in, save_as)
 
 
@@ -63,13 +58,9 @@ def save_replay_if_missing(
         raw_data = response.raise_for_status().content
         store.write_bytes(save_path, raw_data)
     file_hash = compute_hash(raw_data)
-    # `replay_files.file_hash` is uniquely constrained, but the same bytes do
-    # legitimately show up under more than one original_url: a replay uploaded
-    # via /api/upload_replay is later found on gentool, or gentool serves a
-    # byte-identical copy from a second player's directory. Registering the
-    # second URL with the same hash raises IntegrityError, which poisons the
-    # session and kills the rest of the scrape run - so leave the hash NULL on
-    # the duplicate (NULLs don't collide) and let the first row keep it.
+    # The same bytes can turn up under several URLs, and file_hash is unique: a second
+    # one would raise IntegrityError and kill the scrape. Leave the duplicate's hash
+    # NULL.
     duplicate = replay_manager.get_replay_by_hash(file_hash)
     if duplicate is not None:
         logger.info(
@@ -181,12 +172,8 @@ def reparse_paths(
     replay_manager: ReplayManager,
     parsed_replay: EnhancedReplayV2 | None = None,
 ) -> ParsedReplayResult | None:
-    """Re-parse a replay from S3 and persist the JSON + DB row.
-
-    ``parsed_replay`` lets a caller that already ran the parser (e.g. ``reparse``,
-    which parses to diff against the stored JSON) skip a second download and
-    cncstats call; when None, the raw replay is fetched and parsed here.
-    """
+    """Re-parse a replay from S3 and persist the JSON and DB row."""
+    # Pass `parsed_replay` to skip the download and cncstats call.
     logger.info("reparsing", original_path=original_path)
 
     store = s3_store.get_store()
@@ -214,12 +201,9 @@ class BackfillWinMethods(NamedTuple):
 def backfill_win_methods(
     replay_manager: ReplayManager, since: date, limit: int
 ) -> BackfillWinMethods:
-    """Store cncstats' `winMethod` for recordings parsed before the column existed.
-
-    Reads only that key from the stored JSON; a recording that has none (parsed
-    by a cncstats too old to emit it) is stored as "unknown" so it isn't re-read.
-    Serial on purpose: each read is a multi-MB JSON on a one-core dyno.
-    """
+    """Store cncstats' `winMethod` for recordings that lack one."""
+    # Those without it are stored as "unknown", so they aren't re-read. Serial on
+    # purpose: each is a multi-MB read.
     store = s3_store.get_store()
     filled = failed = 0
     for uri in replay_manager.list_uris_missing_win_method(since, limit):
@@ -260,10 +244,8 @@ def upload_and_parse(
     source_tag: str | None = None,
     zulu_build: str | None = None,
 ) -> ParsedReplayResult:
-    """Parse raw replay bytes, then persist .rep + .json to S3 and register in DB.
-
-    Parses before any persistence so a parser failure leaves no orphan rows or S3 objects.
-    """
+    """Parse raw replay bytes, then persist them to S3 and the DB."""
+    # Parses first, so a failure leaves nothing orphaned.
     original_url = f"upload:{file_hash}"
     parsed_replay = with_filename(parse_replay_data(data, replay_manager), original_url)
 
@@ -310,13 +292,7 @@ def _safe_part(text: str) -> str:
 
 
 def download_filename(match: MatchInfo) -> str:
-    """The name a match's .rep should be saved as.
-
-    ``2025-08-27-2v2-Alice-Bob-vs-Carl-Dave-Tournament_Desert-84611718.rep``:
-    date, format, the sides, the map, and the match id. The stored S3 key is a
-    content hash, so without this every downloaded replay lands in the browser
-    named after that hash.
-    """
+    """The name a match's .rep should be saved as: date, format, sides, map, id."""
     roster = match.roster()
     by_team: dict[int, list[str]] = defaultdict(list)
     # A 1v1 that never went through parse_replay.reassign_1v1_teams has two

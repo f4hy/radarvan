@@ -374,12 +374,8 @@ function opponentValueMap(
   return result
 }
 
-// Two separate charts, not one combined "destroyed + lost" diagram: a Sankey
-// node's displayed value is the sum of every link touching it, so with only
-// one category each, a shared opponent node (e.g. the sole opponent in a 1v1)
-// would sum two unrelated numbers into a meaningless total. Splitting keeps
-// each node's value meaningful, same as the existing Value Destroyed/Losses
-// split above.
+// Two charts, not one: a Sankey node shows the sum of its links, so a shared
+// opponent would add destroyed and lost into a meaningless total.
 function PlayerDestroyedFromOpponentSankey(props: {
   playerName: string
   killEvents: KillEventOutput[]

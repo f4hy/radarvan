@@ -1,44 +1,11 @@
-"""Double-elimination bracket for 9-16 entrants: topology generation + pure resolution.
-
-The bracket size is always fixed at 16 (never shrinks for smaller fields) -
-a 9-11 player tournament is "effectively a 16-person bracket with more byes",
-not a smaller bracket. Standard bracket-size-16 seeding (``seed_order(16)``)
-assigns byes to whichever seeds' round-1 opponent would exceed the actual
-entrant count; every round after round 1 is a clean power-of-two single
-elimination (8→4→2→1), regardless of how many byes there were.
-
-The losers bracket is the genuinely tricky part, and the key realization is
-that it must be organized by *dependency depth*, not by winners-bracket round
-number. Depth is "how many rounds of real (non-bye) competition had to finish
-before this match could even be played": a raw seed is depth 0, and a
-match's depth is one more than the deeper of its two inputs. A Round-2 match
-between two bye seeds is depth 1 - exactly as immediately playable as a
-Round-1 match - while a Round-2 match against a Round-1 winner is depth 2,
-since it can't happen until Round 1 has. Two matches nominally in "the same
-winners round" can therefore have different depths once byes are involved,
-and it's depth - not round number - that determines when a loser is actually
-*available* to drop into the losers bracket. ``_match_depths`` computes it;
-``build_topology`` groups every winners-bracket loser by depth and feeds the
-losers bracket one depth-group at a time (self-pairing the first group via
-``_reduce_to``, then merging each subsequent group against the losers
-bracket's current survivors via ``_merge_droppers``). This shape was checked
-against a real Challonge-generated bracket, not derived from first
-principles alone.
-
-Every pairing decision (self-pairing within a depth group, or merging two
-groups together) risks an immediate rematch - putting two people who just
-played each other back on opposite sides of the very next match - if done
-naively at the wrong offset. Rather than hand-deriving and verifying a
-specific rotation for each merge point (brittle, and doesn't generalize to a
-new merge point), ``_pair_safely`` mechanically searches for *some* ordering
-with no such collision (checked via ``_would_rematch``, which only needs
-each source's immediate match ancestry), falling back from the default
-mirror order to rotations to a full permutation search. This is verified
-for every bye count 0-7 (equivalently 16-9 entrants) both by
-``test_no_immediate_rematch`` and by loss-accounting: every match produces
-exactly one loss, and a double-elim bracket for N entrants needs exactly
-2*(N-1) losses (or 2*(N-1)+1 with a grand-final reset) to reach a champion.
-"""
+"""Double-elimination bracket for 9-16 entrants: topology and pure resolution."""
+# Always 16 slots; missing entrants are round-1 byes.
+# The losers bracket is built by *dependency depth*, not winners-round number: depth is
+# how many rounds of real (non-bye) games must finish before a match can be played. Byes
+# give matches in one round different depths, and depth is what decides when a loser is
+# available to drop.
+# Any pairing can cause an immediate rematch, so `_pair_safely` searches for an order
+# without one instead of relying on hand-derived rotations.
 
 import itertools
 from dataclasses import dataclass, field
@@ -87,11 +54,7 @@ class Topology:
 
 
 def seed_order(n: int) -> list[int]:
-    """Standard recursive tournament seeding order for a bracket of size n.
-
-    E.g. seed_order(16) == [1,16,8,9,4,13,5,12,2,15,7,10,3,14,6,11] - the
-    textbook seeding so that top seeds meet as late as possible.
-    """
+    """Standard seeding order for a bracket of size n, so top seeds meet late."""
     if n == 1:
         return [1]
     prev = seed_order(n // 2)
@@ -111,14 +74,9 @@ def _match_origin(src: Source) -> str | None:
 
 
 def _would_rematch(a: Source, b: Source, matches_by_id: dict[str, MatchDef]) -> bool:
-    """True if pairing ``a`` against ``b`` risks putting two people who just
-    played each other back on opposite sides of the very next match: either
-    they're literally the winner/loser of the same match, or one of them
-    (say ``a``, produced by match X) is paired against someone (``b``,
-    produced by match Z) whose own match Z had X's *other* outcome as one of
-    its two inputs - meaning b could actually be the person a already played
-    in X. Checked in both directions since the risk is symmetric.
-    """
+    """Whether pairing these could replay the match one of them just came from."""
+    # Either both come from one match, or one's match had the other's opposite outcome
+    # as an input.
 
     def risk(near: Source, far: Source) -> bool:
         x = _match_origin(near)
@@ -139,16 +97,8 @@ def _pair_safely(
     pool_b: list[Source],
     matches_by_id: dict[str, MatchDef],
 ) -> list[Source]:
-    """A reordering of ``pool_b`` (same elements) such that zipping it
-    against ``pool_a`` never triggers ``_would_rematch``.
-
-    Tries the given order first (already safe whenever pool_a and pool_b
-    share no match ancestry at all, which covers the common case), then
-    every rotation, then falls back to a full permutation search - this
-    makes every merge point correct *by construction* instead of relying on
-    a rotation offset hand-derived and verified for one specific merge, the
-    way this module used to.
-    """
+    """`pool_b` reordered so zipping it with `pool_a` causes no immediate rematch."""
+    # Tries the given order, then rotations, then every permutation.
     n = len(pool_b)
     for shift in range(n):
         candidate = pool_b[shift:] + pool_b[:shift]
@@ -163,20 +113,12 @@ def _pair_safely(
             for a, b in zip(pool_a, perm, strict=True)
         ):
             return list(perm)
-    # No collision-free ordering exists at all - a genuine structural
-    # impossibility rather than a missed rotation; pair as given so the
-    # bracket still completes instead of erroring out mid-construction.
+    # No safe order exists; pair as given so the bracket still completes.
     return pool_b
 
 
 class RoundBuild(NamedTuple):
-    """What one construction step produced.
-
-    ``sources`` is what carries forward into the next step (the survivors /
-    winners of the matches just built); ``matches`` is the matches themselves.
-    Both are lists, so naming them is what keeps a call site from feeding the
-    match list forward as if it were the survivor list.
-    """
+    """`sources` carry into the next step; `matches` are the ones just built."""
 
     sources: list[Source]
     matches: list[MatchDef]
@@ -188,20 +130,9 @@ def _reduce_to(
     round_counter: list[int],
     matches_by_id: dict[str, MatchDef],
 ) -> RoundBuild:
-    """Repeatedly self-pair ``pool`` down to exactly ``target`` (0+ rounds).
-
-    Each round pairs off just enough entrants to reach `target` in one more
-    round (``ceil(len/2)``, clamped at ``target``), leaving the rest to carry
-    through untouched - so an odd `pool` never gets stuck.
-
-    Pairing mirrors the pool's two ends inward (index ``i`` against
-    ``length-1-i``) by default - the standard "first half vs. reversed
-    second half" losers-bracket pairing - but ``_pair_safely`` may pick a
-    different order if the mirror itself risks an immediate rematch.
-    ``matches_by_id`` must include every match created so far (both
-    winners- and losers-bracket) for that check to see the full picture; new
-    matches are added to it as they're created.
-    """
+    """Self-pair `pool` down to `target`, mirroring its ends inward."""
+    # `matches_by_id` must hold every match so far for the rematch check; new ones are
+    # added to it.
     all_matches: list[MatchDef] = []
     while len(pool) > target:
         length = len(pool)
@@ -230,10 +161,7 @@ def _merge_droppers(
     matches_by_id: dict[str, MatchDef],
     final_round_name: str | None = None,
 ) -> RoundBuild:
-    """Level ``survivors`` (the losers bracket's current survivors) and
-    ``incoming`` (droppers newly available at this depth) to the same size
-    via ``_reduce_to``, then pair them 1:1 (order chosen by
-    ``_pair_safely``)."""
+    """Level the losers' survivors with the new droppers, then pair them 1:1."""
     matches: list[MatchDef] = []
     if len(survivors) > len(incoming):
         survivors, ms = _reduce_to(
@@ -261,15 +189,7 @@ def _merge_droppers(
 
 
 def _match_depths(wb_matches: list[MatchDef]) -> dict[str, int]:
-    """How many rounds of *real* competition (non-bye, already-completed
-    matches) must finish before each match can be played - a raw seed has
-    depth 0, and a match's depth is one more than the deeper of its two
-    inputs. Two matches nominally in "the same winners round" can have
-    different depths once byes are involved (e.g. a Round-2 match between
-    two bye seeds is depth 1, same as Round 1; a Round-2 match against a
-    Round-1 winner is depth 2) - this is what actually determines when a
-    dropper is *available* to enter the losers bracket.
-    """
+    """Rounds of real (non-bye) games that must finish before each match can start."""
     by_id = {m.match_id: m for m in wb_matches}
     depths: dict[str, int] = {}
 
@@ -292,9 +212,7 @@ def _match_depths(wb_matches: list[MatchDef]) -> dict[str, int]:
 def _pair_round(
     sources: list[Source], round_number: int, round_name: str, id_prefix: str
 ) -> RoundBuild:
-    """Pair up consecutive `sources` into one clean (bye-free) winners-bracket
-    round - shared by rounds 2, 3, and the final, which only ever differ in
-    round number/name and id prefix."""
+    """Pair consecutive `sources` into one bye-free winners-bracket round."""
     matches = [
         MatchDef(f"{id_prefix}-{i}", "W", round_number, round_name, a, b)
         for i, (a, b) in enumerate(
@@ -306,15 +224,8 @@ def _pair_round(
 
 @lru_cache(maxsize=1)
 def known_round_names() -> frozenset[str]:
-    """Every ``round_name`` a bracket can produce, across all supported
-    entrant counts.
-
-    Derived from ``build_topology`` rather than hand-listed, so renaming a
-    round can't leave a stale copy behind. Used by
-    ``routes/commentary.py`` to bound the free-form round name a caller may
-    ask commentary for - a cache key nobody can enumerate is a cache key
-    nobody can bill you against.
-    """
+    """Every `round_name` a bracket can produce."""
+    # Bounds the round names commentary accepts, since each new cache key is billable.
     return frozenset(
         m.round_name
         for n in range(MIN_PLAYERS, MAX_PLAYERS + 1)
@@ -324,9 +235,7 @@ def known_round_names() -> frozenset[str]:
 
 @lru_cache(maxsize=8)
 def build_topology(num_players: int) -> Topology:
-    """Build the full WB/LB/GF match topology for a fixed 16-slot bracket
-    with ``num_players`` real entrants (9-16); the rest bye through round 1.
-    """
+    """The full topology for `num_players` (9-16) in 16 slots."""
     if not (MIN_PLAYERS <= num_players <= MAX_PLAYERS):
         raise ValueError(
             f"num_players must be between {MIN_PLAYERS} and {MAX_PLAYERS}, "
@@ -336,10 +245,8 @@ def build_topology(num_players: int) -> Topology:
     matches: list[MatchDef] = []
     bye_seeds: list[int] = []
 
-    # Winners bracket round 1: byes go to whichever seed's seed_order(16)
-    # partner exceeds num_players (always the *lower* of the pair, since
-    # seed_order always orders each pair low-then-high and the low half of
-    # any pair is always <= 8 <= MIN_PLAYERS <= num_players).
+    # Byes go to seeds whose seed_order(16) partner exceeds num_players, always the
+    # lower of the pair.
     pairs = list(zip(_SEED_ORDER_16[0::2], _SEED_ORDER_16[1::2], strict=True))
     round1_sources: list[Source] = []
     wb1_count = 0
@@ -370,11 +277,8 @@ def build_topology(num_players: int) -> Topology:
     matches += wb4_matches
     wb_final_id = wb4_matches[0].match_id
 
-    # Losers bracket: group every winners-bracket match's loser by depth
-    # (see _match_depths and the module docstring) and feed the losers
-    # bracket one depth-group at a time - the first group self-pairs (there's
-    # nothing to merge against yet); every later group merges against the
-    # losers bracket's current survivors.
+    # The first depth group self-pairs; each later one merges with the losers bracket's
+    # survivors.
     depths = _match_depths(matches)
     droppers_by_depth: dict[int, list[Source]] = {}
     for m in matches:
@@ -487,14 +391,8 @@ def rerouted_scored_matches(
     states: dict[str, MatchState],
     edited_match_id: str,
 ) -> list[str]:
-    """Match ids whose resolved players differ between ``before`` and ``after``
-    while they already have a recorded score in ``states``.
-
-    Editing an upstream result re-routes players through the bracket; any
-    downstream match with a stored score would silently attribute that score
-    to the new players. Callers should reject an edit that returns a non-empty
-    list. The edited match itself is exempt (its own players don't move).
-    """
+    """Scored matches whose players would change between `before` and `after`."""
+    # Reject such an edit: the stored score would be credited to the new players.
     before_by_id = {m.match_id: m for m in before.matches}
     conflicts: list[str] = []
     for m_after in after.matches:
@@ -516,13 +414,7 @@ def resolve_bracket(
     seed_to_name: dict[int, str],
     match_states: dict[str, MatchState],
 ) -> BracketResult:
-    """Build the topology for this player count and derive every match's
-    players/winner/status.
-
-    ``match_states`` holds only what's persisted (best_of + scores) per match
-    id; everything else - who plays whom, whether a match is playable yet,
-    who the champion is - is derived fresh each call.
-    """
+    """Every match's players, winner and status, from the persisted scores alone."""
     topology = build_topology(len(seed_to_name))
     winners: dict[str, str] = {}
     losers: dict[str, str] = {}

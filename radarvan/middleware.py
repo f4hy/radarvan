@@ -1,5 +1,4 @@
-"""Starlette HTTP middleware - request-id binding, request timing, and in-memory
-rate limiting."""
+"""Request ids, request timing, and in-memory rate limiting."""
 
 import math
 import os
@@ -22,12 +21,7 @@ CLIENT_ID_HEADER = "X-Client-Id"
 
 
 def client_key(request: Request) -> str:
-    """Best available identity for a caller: the first X-Forwarded-For hop
-    (Heroku sets it) falling back to the socket peer.
-
-    Shared by the rate limiter and the auth-rejection notices in
-    dependencies.py so "one client" means the same thing in both.
-    """
+    """The first X-Forwarded-For hop (set by Heroku), else the socket peer."""
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         return forwarded.split(",")[0].strip()
@@ -59,14 +53,7 @@ _WINDOW_SECONDS = 60.0
 
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
-    """Assign a request id, identify the caller, and log timing per request.
-
-    Reuses an incoming X-Request-ID if the caller supplied one, otherwise
-    generates a uuid4. The id and caller are bound to structlog's contextvars
-    so every log line emitted while handling the request carries them, and the
-    id is echoed back in the response headers. Callers identify themselves via
-    X-Client-Id (the React app sends "react-frontend").
-    """
+    """Assign a request id, identify the caller, and log timing per request."""
 
     async def dispatch(
         self, request: Request, call_next: RequestResponseEndpoint
@@ -102,20 +89,10 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    """Per-client sliding-window request rate limit on /api routes.
+    """Per-client sliding-window rate limit on /api routes."""
 
-    Limits each client to `limit_per_minute` requests in any trailing 60s
-    window. On exceed it returns 429 with `Retry-After` (seconds to wait, with
-    random jitter so throttled clients don't retry in lockstep) plus
-    `X-RateLimit-Limit/Remaining/Reset` headers.
-
-    Only /api/* is limited - static assets and the SPA shell are left alone so
-    the app still loads under throttling. Hit storage is delegated to a
-    `RateLimitStore` (default in-memory, per worker); pass a shared
-    Redis/DB-backed store to enforce a global limit across workers/dynos.
-    Clients are keyed by the first X-Forwarded-For hop (Heroku sets it) falling
-    back to the socket peer.
-    """
+    # `Retry-After` is jittered so throttled clients don't retry in lockstep. The
+    # default store is per worker.
 
     def __init__(
         self,

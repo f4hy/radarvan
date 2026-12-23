@@ -1,29 +1,7 @@
-"""Pre-game matchup commentary: given two players and a round description,
-use ``commentary_prompts.GUIDELINES`` as the system prompt and the two
-players' actual profile/head-to-head data as the user message, call
-whichever LLM provider is active, and return the generated commentary text.
-
-The provider call itself (selection, budget, usage logging, notification)
-lives in ``llm`` - shared with the post-game recap in ``postgame_summary``.
-
-Data comes from the same read models the profile, head-to-head, ratings and
-bracket endpoints serve (``queries.players``, ``queries.bracket``,
-``queries.tournaments``), so commentary can't drift from what the site shows.
-It is then reduced to ``hype_data``'s purpose-built shapes and rendered as
-plain text (see ``hype_data``'s module docstring for why).
-
-This module always regenerates - the cache check/write lives at the route
-layer (routes/commentary.py), keyed on (player1, player2, round_name) via
-repositories.commentary.MatchupCommentaryRepo, so this module and its
-callers stay unaware caching exists.
-
-**Known staleness**: that cache key has no time component, while the
-tournament block does change as the tournament progresses. A blurb generated
-the moment a matchup became visible is frozen with whatever had been played
-then, and is served unchanged afterwards. Regenerating with
-``force_refresh=true`` (admin-tier) is the current answer; giving the key a
-component that moves when a linked game lands would be the real one.
-"""
+"""Pre-game matchup commentary from the profile, head-to-head and bracket data."""
+# Always generates; routes/commentary.py does the caching. Its key has no time
+# component, so a cached blurb goes stale as the tournament moves on;
+# `force_refresh=true` redoes it.
 
 from __future__ import annotations
 
@@ -66,17 +44,8 @@ def build_user_message(
     ratings_context: hype_data.HypeRatingsContext,
     tournament_context: hype_data.HypeTournamentContext | None = None,
 ) -> str:
-    """Assemble the user turn: the ask plus every data payload, clearly
-    labeled. Kept separate from generate_commentary so it's unit-testable
-    without a network call. Payloads are rendered as plain text (see
-    hype_data's module docstring), not JSON.
-
-    ``tournament_context`` leads, ahead of the lifetime profile data: it's
-    the only block about the competition actually being played, and the
-    lifetime numbers behind it are team-game history the players already
-    know. It's dropped entirely when there's nothing in it (no bracket, or
-    neither player has finished a set yet) rather than included empty.
-    """
+    """The user turn: the ask plus every data payload, labeled."""
+    # The tournament block leads, as the only one about the current competition.
     tournament_block = ""
     if tournament_context is not None:
         rendered = hype_data.render_tournament_context(tournament_context)
@@ -115,11 +84,8 @@ class TournamentInputs(NamedTuple):
 def _tournament_inputs(
     replay_manager: ReplayManager,
 ) -> TournamentInputs:
-    """The resolved bracket and every game linked to it.
-
-    Never a preview: commentary is served to everyone from one cache row, so
-    it must only ever be built from what everyone can already see.
-    """
+    """The resolved bracket and every game linked to it."""
+    # Never a preview: one cached row serves everyone.
     bracket_repo = BracketRepo(replay_manager.session)
     bracket_output = query_bracket.active_bracket(bracket_repo, allow_preview=False)
     if bracket_output is None:
@@ -145,30 +111,19 @@ def _tournament_inputs(
 def build_prompt(
     replay_manager: ReplayManager, player1: str, player2: str, round_name: str
 ) -> MatchupPrompt:
-    """Fetch both players' data and assemble the system + user content that
-    would be sent to the active LLM provider for round_name - without
-    calling the API. Identical regardless of which provider is active.
-
-    player1/player2 must already be alias-resolved - the PlayerName-typed
-    query params on routes/commentary.py handle this before it reaches here.
-    """
+    """The exact system and user content for this matchup, without calling the API."""
+    # player1/player2 must already be alias-resolved.
     profile1 = query_players.player_profile_payload(replay_manager, player1)
     profile2 = query_players.player_profile_payload(replay_manager, player2)
-    # Team-game rating is fetched once for the whole population: per-player
-    # recent form (plain W/L) goes in each profile block, while the ordinals
-    # themselves go into one whole-population calibration block instead of
-    # being embedded per-player - see hype_data.HypeRatingsContext's
-    # docstring for why.
+    # Per-player form goes in each profile; the ordinals go only in one whole-population
+    # block.
     ratings = query_players.player_ratings_payload(
         queries.competitive_games(replay_manager)
     )
     ratings_context = hype_data.build_hype_ratings_context(
         ratings.player_rating, player1, player2
     )
-    # player_head_to_head_detail is async (it loads kill data for value
-    # destroyed) but build_prompt is always called from a sync context (a
-    # sync FastAPI route runs in starlette's threadpool, with no event loop
-    # of its own) - asyncio.run() bridges that safely here.
+    # Safe here: build_prompt only runs in a sync context with no event loop.
     h2h_1v1 = asyncio.run(
         query_players.player_head_to_head_detail(
             queries.competitive_games(replay_manager, game_format="1v1"),

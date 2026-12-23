@@ -1,15 +1,4 @@
-"""`ffa_stats` - free-for-all leaderboards, and the expected-wins correction.
-
-Win rate alone is meaningless in FFA: the null expectation is 1/N, so a 25% rate
-is average in a 4-player game and outstanding in a 10-player one. The module
-carries `expected_wins` and `dominance` for that reason, and those are the
-numbers most worth pinning - they are arithmetic no endpoint test would catch.
-
-Also pinned: the eligibility predicate. `is_ffa_game` deliberately does *not*
-use `competitive_game_filter` (it requires `is_team_game`, which would drop every
-FFA), so the "no CPUs" intent is enforced by a separate guard that nothing else
-checks - and `include_cpu` is the page toggle that lifts it.
-"""
+"""Free-for-all leaderboards, expected wins, and which games are eligible."""
 
 import pytest
 
@@ -134,14 +123,7 @@ def test_players_are_ranked_by_wins_then_dominance() -> None:
 
 
 def test_unrecognized_generals_are_left_off_the_general_table() -> None:
-    """Two separate guards enforce this, and only one of them is reachable.
-
-    `entries` already drops any slot failing `has_known_general` (general < 0),
-    so `General.UNRECOGNIZED` can never reach `gen_games` and the
-    `general != General.UNRECOGNIZED` filter in the comprehension below is
-    unreachable. This asserts the outcome rather than either guard, so it stays
-    true if the redundant one is removed.
-    """
+    """An unparsed general stays out of the per-general table."""
     games = [
         ffa_match(
             7200 + i,
@@ -212,13 +194,7 @@ def test_no_eligible_games_leaves_most_recent_unset() -> None:
 
 
 def test_an_observer_changes_nothing() -> None:
-    """The spectator holds a *recognized* general on purpose.
-
-    With no general, `has_known_general` would drop it and the test would pass
-    even if the module read `roster().slots` instead of `roster().humans` - i.e.
-    for the wrong reason. Giving it a real general leaves its role as the only
-    thing that can exclude it, which is the property that has broken before.
-    """
+    """The spectator has a real general, so only its role can exclude it."""
     plain = _series(8)
     watched = [
         g.model_copy(update={"players": [*g.players, observer(general=General.CHINA)]})
@@ -228,12 +204,7 @@ def test_an_observer_changes_nothing() -> None:
 
 
 def test_a_field_that_shrinks_below_three_after_filtering_is_skipped() -> None:
-    """The size check runs twice, against different numbers.
-
-    `is_ffa_game` reads the *composition*'s human count; this one reads the
-    entries left after dropping slots whose general did not parse. A 4-player
-    FFA where two slots are unparsed is a 2-player field and must not count.
-    """
+    """A 4-player FFA with two unparsed slots is a 2-player field."""
     games = [
         ffa_match(
             7950 + i,
@@ -254,13 +225,8 @@ def test_a_field_that_shrinks_below_three_after_filtering_is_skipped() -> None:
     assert stats.player_stats == []
 
 
-# --- include_cpu ------------------------------------------------------------
-#
-# The toggle picks a corpus, and inside a counted game the AI slots are full
-# participants: they size the field, hold leaderboard rows, and can win. What is
-# worth pinning is that both halves of that move together - a CPU that sizes the
-# field but is missing from the totals would make two numbers on the page
-# disagree, and each half is one call site away from the other.
+# include_cpu: AI slots must size the field *and* appear in the totals, or two numbers
+# on the page disagree.
 
 
 def _mixed(n: int, *, humans=FOUR, cpus=("Tactical AI", "Hard Army"), winner_index=0):
@@ -365,12 +331,7 @@ def test_the_size_floor_counts_the_whole_field_not_just_the_humans() -> None:
 
 
 def test_ai_names_are_not_alias_resolved() -> None:
-    """Alias resolution exists for humans' in-game spellings.
-
-    "pc" is the live example - it maps to a person by colour. An AI slot whose
-    name collided with an alias must stay itself rather than be folded onto a
-    player's row.
-    """
+    """An AI slot named like an alias ("pc") must not join a player's row."""
     humans = ("Skip", "CoreDawg", "Syn")
     games = [
         ffa_match(8400 + i, day=5 + i, names=humans, cpu_names=("pc",))
@@ -385,12 +346,8 @@ def test_ai_names_are_not_alias_resolved() -> None:
 
 
 def test_identically_named_ai_slots_collapse_into_one_row() -> None:
-    """Three AI opponents in one game are all "Tactical AI" in a real replay.
-
-    They share a row, so its `games` counts slots rather than matches - and
-    `expected_wins` has to collapse the same way or `dominance` would read three
-    times too high.
-    """
+    """Several "Tactical AI" slots share a row, so its `games` counts slots."""
+    # `expected_wins` must collapse the same way.
     games = _mixed(8, humans=FFA_NAMES[:3], cpus=("Tactical AI",) * 3)
     stats = ffa_stats.get_ffa_stats(games, include_cpu=True)
     by_name = {s.name: s for s in stats.player_stats}

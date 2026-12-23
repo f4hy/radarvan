@@ -1,6 +1,4 @@
-"""Matchup commentary: prompt assembly, availability gating, provider
-dispatch, and the route's error-mapping - no real Anthropic/Gemini API
-calls (mocked throughout)."""
+"""Matchup commentary: prompt, availability, dispatch and errors; no real calls."""
 
 from types import SimpleNamespace
 from typing import cast
@@ -30,8 +28,7 @@ def _profile(player: str) -> PlayerProfile:
 
 
 class _StubReplayManager:
-    """Minimal stand-in for the two ReplayManager methods the route calls -
-    a cache-miss by default, recording any save_commentary call."""
+    """The ReplayManager methods the route calls; a cache miss by default."""
 
     def __init__(self, cached: str | None = None) -> None:
         self.cached = cached
@@ -127,8 +124,7 @@ def test_gemini_commentary_available_reflects_env_var(
 def test_commentary_available_dispatches_to_active_provider(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """matchup_commentary.commentary_available() must check whichever
-    provider COMMENTARY_PROVIDER selects - default is gemini."""
+    """The default provider is gemini."""
     monkeypatch.delenv(matchup_commentary.PROVIDER_ENV, raising=False)
     monkeypatch.setattr(gemini_client, "commentary_available", lambda: True)
     monkeypatch.setattr(anthropic_client, "commentary_available", lambda: False)
@@ -233,8 +229,7 @@ def test_route_retries_after_the_failure_cooldown(
 def test_route_returns_cached_commentary_without_generating(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A cache hit must skip both the availability check and generation
-    entirely - even an unavailable provider shouldn't block a cached read."""
+    """An unavailable provider must not block a cached read."""
     monkeypatch.setattr(matchup_commentary, "commentary_available", lambda: False)
 
     def _boom(*args: object, **kwargs: object) -> str:
@@ -248,8 +243,7 @@ def test_route_returns_cached_commentary_without_generating(
 def test_route_rechecks_cache_after_claiming_the_key(
     monkeypatch: pytest.MonkeyPatch, background_generation: BackgroundGeneration
 ) -> None:
-    """A request that missed the cache just as another run saved and released
-    the key must serve that text rather than bill a second call."""
+    """Serve text another run just saved, rather than bill a second call."""
     _patch_generation(monkeypatch)
 
     class _FilledMeanwhile(_StubReplayManager):
@@ -270,9 +264,7 @@ def test_route_rechecks_cache_after_claiming_the_key(
 
 
 def test_route_400_on_unknown_round_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The route is a read-tier GET, so an arbitrary round_name would be an
-    unbounded cache key - and every miss on a fresh key is a billed LLM
-    call. Only names a real bracket produces are accepted."""
+    """Every new round_name would be a new billable cache key."""
 
     def _boom(*args: object, **kwargs: object) -> str:
         raise AssertionError("generate_commentary should not be called")
@@ -295,8 +287,7 @@ def test_route_400_on_unknown_round_name(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_route_403_when_forcing_regeneration_without_admin_key(
     monkeypatch: pytest.MonkeyPatch, flag: str
 ) -> None:
-    """Both regenerate flags bill a fresh LLM call on every request, so a
-    normal-tier caller must not be able to set them."""
+    """Both flags bill a call each time, so they need an admin key."""
 
     def _boom(*args: object, **kwargs: object) -> str:
         raise AssertionError("generate_commentary should not be called")
@@ -343,8 +334,7 @@ def test_route_bypass_cache_generates_inline_without_saving(
 
 
 def test_known_round_names_covers_every_bracket_round() -> None:
-    """The commentary route rejects anything outside this set, so it must
-    contain every name the bracket can actually hand the frontend."""
+    """The commentary route rejects any round name outside this set."""
     from radarvan import bracket
 
     names = bracket.known_round_names()
@@ -364,8 +354,7 @@ def test_known_round_names_covers_every_bracket_round() -> None:
 def test_generate_with_anthropic_logs_usage_and_duration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """llm._generate_with_anthropic must read response.usage/duration without
-    raising (see the logger.info call) and still return the extracted text."""
+    """Reading usage and duration must not raise."""
     captured_kwargs = _stub_anthropic(
         monkeypatch,
         SimpleNamespace(
@@ -433,8 +422,7 @@ def _stub_anthropic(
 def test_generate_with_gemini_logs_usage_and_duration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """llm._generate_with_gemini must read interaction.usage/duration without
-    raising and still return the extracted text."""
+    """Reading usage and duration must not raise."""
     captured_kwargs: dict[str, object] = {}
     stub_interaction = SimpleNamespace(
         output_text="**Hype.**",
@@ -466,8 +454,7 @@ def test_generate_with_gemini_logs_usage_and_duration(
 def test_generate_with_gemini_raises_on_empty_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A budget-exhausted interaction (no output_text) must raise
-    CommentaryGenerationError, not silently return an empty string."""
+    """An exhausted budget returns no text, which must be an error."""
     stub_interaction = SimpleNamespace(
         output_text=None,
         status="budget_exceeded",

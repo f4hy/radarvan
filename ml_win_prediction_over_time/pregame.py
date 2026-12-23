@@ -1,34 +1,9 @@
-"""The pre-game prior, frozen from the training split — an input to the sequence.
-
-Measured on the rolling protocol: for roughly the **first four minutes** of a
-match the sequence model is *worse* than knowing nothing except who is playing
-(log-loss 0.698 against 0.644 over minutes 0-2). That is not surprising - almost
-nothing has happened yet - but it means the curve opens at the wrong place, and
-the first minutes are exactly where a win-probability bar is interesting.
-
-So the roster strength goes in as a feature: one extra column, constant across
-the match, holding the log-odds that side A wins from the players alone. The GRU
-then learns for itself how fast to discount it as evidence arrives, instead of
-starting from an uninformative prior and spending four minutes catching up.
-
-The model is the same Bradley-Terry fit that ``ml/baselines.py``
-uses for the pre-game task - one signed indicator per player, mean-pooled over
-the team - and it is deliberately **not** imported from there: this one is fit
-on *this* module's records (rosters and labels are all it needs), so training
-here never depends on the other pipeline's snapshot being present or current.
-
-Like ``FeatureStats``, it is fit on the train split only and frozen into the
-split directory, so nothing about the dev block reaches the features. The train
-games themselves get *out-of-fold* logits (``oof_logits``): scored in-sample the
-prior looks ~40% sharper than it ever is on unseen games (logit std 0.90 vs
-0.63), and the GRU would learn to trust it that much.
-
-Names are alias-resolved without colour, because the snapshot record stores
-in-game names and not colours. That is deterministic and identical at training
-and serving time, so there is no skew; the only cost is that the 38 bare "pc"
-slots in the corpus (1.1%) all resolve to Pancake rather than splitting with
-pcap. Worth knowing, not worth a schema change.
-"""
+"""The pre-game prior from the rosters, frozen from train, as a model input."""
+# Early on, who is playing says more than what has happened.
+# Training games get out-of-fold logits: in-sample ones look too sharp, and the GRU
+# would overtrust them.
+# Records have no colours, so every "pc" resolves to Pancake, in training and serving
+# alike.
 
 from __future__ import annotations
 
@@ -56,11 +31,7 @@ class PregamePrior:
     coef: list[float]  # len(players) + 1; the last entry is the intercept
 
     def logit(self, team_a: list[str], team_b: list[str]) -> float:
-        """Log-odds that side A wins, from the rosters alone.
-
-        Players absent from the frozen vocab contribute nothing — the same UNK
-        behaviour the sequence model's feature stats give.
-        """
+        """Log-odds that side A wins, from the rosters alone; unknown players add 0."""
         v = np.zeros(len(self.players) + 1)
         v[-1] = 1.0
         for team, sign in ((team_a, 1.0), (team_b, -1.0)):
@@ -85,7 +56,7 @@ class PregamePrior:
 
     @classmethod
     def neutral(cls) -> PregamePrior:
-        """A prior that always says 0.0 — for runs trained before this existed."""
+        """A prior that always says 0.0 — for runs trained without one."""
         return cls(players={}, coef=[0.0])
 
 

@@ -2,13 +2,9 @@ import { expect, test } from "@playwright/test"
 import { mockApi } from "./mockApi"
 
 /**
- * Keyboard operability of the things that aren't ordinary buttons.
- *
- * The activity calendar is the case worth a test: it is an `<svg>`, so it can't
- * use a real `<button>`, and its first accessible version *looked* right —
- * role, tabIndex, aria-label, an onKeyDown — while doing nothing on Enter,
- * because the calendar library clones the returned element and spreads its own
- * props over the top. Nothing but pressing the key finds that.
+ * Keyboard use of things that aren't ordinary buttons. The calendar's cells are
+ * SVG, and its library spreads its own props over ours, so a cell can look
+ * accessible and still ignore Enter. Only pressing the key shows it.
  */
 
 test("the activity calendar is operable by keyboard", async ({ page }) => {
@@ -20,15 +16,9 @@ test("the activity calendar is operable by keyboard", async ({ page }) => {
   const cells = page.locator('svg g[role="button"]')
   await expect(cells.first()).toBeVisible()
 
-  // Wait for the tooltip chunk to land before testing the key, and do not remove
-  // this. react-activity-calendar renders
-  // `<Suspense fallback={renderedBlock}>` around a lazily-loaded Tooltip, so
-  // until that chunk lands the *uncloned* element is on screen with its handlers
-  // intact — and only afterwards does cloneElement spread floating-ui's props
-  // over them. The chunk is a network request, so settling on it is what makes
-  // this deterministic — without the wait the test passes against a calendar
-  // whose keyboard support breaks a few hundred milliseconds later, which is
-  // exactly the bug it exists for.
+  // Don't remove this wait. Until the calendar's lazy Tooltip chunk loads,
+  // cells keep their own handlers; afterwards the library's props override
+  // them. Without the wait this passes against a broken calendar.
   await page.waitForLoadState("networkidle")
 
   const first = cells.first()
@@ -39,10 +29,7 @@ test("the activity calendar is operable by keyboard", async ({ page }) => {
     /\d+ games? on \d{4}-\d{2}-\d{2}/,
   )
 
-  // Deliberately a night other than the one already selected. Picking whichever
-  // cell came first made the assertion trivially true when that cell *was* the
-  // current night — the test then passed against a calendar with no working key
-  // handler at all, which is how this was caught.
+  // Not the night already selected, or the assertion would be trivially true.
   const current = new URL(page.url()).searchParams.get("date")
   expect(current, "the page should have landed on a night").toBeTruthy()
 

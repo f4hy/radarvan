@@ -1,13 +1,5 @@
-"""The game-night recap: one evening of games, reduced to a page.
-
-Two layers, and the split is the point. Everything except ``ai_summary`` is
-**deterministic** - recomputed from the night's matches on every request, free,
-and available for every night back to the start of the corpus.
-``ai_summary`` is a real, billed LLM call, so it is generated **once**, by the
-nightly scheduler job, for a night that has just closed; it is never generated
-to serve a request and old nights are never backfilled. A night without one
-returns null there and the page simply omits that section.
-"""
+"""The game-night recap: deterministic, except `ai_summary`."""
+# `ai_summary` is a billed LLM call made by the nightly job, never to serve a request.
 
 from __future__ import annotations
 
@@ -18,13 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class GameNightPlayerLine(BaseModel):
-    """One player's night: their record and what they played.
-
-    Computed over the night's *decided competitive* games only, so it agrees
-    with every other W/L surface in the app (see the "two match sets" note in
-    CLAUDE.md). Observers never appear - a spectator slot is not a game
-    played.
-    """
+    """One player's night, over decided competitive games only."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -32,8 +18,7 @@ class GameNightPlayerLine(BaseModel):
     wins: int
     losses: int
     games: int
-    # Generals this player was handed over the night, most-played first.
-    # Generals are randomized per match, so this is flavour, not a choice.
+    # Generals dealt over the night, most-played first.
     generals: list[str] = Field(default_factory=list)
     # Longest run of wins within the night, in the order the games were played.
     best_streak: int = Field(default=0, alias="bestStreak")
@@ -42,12 +27,7 @@ class GameNightPlayerLine(BaseModel):
 
 
 class GameNightHighlight(BaseModel):
-    """One notable thing that happened, ready to render as a card.
-
-    ``kind`` is a stable slug ("longest_game", "upset", "first_blood", ...)
-    the frontend maps to an icon; ``title`` and ``detail`` are already
-    human-readable, so an unrecognised kind still renders correctly.
-    """
+    """One notable thing that happened; the UI maps the `kind` slug to an icon."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -62,13 +42,9 @@ class GameNightHighlight(BaseModel):
 
 
 class GameNightRecap(BaseModel):
-    """Everything the recap page shows for one game night.
+    """Everything the recap page shows for one night."""
 
-    ``match_count`` counts every match played that night; ``counted_matches``
-    is the decided-competitive subset the player lines and most highlights are
-    computed over. The two differ when the night included comp-stomps,
-    unfinished games, or games with an unknown player.
-    """
+    # `match_count` is every match; `counted_matches` is the decided competitive subset.
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -77,8 +53,7 @@ class GameNightRecap(BaseModel):
     counted_matches: int = Field(alias="countedMatches")
     total_minutes: float = Field(alias="totalMinutes")
     median_minutes: float | None = Field(default=None, alias="medianMinutes")
-    # Wall-clock span of the night, from the first game's start to the last
-    # game's start plus its duration. Null when nothing was played.
+    # First game's start to last game's end. Null when nothing was played.
     started_at: datetime | None = Field(default=None, alias="startedAt")
     ended_at: datetime | None = Field(default=None, alias="endedAt")
     # {"2v2": 6, "3v3": 2}, over every match of the night.
@@ -87,9 +62,7 @@ class GameNightRecap(BaseModel):
     maps: dict[str, int] = Field(default_factory=dict)
     players: list[GameNightPlayerLine] = Field(default_factory=list)
     highlights: list[GameNightHighlight] = Field(default_factory=list)
-    # Generated once by the nightly job; null for every night that predates
-    # the feature and for a night still in progress. Never generated to serve
-    # a request - see the module docstring.
+    # Null until the nightly job writes it.
     ai_summary: str | None = Field(default=None, alias="aiSummary")
     ai_summary_provider: str | None = Field(default=None, alias="aiSummaryProvider")
     ai_summary_computed_at: datetime | None = Field(
@@ -98,10 +71,7 @@ class GameNightRecap(BaseModel):
 
 
 class GameNightSummaryStatus(BaseModel):
-    """Whether a night's LLM summary exists, without shipping its text.
-
-    Used by the ops panel to see what the nightly job has and hasn't written.
-    """
+    """Whether a night's LLM summary exists, without its text."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -136,10 +106,7 @@ class MatchBlurbBackfillNight(BaseModel):
 
 
 class MatchBlurbBackfill(BaseModel):
-    """The plan of one blurb backfill run over the last N closed game nights.
-
-    Queued calls run in the background after the response; results land in the logs and Discord.
-    """
+    """The plan of a blurb backfill; queued calls run after the response."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -150,10 +117,8 @@ class MatchBlurbBackfill(BaseModel):
     nights: list[MatchBlurbBackfillNight] = Field(default_factory=list)
 
 
-# queued: a billed call will be made for this night in the background.
-# already_summarized: a stored recap existed; the backfill never overwrites.
-# too_few_games: below the floor a night has to clear to be worth a call.
-# not_attempted: eligible, but this run's max_to_update was already used up.
+# queued: a billed call will be made. already_summarized: never overwritten.
+# too_few_games: below the floor. not_attempted: max_to_update was used up.
 GameNightBackfillOutcome = Literal[
     "queued",
     "already_summarized",
@@ -163,13 +128,7 @@ GameNightBackfillOutcome = Literal[
 
 
 class GameNightBackfillNight(BaseModel):
-    """What the backfill did about one night in the window, and why.
-
-    Every night considered gets a row, including the ones left alone - the
-    point of the report is to show what a run *would* have spent on, so the
-    operator can widen the budget deliberately rather than by rerunning
-    blind.
-    """
+    """What the backfill did about one night; skipped nights get a row too."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -180,10 +139,7 @@ class GameNightBackfillNight(BaseModel):
 
 
 class GameNightBackfill(BaseModel):
-    """The plan of one backfill run over the last N game nights.
-
-    Queued nights are generated in the background after the response; results land in the logs and Discord.
-    """
+    """The plan of a recap backfill; queued nights run after the response."""
 
     model_config = ConfigDict(populate_by_name=True)
 

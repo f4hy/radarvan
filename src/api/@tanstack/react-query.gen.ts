@@ -136,17 +136,7 @@ export const getReplayByUrlApiReplayGetOptions = (options: Options<getReplayByUr
 /**
  * Upload Replay
  *
- * Upload a .rep file, save it to S3, parse it, and return the match info.
- *
- * Optional source identifiers are stored on the ReplayFile row:
- * - mac_id: gentool-style MAC-based identifier
- * - board_id: stable identifier not tied to a network interface
- * - player_name: in-game name the uploader played under
- * - client_version: version string of the uploading client
- * - source_tag: free-form uploader-supplied label
- *
- * The optional X-Zulu-Build request header is captured on the ReplayFile; when
- * it starts with "dev-" the replay and its match are flagged is_dev.
+ * Upload a .rep file, parse it, and return the match info.
  */
 export const uploadReplayApiUploadReplayPostMutation = (options?: Partial<Options<uploadReplayApiUploadReplayPostData>>): UseMutationOptions<uploadReplayApiUploadReplayPostResponse, uploadReplayApiUploadReplayPostError, Options<uploadReplayApiUploadReplayPostData>> => {
     const mutationOptions: UseMutationOptions<uploadReplayApiUploadReplayPostResponse, uploadReplayApiUploadReplayPostError, Options<uploadReplayApiUploadReplayPostData>> = {
@@ -226,12 +216,6 @@ export const getDatesApiDatesGetQueryKey = (options?: Options<getDatesApiDatesGe
  * Get Dates
  *
  * Every game night we have matches for, with how many were played.
- *
- * The three optional filters narrow which matches are counted, so a filtered
- * request returns only the nights that still have one and a count of what
- * survived. They are the same three that ``/api/matches/by_date`` takes, on
- * purpose: the Matches page sends its filter set to both, which is what keeps
- * a night's headline count equal to the number of matches it expands to.
  */
 export const getDatesApiDatesGetOptions = (options?: Options<getDatesApiDatesGetData>) => queryOptions<getDatesApiDatesGetResponse, getDatesApiDatesGetError, getDatesApiDatesGetResponse, ReturnType<typeof getDatesApiDatesGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -251,10 +235,7 @@ export const getMatchesByDateApiMatchesByDateDateGetQueryKey = (options: Options
 /**
  * Get Matches By Date
  *
- * A night's matches, newest first, and each player's record over the ones that count.
- *
- * When exclude_dev is set, matches sourced from a "dev-" zulu build are omitted.
- * The player/map/format filters match ``/api/dates`` - see the note there.
+ * A night's matches, newest first, with each player's record over counted ones.
  */
 export const getMatchesByDateApiMatchesByDateDateGetOptions = (options: Options<getMatchesByDateApiMatchesByDateDateGetData>) => queryOptions<getMatchesByDateApiMatchesByDateDateGetResponse, getMatchesByDateApiMatchesByDateDateGetError, getMatchesByDateApiMatchesByDateDateGetResponse, ReturnType<typeof getMatchesByDateApiMatchesByDateDateGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -353,12 +334,7 @@ export const getMatchDetailsApiDetailsMatchIdGetQueryKey = (options: Options<get
 /**
  * Get Match Details
  *
- * Get details about a particular match.
- *
- * Result is cached in-process (see cache.details_from_id, invalidated on
- * reparse/upload). Short browser hold only - a reparse or a WinnerOverride
- * rewrites these details behind an unchanged URL. An unparsed match returns
- * empty and is not cached, so it picks up data once processed.
+ * Details of one match; empty until its replay is parsed.
  */
 export const getMatchDetailsApiDetailsMatchIdGetOptions = (options: Options<getMatchDetailsApiDetailsMatchIdGetData>) => queryOptions<getMatchDetailsApiDetailsMatchIdGetResponse, getMatchDetailsApiDetailsMatchIdGetError, getMatchDetailsApiDetailsMatchIdGetResponse, ReturnType<typeof getMatchDetailsApiDetailsMatchIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -378,13 +354,7 @@ export const getBuildOrdersApiBuildOrdersMatchIdGetQueryKey = (options: Options<
 /**
  * Get Build Orders
  *
- * Per-player build orders for a match (the same data the match details page shows).
- *
- * Keyed by player name; each value has the player's first-10 buildings, units,
- * and upgrades in chronological order. Projected from the cached MatchDetails
- * (see cache.details_from_id), so it shares the durable, versioned details
- * cache and runs no extra computation. An unparsed match returns {} uncached
- * so it picks up data once processed.
+ * Per-player build orders for a match; empty until its replay is parsed.
  */
 export const getBuildOrdersApiBuildOrdersMatchIdGetOptions = (options: Options<getBuildOrdersApiBuildOrdersMatchIdGetData>) => queryOptions<getBuildOrdersApiBuildOrdersMatchIdGetResponse, getBuildOrdersApiBuildOrdersMatchIdGetError, getBuildOrdersApiBuildOrdersMatchIdGetResponse, ReturnType<typeof getBuildOrdersApiBuildOrdersMatchIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -404,17 +374,7 @@ export const getMatchNarrativeApiNarrativeMatchIdGetQueryKey = (options: Options
 /**
  * Get Match Narrative
  *
- * The match retold as an ordered list of beats.
- *
- * A projection of the cached ``MatchDetails`` (see ``match_narrative``), so
- * it shares the durable, versioned details cache and runs no extra
- * computation - the same arrangement as ``get_build_orders`` above. The
- * beats are deterministic; the only model text is the stored ``blurb``,
- * attached when a row exists and never generated here.
- *
- * A match that isn't in the corpus returns an empty narrative uncached; one
- * whose replay hasn't been parsed yet returns the headline with no beats, and
- * picks up the rest once details exist.
+ * The match retold as ordered beats; a headline only until it is parsed.
  */
 export const getMatchNarrativeApiNarrativeMatchIdGetOptions = (options: Options<getMatchNarrativeApiNarrativeMatchIdGetData>) => queryOptions<getMatchNarrativeApiNarrativeMatchIdGetResponse, getMatchNarrativeApiNarrativeMatchIdGetError, getMatchNarrativeApiNarrativeMatchIdGetResponse, ReturnType<typeof getMatchNarrativeApiNarrativeMatchIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -434,12 +394,7 @@ export const getDurationDistributionApiDurationDistributionGetQueryKey = (option
 /**
  * Get Duration Distribution
  *
- * How long our games run: a histogram plus per-format order statistics.
- *
- * Computed over the competitive corpus, so it excludes comp-stomps and
- * unfinished games - a disconnect at minute two is not a two-minute game, and
- * a spike of them in the first bar would hide the real distribution. The
- * ``game_format`` filter comes with the corpus dependency.
+ * How long our games run: a histogram and stats per format.
  */
 export const getDurationDistributionApiDurationDistributionGetOptions = (options?: Options<getDurationDistributionApiDurationDistributionGetData>) => queryOptions<getDurationDistributionApiDurationDistributionGetResponse, getDurationDistributionApiDurationDistributionGetError, getDurationDistributionApiDurationDistributionGetResponse, ReturnType<typeof getDurationDistributionApiDurationDistributionGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -479,12 +434,7 @@ export const getPlayerStatsApiPlayerstatsGetQueryKey = (options?: Options<getPla
 /**
  * Get Player Stats
  *
- * Get player stats.
- *
- * `game_format` stays a parameter here rather than coming from the corpus
- * dependency: `player_stats.get_player_stats` filters per game *category*
- * internally, which is finer-grained than `filter_by_format`. `months_back`
- * (on `WindowedAllGames`) is optional and defaults to all-time.
+ * Win/loss stats per player.
  */
 export const getPlayerStatsApiPlayerstatsGetOptions = (options?: Options<getPlayerStatsApiPlayerstatsGetData>) => queryOptions<getPlayerStatsApiPlayerstatsGetResponse, getPlayerStatsApiPlayerstatsGetError, getPlayerStatsApiPlayerstatsGetResponse, ReturnType<typeof getPlayerStatsApiPlayerstatsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -504,8 +454,7 @@ export const getPlayerColorsApiPlayerColorsGetQueryKey = (options?: Options<getP
 /**
  * Get Player Colors
  *
- * Each player's most common actual in-game color, keyed by player name -
- * used as their primary identity color in the UI (see PlayerChip).
+ * Each player's usual in-game color, used as their color in the UI.
  */
 export const getPlayerColorsApiPlayerColorsGetOptions = (options?: Options<getPlayerColorsApiPlayerColorsGetData>) => queryOptions<getPlayerColorsApiPlayerColorsGetResponse, DefaultError, getPlayerColorsApiPlayerColorsGetResponse, ReturnType<typeof getPlayerColorsApiPlayerColorsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -545,12 +494,7 @@ export const getPlayerGameCountsApiPlayerGameCountsGetQueryKey = (options?: Opti
 /**
  * Get Player Game Counts
  *
- * Get all player names with their total game count, sorted by count descending.
- *
- * Counts games *played*: spectating is not playing, and the sibling
- * ``/api/player_team_game_counts/`` already counts competitors (via
- * ``player_stats.get_player_stats``), so reading every slot here made the two
- * endpoints answer the same question differently.
+ * Every player's number of games played (not watched), most first.
  */
 export const getPlayerGameCountsApiPlayerGameCountsGetOptions = (options?: Options<getPlayerGameCountsApiPlayerGameCountsGetData>) => queryOptions<getPlayerGameCountsApiPlayerGameCountsGetResponse, DefaultError, getPlayerGameCountsApiPlayerGameCountsGetResponse, ReturnType<typeof getPlayerGameCountsApiPlayerGameCountsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -590,11 +534,7 @@ export const getRatingUpsetsApiPlayerRatingsUpsetsGetQueryKey = (options?: Optio
 /**
  * Get Rating Upsets
  *
- * Upsets: games where the model's favored team lost.
- *
- * Sorted by surprise (the favorite's win-probability edge over the actual
- * winner) descending. Optionally restricted to the last ``within_days`` days
- * and to a ``min_surprise`` threshold; the top ``limit`` are returned.
+ * Games the model's favorite lost, biggest surprise first.
  */
 export const getRatingUpsetsApiPlayerRatingsUpsetsGetOptions = (options?: Options<getRatingUpsetsApiPlayerRatingsUpsetsGetData>) => queryOptions<getRatingUpsetsApiPlayerRatingsUpsetsGetResponse, getRatingUpsetsApiPlayerRatingsUpsetsGetError, getRatingUpsetsApiPlayerRatingsUpsetsGetResponse, ReturnType<typeof getRatingUpsetsApiPlayerRatingsUpsetsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -634,11 +574,7 @@ export const getPlayerSkillsApiPlayerSkillsGetQueryKey = (options?: Options<getP
 /**
  * Get Player Skills
  *
- * Alternative skill estimate via Whole-History Rating (Coulom 2008).
- *
- * Each player's skill is a function of time (one rating per date played) with a
- * Gaussian random-walk prior on changes; team Bradley-Terry likelihood for outcomes.
- * Returns each player's rating at their most recent game, mean-centered across players.
+ * Whole-History Rating skill per player, as of their latest game.
  */
 export const getPlayerSkillsApiPlayerSkillsGetOptions = (options?: Options<getPlayerSkillsApiPlayerSkillsGetData>) => queryOptions<getPlayerSkillsApiPlayerSkillsGetResponse, getPlayerSkillsApiPlayerSkillsGetError, getPlayerSkillsApiPlayerSkillsGetResponse, ReturnType<typeof getPlayerSkillsApiPlayerSkillsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -698,13 +634,7 @@ export const getPlayerHeadToHeadApiPlayerHeadToHeadGetQueryKey = (options: Optio
 /**
  * Get Player Head To Head
  *
- * Detailed head-to-head record between two players (opposite-team games only).
- *
- * Considers competitive games where both players took part on *different* teams;
- * the winner of each game is the side whose team won. Aggregates the overall
- * record, each player's record by the general they piloted, and the record by
- * map, plus the full game list (most recent first), and the value destroyed
- * between them over their most recent shared games.
+ * Two players' record against each other, by general and map.
  */
 export const getPlayerHeadToHeadApiPlayerHeadToHeadGetOptions = (options: Options<getPlayerHeadToHeadApiPlayerHeadToHeadGetData>) => queryOptions<getPlayerHeadToHeadApiPlayerHeadToHeadGetResponse, getPlayerHeadToHeadApiPlayerHeadToHeadGetError, getPlayerHeadToHeadApiPlayerHeadToHeadGetResponse, ReturnType<typeof getPlayerHeadToHeadApiPlayerHeadToHeadGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -724,10 +654,7 @@ export const balanceTeamsApiBalanceTeamsGetQueryKey = (options?: Options<balance
 /**
  * Balance Teams
  *
- * Win probability for every way of splitting `players` into two teams.
- *
- * Held for six hours per roster: the same players get the same numbers back
- * even if games have landed in between.
+ * Win odds for every way of splitting `players` in two, held for six hours.
  */
 export const balanceTeamsApiBalanceTeamsGetOptions = (options?: Options<balanceTeamsApiBalanceTeamsGetData>) => queryOptions<balanceTeamsApiBalanceTeamsGetResponse, balanceTeamsApiBalanceTeamsGetError, balanceTeamsApiBalanceTeamsGetResponse, ReturnType<typeof balanceTeamsApiBalanceTeamsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -784,8 +711,7 @@ export const getEligiblePlayersApiPlayerProfileEligiblePlayersGetQueryKey = (opt
 /**
  * Get Eligible Players
  *
- * Players with a full profile: enough games for favorites/badges to mean
- * anything. Populates the profile page's player picker.
+ * Players with enough games for a full profile, for the page's picker.
  */
 export const getEligiblePlayersApiPlayerProfileEligiblePlayersGetOptions = (options?: Options<getEligiblePlayersApiPlayerProfileEligiblePlayersGetData>) => queryOptions<getEligiblePlayersApiPlayerProfileEligiblePlayersGetResponse, DefaultError, getEligiblePlayersApiPlayerProfileEligiblePlayersGetResponse, ReturnType<typeof getEligiblePlayersApiPlayerProfileEligiblePlayersGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -805,8 +731,7 @@ export const getPlayerProfileApiPlayerProfileGetQueryKey = (options: Options<get
 /**
  * Get Player Profile
  *
- * Full profile for one player; ``computed`` is None until the batch
- * recompute has run at the current PROFILE_VERSION.
+ * One player's profile; `computed` is None until the batch has run.
  */
 export const getPlayerProfileApiPlayerProfileGetOptions = (options: Options<getPlayerProfileApiPlayerProfileGetData>) => queryOptions<getPlayerProfileApiPlayerProfileGetResponse, getPlayerProfileApiPlayerProfileGetError, getPlayerProfileApiPlayerProfileGetResponse, ReturnType<typeof getPlayerProfileApiPlayerProfileGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -826,12 +751,7 @@ export const getGeneralsStatsApiGeneralstatsGetQueryKey = (options?: Options<get
 /**
  * Get Generals Stats
  *
- * Get generals stats.
- *
- * Still takes a `ReplayManager` alongside the corpus: the value-destroyed
- * totals are read from the `Statistic` rows the nightly superlatives recompute
- * persists, which is a stored projection rather than something derived from
- * the match list.
+ * Win/loss and value-destroyed totals per general.
  */
 export const getGeneralsStatsApiGeneralstatsGetOptions = (options?: Options<getGeneralsStatsApiGeneralstatsGetData>) => queryOptions<getGeneralsStatsApiGeneralstatsGetResponse, getGeneralsStatsApiGeneralstatsGetError, getGeneralsStatsApiGeneralstatsGetResponse, ReturnType<typeof getGeneralsStatsApiGeneralstatsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -852,11 +772,6 @@ export const getGeneralMatchupsApiGeneralstatsMatchupsGetQueryKey = (options?: O
  * Get General Matchups
  *
  * Actual win/loss for every pair of generals that has faced off.
- *
- * Same `gameFormat`/`monthsBack`-filtered corpus as `/api/generalstats`, so
- * picking 1v1 up there narrows this to genuine one-on-one results; "All"
- * pools every team size together (see `general_stats.get_general_matchups`
- * for how a team game turns into pairwise samples).
  */
 export const getGeneralMatchupsApiGeneralstatsMatchupsGetOptions = (options?: Options<getGeneralMatchupsApiGeneralstatsMatchupsGetData>) => queryOptions<getGeneralMatchupsApiGeneralstatsMatchupsGetResponse, getGeneralMatchupsApiGeneralstatsMatchupsGetError, getGeneralMatchupsApiGeneralstatsMatchupsGetResponse, ReturnType<typeof getGeneralMatchupsApiGeneralstatsMatchupsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -877,17 +792,6 @@ export const getPowerStatsApiPowerStatsGetQueryKey = (options?: Options<getPower
  * Get Power Stats
  *
  * One player's generals-power habits, against the rest of the group.
- *
- * Takes a `ReplayManager` rather than a corpus dependency: the whole answer
- * comes from `queries.power_stats`, which folds the corpus once per corpus
- * version and keeps only counters. Declaring `CompetitiveGames` here would
- * build the match list on every request for a handler that never looks at it,
- * and would key the fold by game format - four full passes over
- * `match_details_cache` instead of one.
- *
- * `player` is an `api_types.PlayerName`, so an in-game alias ("skp") is
- * resolved to the canonical name at validation, matching the names the
- * projection stores.
  */
 export const getPowerStatsApiPowerStatsGetOptions = (options?: Options<getPowerStatsApiPowerStatsGetData>) => queryOptions<getPowerStatsApiPowerStatsGetResponse, getPowerStatsApiPowerStatsGetError, getPowerStatsApiPowerStatsGetResponse, ReturnType<typeof getPowerStatsApiPowerStatsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1006,9 +910,7 @@ export const getMapMatchCountsApiMapMatchCountsGetQueryKey = (options?: Options<
 /**
  * Get Map Match Counts
  *
- * List every map that appears in our match history, with its match count.
- *
- * Sorted by match count descending.
+ * Every map in our match history with its match count, most played first.
  */
 export const getMapMatchCountsApiMapMatchCountsGetOptions = (options?: Options<getMapMatchCountsApiMapMatchCountsGetData>) => queryOptions<getMapMatchCountsApiMapMatchCountsGetResponse, DefaultError, getMapMatchCountsApiMapMatchCountsGetResponse, ReturnType<typeof getMapMatchCountsApiMapMatchCountsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1046,11 +948,7 @@ export const getMapsByPlayerCountApiMapsByPlayerCountGetOptions = (options?: Opt
 /**
  * Delete Map Data
  *
- * Delete the MapData row for a map (geometry + CRC + sync state). Dev-only.
- *
- * Does not touch the `.map`/`.tga`/`.webp` assets in S3 or any match history -
- * only the derived MapData row. For an orphaned map (no matches reference it),
- * that's a full removal.
+ * Delete a map's MapData row, but not its S3 files. Dev-only.
  */
 export const deleteMapDataApiMapDataMapNameDeleteMutation = (options?: Partial<Options<deleteMapDataApiMapDataMapNameDeleteData>>): UseMutationOptions<deleteMapDataApiMapDataMapNameDeleteResponse, deleteMapDataApiMapDataMapNameDeleteError, Options<deleteMapDataApiMapDataMapNameDeleteData>> => {
     const mutationOptions: UseMutationOptions<deleteMapDataApiMapDataMapNameDeleteResponse, deleteMapDataApiMapDataMapNameDeleteError, Options<deleteMapDataApiMapDataMapNameDeleteData>> = {
@@ -1072,8 +970,6 @@ export const getMapDataApiMapDataMapNameGetQueryKey = (options: Options<getMapDa
  * Get Map Data
  *
  * Stored geometry for one map.
- *
- * Short browser hold only - an upload or a re-parse rewrites geometry in place.
  */
 export const getMapDataApiMapDataMapNameGetOptions = (options: Options<getMapDataApiMapDataMapNameGetData>) => queryOptions<getMapDataApiMapDataMapNameGetResponse, getMapDataApiMapDataMapNameGetError, getMapDataApiMapDataMapNameGetResponse, ReturnType<typeof getMapDataApiMapDataMapNameGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1130,13 +1026,7 @@ export const mapReparseStatusApiMapReparseStatusGetQueryKey = (options?: Options
 /**
  * Map Reparse Status
  *
- * How much work `POST /api/reparse_maps` has left: stale rows + missing maps.
- *
- * `stale_maps` compares each MapData row's stored `mapparse_bin_hash` against
- * the current binary's hash (recomputed from the file, so a rebuild is
- * detected without a manual version bump). `missing_maps` is maps referenced
- * by matches with no MapData row at all. Both are what `reparse_maps` works
- * through; call it repeatedly (it's resumable) until both hit 0.
+ * How much work `POST /api/reparse_maps` has left.
  */
 export const mapReparseStatusApiMapReparseStatusGetOptions = (options?: Options<mapReparseStatusApiMapReparseStatusGetData>) => queryOptions<mapReparseStatusApiMapReparseStatusGetResponse, DefaultError, mapReparseStatusApiMapReparseStatusGetResponse, ReturnType<typeof mapReparseStatusApiMapReparseStatusGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1156,9 +1046,7 @@ export const getMapDownloadApiMapDownloadMapNameGetQueryKey = (options: Options<
 /**
  * Get Map Download
  *
- * Return a presigned S3 URL for a map's raw `.map` file, and its save name.
- *
- * Resolves to the canonical `MapData.map_name` first, same as `get_map_image`.
+ * A presigned URL for a map's `.map` file, and its save name.
  */
 export const getMapDownloadApiMapDownloadMapNameGetOptions = (options: Options<getMapDownloadApiMapDownloadMapNameGetData>) => queryOptions<getMapDownloadApiMapDownloadMapNameGetResponse, getMapDownloadApiMapDownloadMapNameGetError, getMapDownloadApiMapDownloadMapNameGetResponse, ReturnType<typeof getMapDownloadApiMapDownloadMapNameGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1195,8 +1083,7 @@ export const getOpeningBookApiOpeningBookGetQueryKey = (options?: Options<getOpe
 /**
  * Get Opening Book
  *
- * Serve the opening book from the DB, computed by the nightly/manual
- * superlatives recompute (see computed_stats.recompute).
+ * The opening book, as computed by the nightly recompute.
  */
 export const getOpeningBookApiOpeningBookGetOptions = (options?: Options<getOpeningBookApiOpeningBookGetData>) => queryOptions<getOpeningBookApiOpeningBookGetResponse, DefaultError, getOpeningBookApiOpeningBookGetResponse, ReturnType<typeof getOpeningBookApiOpeningBookGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1237,9 +1124,6 @@ export const isTournamentGameApiIsTournamentGameMatchIdGetQueryKey = (options: O
  * Is Tournament Game
  *
  * The slug of the tournament this match counted toward, or None.
- *
- * Reads the persisted link rather than re-deriving membership, so an
- * admin's manual link (or exclusion) is reflected here too.
  */
 export const isTournamentGameApiIsTournamentGameMatchIdGetOptions = (options: Options<isTournamentGameApiIsTournamentGameMatchIdGetData>) => queryOptions<isTournamentGameApiIsTournamentGameMatchIdGetResponse, isTournamentGameApiIsTournamentGameMatchIdGetError, isTournamentGameApiIsTournamentGameMatchIdGetResponse, ReturnType<typeof isTournamentGameApiIsTournamentGameMatchIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1260,9 +1144,6 @@ export const listTournamentsApiTournamentsGetQueryKey = (options?: Options<listT
  * List Tournaments
  *
  * Every tournament ever run, newest first, with its linked game count.
- *
- * Counts come from an aggregate over the link table, so this page doesn't
- * depend on the match cache being warm.
  */
 export const listTournamentsApiTournamentsGetOptions = (options?: Options<listTournamentsApiTournamentsGetData>) => queryOptions<listTournamentsApiTournamentsGetResponse, DefaultError, listTournamentsApiTournamentsGetResponse, ReturnType<typeof listTournamentsApiTournamentsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1283,9 +1164,6 @@ export const tournamentGamesForApiTournamentsSlugGamesGetQueryKey = (options: Op
  * Tournament Games For
  *
  * The matches linked to one tournament, newest first.
- *
- * Driven off the persisted links, so this answers "every game of this
- * tournament" for a finished bracket whose live state has since been reset.
  */
 export const tournamentGamesForApiTournamentsSlugGamesGetOptions = (options: Options<tournamentGamesForApiTournamentsSlugGamesGetData>) => queryOptions<tournamentGamesForApiTournamentsSlugGamesGetResponse, tournamentGamesForApiTournamentsSlugGamesGetError, tournamentGamesForApiTournamentsSlugGamesGetResponse, ReturnType<typeof tournamentGamesForApiTournamentsSlugGamesGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1461,17 +1339,7 @@ export const predictFactionMatchupApiPredictFactionMatchupGetQueryKey = (options
 /**
  * Predict Faction Matchup
  *
- * Rank every general-vs-general draw for a hypothetical 1v1 between
- * player1 and player2, by running the win-prediction model once per
- * (player1_general, player2_general) combination - 12x12 = 144 calls.
- *
- * Backs the "best possible draws" section of Bracket.tsx's MatchupPopup,
- * which calls this on every popup open - hence ``_faction_grid`` being a
- * derivation; ``compute_ms`` is near-zero on a cache hit.
- *
- * No map is known before the draw; omit map_name to use a placeholder the
- * model treats as "unknown" (see ``_UNKNOWN_MAP_PLACEHOLDER``), or pass a
- * real map name to fix it.
+ * Every general-vs-general draw for a 1v1, with player1's odds.
  */
 export const predictFactionMatchupApiPredictFactionMatchupGetOptions = (options: Options<predictFactionMatchupApiPredictFactionMatchupGetData>) => queryOptions<predictFactionMatchupApiPredictFactionMatchupGetResponse, predictFactionMatchupApiPredictFactionMatchupGetError, predictFactionMatchupApiPredictFactionMatchupGetResponse, ReturnType<typeof predictFactionMatchupApiPredictFactionMatchupGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1491,11 +1359,7 @@ export const predictFactionMatrixApiPredictFactionMatrixGetQueryKey = (options?:
 /**
  * Predict Faction Matrix
  *
- * The full 12x12 general-vs-general grid with both players and the map
- * forced to the model's UNK slot - a pure faction-vs-faction signal with no
- * player identity or map mixed in. Same 144-call approach as
- * faction_matchup, just with placeholder inputs instead of a real pair of
- * players.
+ * The general-vs-general grid with players and map unknown to the model.
  */
 export const predictFactionMatrixApiPredictFactionMatrixGetOptions = (options?: Options<predictFactionMatrixApiPredictFactionMatrixGetData>) => queryOptions<predictFactionMatrixApiPredictFactionMatrixGetResponse, DefaultError, predictFactionMatrixApiPredictFactionMatrixGetResponse, ReturnType<typeof predictFactionMatrixApiPredictFactionMatrixGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1555,27 +1419,7 @@ export const getMatchupCommentaryApiMatchupCommentaryGetQueryKey = (options: Opt
 /**
  * Get Matchup Commentary
  *
- * Generate (or return the cached) pre-game hype commentary for a 1v1
- * matchup.
- *
- * A GET so the normal-tier API key the browser ships with can reach it - the
- * bracket UI needs to show this to everyone, and a cache hit is free and
- * instant. A cache *miss* still triggers a real, billed LLM call, so the
- * two things that would make that spend unbounded are fenced off:
- *
- * - ``round_name`` must be one a bracket actually produces
- * (``bracket.known_round_names()``); the cache key is
- * (player1, player2, round_name) and all three must be enumerable, or a
- * caller could mint fresh keys forever. Player names are already bounded
- * by ``PlayerName``'s alias resolution.
- * - ``bypass_cache``/``force_refresh`` both skip the cache read and always
- * call the LLM, so they require the admin-tier key. They differ in
- * whether the result is then persisted: ``force_refresh`` overwrites the
- * cached row, ``bypass_cache`` does not touch it. If both are set,
- * ``bypass_cache`` wins (no write).
- *
- * A miss answers ``pending`` and generates in the background. Only
- * ``bypass_cache`` generates inline, since it has nowhere to put the result.
+ * Pre-game hype for a 1v1 matchup. A cache miss bills an LLM call.
  */
 export const getMatchupCommentaryApiMatchupCommentaryGetOptions = (options: Options<getMatchupCommentaryApiMatchupCommentaryGetData>) => queryOptions<getMatchupCommentaryApiMatchupCommentaryGetResponse, getMatchupCommentaryApiMatchupCommentaryGetError, getMatchupCommentaryApiMatchupCommentaryGetResponse, ReturnType<typeof getMatchupCommentaryApiMatchupCommentaryGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1595,12 +1439,7 @@ export const getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewG
 /**
  * Get Matchup Commentary Prompt Preview
  *
- * Dev-only: assemble the exact system + user content that would be sent
- * to the active LLM provider for this matchup, without calling the API -
- * for inspecting and trimming payload size/cost. E.g.:
- *
- * curl -s "http://localhost:8000/api/matchup_commentary/prompt_preview?player1=X&player2=Y&round_name=Test" \
- * | jq -r .userMessage > /tmp/prompt.json
+ * Dev-only: the exact prompt for this matchup, without calling the API.
  */
 export const getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetOptions = (options: Options<getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetData>) => queryOptions<getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetResponse, getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetError, getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetResponse, ReturnType<typeof getMatchupCommentaryPromptPreviewApiMatchupCommentaryPromptPreviewGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1620,26 +1459,7 @@ export const getBracketSummaryApiBracketSummaryMatchIdGetQueryKey = (options: Op
 /**
  * Get Bracket Summary
  *
- * Generate (or return the cached) post-game recap of one bracket set.
- *
- * A GET, for the same reason the pre-game commentary route is one: the
- * bracket UI shows this to everyone and a cache hit is free. A cache *miss*
- * still triggers a real, billed LLM call, so the same two fences apply:
- *
- * - The key is (tournament, bracket stage), both of which the server
- * resolves itself from ``match_id`` - a caller can't mint fresh keys, and
- * ``_recappable_set`` refuses everything that isn't a finished set with
- * all of its games on record. ``ready=false`` is the "nothing to say yet"
- * answer, and costs nothing.
- * - ``bypass_cache``/``force_refresh`` always call the LLM, so they need
- * the admin-tier key. They differ in whether the result is then
- * persisted: ``force_refresh`` overwrites the cached row, ``bypass_cache``
- * does not touch it. If both are set, ``bypass_cache`` wins (no write).
- * ``force_refresh`` is the answer to a recap whose games an admin
- * relinked afterwards.
- *
- * A miss answers ``pending`` and generates in the background, as the
- * pre-game route does.
+ * Post-game recap of one bracket set. A cache miss bills an LLM call.
  */
 export const getBracketSummaryApiBracketSummaryMatchIdGetOptions = (options: Options<getBracketSummaryApiBracketSummaryMatchIdGetData>) => queryOptions<getBracketSummaryApiBracketSummaryMatchIdGetResponse, getBracketSummaryApiBracketSummaryMatchIdGetError, getBracketSummaryApiBracketSummaryMatchIdGetResponse, ReturnType<typeof getBracketSummaryApiBracketSummaryMatchIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1659,13 +1479,7 @@ export const getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetQue
 /**
  * Get Bracket Summary Prompt Preview
  *
- * Dev-only: assemble the exact system + user content that would be sent
- * to the active LLM provider for this set's recap, without calling the API.
- *
- * A distinct top-level path rather than a sibling of
- * ``/api/bracket_summary/{match_id}`` - the OpenAPI generator merges a
- * static route with a parameterized sibling sharing its prefix (see
- * CLAUDE.md).
+ * Dev-only: the exact prompt for this set's recap, without calling the API.
  */
 export const getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetOptions = (options: Options<getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetData>) => queryOptions<getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetResponse, getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetError, getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetResponse, ReturnType<typeof getBracketSummaryPromptPreviewApiBracketSummaryPreviewMatchIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1685,12 +1499,7 @@ export const getGameNightRecapApiGameNightNightGetQueryKey = (options: Options<g
 /**
  * Get Game Night Recap
  *
- * The recap for one game night.
- *
- * ``night`` is the game-night date key (``utils.game_night_date``), the same
- * one ``/api/dates/`` returns - not a calendar UTC date. A night with no
- * games returns a zeroed recap rather than a 404, so the page can render
- * "nothing was played" for a date somebody typed in.
+ * The recap for one game night, by its date key from `/api/dates/`.
  */
 export const getGameNightRecapApiGameNightNightGetOptions = (options: Options<getGameNightRecapApiGameNightNightGetData>) => queryOptions<getGameNightRecapApiGameNightNightGetResponse, getGameNightRecapApiGameNightNightGetError, getGameNightRecapApiGameNightNightGetResponse, ReturnType<typeof getGameNightRecapApiGameNightNightGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1771,11 +1580,6 @@ export const listGameNightSummariesApiGameNightSummariesGetQueryKey = (options?:
  * List Game Night Summaries
  *
  * Game nights that have a stored LLM recap, newest first.
- *
- * Lets a listing badge the nights that have one without fetching each night's
- * recap. A distinct top-level path rather than a static sibling of
- * ``/api/game_night/{night}`` - the OpenAPI generator silently merges those
- * (see the maps note in CLAUDE.md).
  */
 export const listGameNightSummariesApiGameNightSummariesGetOptions = (options?: Options<listGameNightSummariesApiGameNightSummariesGetData>) => queryOptions<listGameNightSummariesApiGameNightSummariesGetResponse, listGameNightSummariesApiGameNightSummariesGetError, listGameNightSummariesApiGameNightSummariesGetResponse, ReturnType<typeof listGameNightSummariesApiGameNightSummariesGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1815,11 +1619,7 @@ export const getMapImageApiMapImageMapNameGetQueryKey = (options: Options<getMap
 /**
  * Get Map Image
  *
- * Return a map's WebP, served same-origin from an in-process cache.
- *
- * Resolves to the canonical `MapData.map_name` first (case-/whitespace-
- * insensitive), since that's stored as the exact S3 asset base name; falls
- * back to case-insensitive variant guesses in S3 for maps with no MapData row.
+ * A map's WebP, served same-origin from an in-process cache.
  */
 export const getMapImageApiMapImageMapNameGetOptions = (options: Options<getMapImageApiMapImageMapNameGetData>) => queryOptions<unknown, getMapImageApiMapImageMapNameGetError, unknown, ReturnType<typeof getMapImageApiMapImageMapNameGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2014,11 +1814,7 @@ export const setVoteApiMapVotePlayerCountPostMutation = (options?: Partial<Optio
 /**
  * Choose Map
  *
- * Run the authoritative weighted-random draw for this player count.
- *
- * Only the votes of the players in ``req.players`` are counted, so the draw
- * reflects who's actually playing. Returns the chosen map (with its CRC, when
- * stored) plus every voted/vetoed map (with tallies) for the reveal + spin.
+ * Draw a map, weighted by the votes of the players in `req.players`.
  */
 export const chooseMapApiMapVotePlayerCountChoosePostMutation = (options?: Partial<Options<chooseMapApiMapVotePlayerCountChoosePostData>>): UseMutationOptions<chooseMapApiMapVotePlayerCountChoosePostResponse, chooseMapApiMapVotePlayerCountChoosePostError, Options<chooseMapApiMapVotePlayerCountChoosePostData>> => {
     const mutationOptions: UseMutationOptions<chooseMapApiMapVotePlayerCountChoosePostResponse, chooseMapApiMapVotePlayerCountChoosePostError, Options<chooseMapApiMapVotePlayerCountChoosePostData>> = {
@@ -2073,10 +1869,7 @@ export const getWrappedApiWrappedPlayerGetOptions = (options: Options<getWrapped
 /**
  * Upload Maps
  *
- * Preview (commit=false) or save (commit=true) uploaded maps.
- *
- * Provide either a `.tga` + `.map` pair, or a `.zip` of folders that each hold
- * a `.map` and a `.tga` (any other files in a folder are ignored).
+ * Preview or commit maps: a `.tga` + `.map` pair, or a `.zip` of folders.
  */
 export const uploadMapsApiMapUploadPostMutation = (options?: Partial<Options<uploadMapsApiMapUploadPostData>>): UseMutationOptions<uploadMapsApiMapUploadPostResponse, uploadMapsApiMapUploadPostError, Options<uploadMapsApiMapUploadPostData>> => {
     const mutationOptions: UseMutationOptions<uploadMapsApiMapUploadPostResponse, uploadMapsApiMapUploadPostError, Options<uploadMapsApiMapUploadPostData>> = {
@@ -2097,13 +1890,7 @@ export const getBracketApiBracketGetQueryKey = (options?: Options<getBracketApiB
 /**
  * Get Bracket
  *
- * The current bracket tournament, or None if none has been created yet.
- *
- * Before ``reveal_at``, player placements are withheld from the response
- * (see ``queries.bracket``) - only the roster and blank bracket
- * shape are visible. ``preview=true`` bypasses that gate, but only for a
- * logged-in tournament admin; it's a per-request opt-in (an admin's own
- * "peek early" button), not a way to reveal the bracket for everyone.
+ * The current bracket, or None. Placements are withheld before `reveal_at`.
  */
 export const getBracketApiBracketGetOptions = (options?: Options<getBracketApiBracketGetData>) => queryOptions<getBracketApiBracketGetResponse, getBracketApiBracketGetError, getBracketApiBracketGetResponse, ReturnType<typeof getBracketApiBracketGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2179,12 +1966,7 @@ export const setBracketRevealAtApiBracketRevealAtPostMutation = (options?: Parti
 /**
  * Set Bracket Match
  *
- * Update a match's scheduled date/time / best-of / score (admin only).
- *
- * PATCH semantics: only fields present in the request body change; omitted
- * fields keep their stored values, and an explicit null clears a field.
- * ``scheduled_at`` can be set (or cleared) independently of best_of/scores -
- * e.g. an admin scheduling a match ahead of time, before it's been played.
+ * Update a match's schedule, best-of or score (admin only).
  */
 export const setBracketMatchApiBracketMatchIdPostMutation = (options?: Partial<Options<setBracketMatchApiBracketMatchIdPostData>>): UseMutationOptions<setBracketMatchApiBracketMatchIdPostResponse, setBracketMatchApiBracketMatchIdPostError, Options<setBracketMatchApiBracketMatchIdPostData>> => {
     const mutationOptions: UseMutationOptions<setBracketMatchApiBracketMatchIdPostResponse, setBracketMatchApiBracketMatchIdPostError, Options<setBracketMatchApiBracketMatchIdPostData>> = {
@@ -2205,17 +1987,7 @@ export const getBracketGamesApiBracketGamesMatchIdGetQueryKey = (options: Option
 /**
  * Get Bracket Games
  *
- * The games actually played for one bracket match.
- *
- * A distinct top-level path rather than ``/api/bracket/{match_id}/games``
- * for the same reason ``/api/bracket_eligible_players`` is - the OpenAPI
- * generator merges sibling paths sharing a parameterized prefix.
- *
- * Readable without an account once the bracket is revealed - which games
- * were played is what the Matches page already shows. Before ``reveal_at``
- * it returns nothing: both the linked MatchInfos and the detector
- * candidates name the two players, which is exactly what the redaction
- * withholds from ``GET /api/bracket``. Editing is admin-gated below.
+ * The games played for one bracket match; empty before `reveal_at`.
  */
 export const getBracketGamesApiBracketGamesMatchIdGetOptions = (options: Options<getBracketGamesApiBracketGamesMatchIdGetData>) => queryOptions<getBracketGamesApiBracketGamesMatchIdGetResponse, getBracketGamesApiBracketGamesMatchIdGetError, getBracketGamesApiBracketGamesMatchIdGetResponse, ReturnType<typeof getBracketGamesApiBracketGamesMatchIdGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2233,12 +2005,7 @@ export const getBracketGamesApiBracketGamesMatchIdGetOptions = (options: Options
 /**
  * Set Bracket Games
  *
- * Link matches to this bracket match (admin only).
- *
- * Written as ``manual`` links, which the auto-detector will never overwrite
- * or remove. Replaces the full set for this stage: anything previously
- * linked and not in ``match_ids`` is excluded rather than deleted, so a
- * later detector run doesn't just put it back.
+ * Replace the games linked to this bracket match (admin only).
  */
 export const setBracketGamesApiBracketGamesMatchIdPostMutation = (options?: Partial<Options<setBracketGamesApiBracketGamesMatchIdPostData>>): UseMutationOptions<setBracketGamesApiBracketGamesMatchIdPostResponse, setBracketGamesApiBracketGamesMatchIdPostError, Options<setBracketGamesApiBracketGamesMatchIdPostData>> => {
     const mutationOptions: UseMutationOptions<setBracketGamesApiBracketGamesMatchIdPostResponse, setBracketGamesApiBracketGamesMatchIdPostError, Options<setBracketGamesApiBracketGamesMatchIdPostData>> = {
@@ -2259,12 +2026,7 @@ export const getBracketMapRecordsApiBracketMapRecordsGetQueryKey = (options?: Op
 /**
  * Get Bracket Map Records
  *
- * Each map's per-player records across every game linked to the bracket.
- *
- * Derived from the same persisted links ``/api/bracket_games`` reads, so an
- * admin's manual link or exclusion is reflected here too. Empty before
- * ``reveal_at`` for the same reason ``get_bracket_games`` is: the records
- * name who played whom.
+ * Each map's per-player records across the bracket; empty before `reveal_at`.
  */
 export const getBracketMapRecordsApiBracketMapRecordsGetOptions = (options?: Options<getBracketMapRecordsApiBracketMapRecordsGetData>) => queryOptions<getBracketMapRecordsApiBracketMapRecordsGetResponse, DefaultError, getBracketMapRecordsApiBracketMapRecordsGetResponse, ReturnType<typeof getBracketMapRecordsApiBracketMapRecordsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2324,11 +2086,7 @@ export const getBracketPredictionsApiBracketPredictionsGetQueryKey = (options?: 
 /**
  * Get Bracket Predictions
  *
- * Community "who wins this match" prediction tallies for every match
- * with both players known - a hype feature, not authoritative (the real
- * result lives in BracketMatchState via resolve_bracket). Reads are open;
- * casting (POST) requires login. Withheld entirely before the bracket is
- * revealed, same as player placements.
+ * Community prediction tallies per match; withheld before the reveal.
  */
 export const getBracketPredictionsApiBracketPredictionsGetOptions = (options?: Options<getBracketPredictionsApiBracketPredictionsGetData>) => queryOptions<getBracketPredictionsApiBracketPredictionsGetResponse, DefaultError, getBracketPredictionsApiBracketPredictionsGetResponse, ReturnType<typeof getBracketPredictionsApiBracketPredictionsGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2348,12 +2106,7 @@ export const getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGetQu
 /**
  * Get Bracket Prediction Leaderboard
  *
- * Ranked "who's called the most winners" standings for the active
- * tournament - only counts predictions against matches that have
- * completed, so an unfinished bracket's leaderboard only grows, it never
- * reshuffles into an incomplete-looking mid-guess state. Empty (not 404)
- * before a tournament exists or before it's revealed, same as
- * ``get_bracket_predictions``.
+ * Who has called the most winners so far, over completed matches.
  */
 export const getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGetOptions = (options?: Options<getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGetData>) => queryOptions<getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGetResponse, DefaultError, getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGetResponse, ReturnType<typeof getBracketPredictionLeaderboardApiBracketPredictionLeaderboardGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2525,10 +2278,6 @@ export const backfillMatchCompositionApiBackfillCompositionPostMutation = (optio
  * Reparse
  *
  * Rerun the replay parser on this match.
- *
- * On the cookie-session router, not the API-key one: the DebugData page's
- * reparse button drives this, and the key the browser ships is normal-tier
- * by design. Authorization is the logged-in user being an admin.
  */
 export const reparseApiReparseMatchIdPostMutation = (options?: Partial<Options<reparseApiReparseMatchIdPostData>>): UseMutationOptions<reparseApiReparseMatchIdPostResponse, reparseApiReparseMatchIdPostError, Options<reparseApiReparseMatchIdPostData>> => {
     const mutationOptions: UseMutationOptions<reparseApiReparseMatchIdPostResponse, reparseApiReparseMatchIdPostError, Options<reparseApiReparseMatchIdPostData>> = {
@@ -2547,15 +2296,7 @@ export const reparseApiReparseMatchIdPostMutation = (options?: Partial<Options<r
 /**
  * Clear Details Cache
  *
- * Drop every row of the durable MatchDetails cache and the in-process
- * derivation fronting it. A debugging hatch - normal invalidation is per-match
- * (reparse) or implicit via DETAILS_VERSION, and derivation changes should
- * bump the version rather than lean on this.
- *
- * Invalidating the corpus is a wider hammer than `details_from_id` alone, and
- * deliberately so: reaching for a single cache by name is the vocabulary the
- * registry exists to remove, and this also kicks the re-warm that emptying the
- * durable tier makes worth doing.
+ * Empty the durable MatchDetails cache. For debugging; else bump the version.
  */
 export const clearDetailsCacheApiClearDetailsCachePostMutation = (options?: Partial<Options<clearDetailsCacheApiClearDetailsCachePostData>>): UseMutationOptions<clearDetailsCacheApiClearDetailsCachePostResponse, DefaultError, Options<clearDetailsCacheApiClearDetailsCachePostData>> => {
     const mutationOptions: UseMutationOptions<clearDetailsCacheApiClearDetailsCachePostResponse, DefaultError, Options<clearDetailsCacheApiClearDetailsCachePostData>> = {
@@ -2574,9 +2315,7 @@ export const clearDetailsCacheApiClearDetailsCachePostMutation = (options?: Part
 /**
  * Backfill Win Method
  *
- * Queue reading cncstats' `winMethod` into recordings stored before it was
- * kept. Runs in the background (one S3 read each); progress is logged, and
- * `/api/backfill/decided_winners` reports what is still missing.
+ * Queue reading `winMethod` into recordings that lack it.
  */
 export const backfillWinMethodApiBackfillWinMethodPostMutation = (options?: Partial<Options<backfillWinMethodApiBackfillWinMethodPostData>>): UseMutationOptions<backfillWinMethodApiBackfillWinMethodPostResponse, backfillWinMethodApiBackfillWinMethodPostError, Options<backfillWinMethodApiBackfillWinMethodPostData>> => {
     const mutationOptions: UseMutationOptions<backfillWinMethodApiBackfillWinMethodPostResponse, backfillWinMethodApiBackfillWinMethodPostError, Options<backfillWinMethodApiBackfillWinMethodPostData>> = {
@@ -2595,12 +2334,7 @@ export const backfillWinMethodApiBackfillWinMethodPostMutation = (options?: Part
 /**
  * Backfill Decided Winners
  *
- * Rebuild matches whose result was an estimate from a recording of the same
- * game whose winner was decided by eliminations. Dry run by default; run
- * `/api/backfill/win_method` first so every recording's method is known.
- *
- * Skipped and unchanged candidates stay candidates, so a rerun examines them
- * again: page through history with `since`/`until` rather than rerunning.
+ * Rebuild matches with an estimated result from a decided recording.
  */
 export const backfillDecidedWinnersApiBackfillDecidedWinnersPostMutation = (options?: Partial<Options<backfillDecidedWinnersApiBackfillDecidedWinnersPostData>>): UseMutationOptions<backfillDecidedWinnersApiBackfillDecidedWinnersPostResponse, backfillDecidedWinnersApiBackfillDecidedWinnersPostError, Options<backfillDecidedWinnersApiBackfillDecidedWinnersPostData>> => {
     const mutationOptions: UseMutationOptions<backfillDecidedWinnersApiBackfillDecidedWinnersPostResponse, backfillDecidedWinnersApiBackfillDecidedWinnersPostError, Options<backfillDecidedWinnersApiBackfillDecidedWinnersPostData>> = {
@@ -2657,10 +2391,7 @@ export const reparseRecentApiReparseRecentPostMutation = (options?: Partial<Opti
 /**
  * Reparse Before Date
  *
- * Re-run cncstats on matches whose parsed JSON was last updated before `before`.
- *
- * Calls cncstats for each match - slower than refresh_matches_from_json but picks
- * up new fields added to the parser output.
+ * Re-run cncstats on matches last parsed before `before`.
  */
 export const reparseBeforeDateApiReparseBeforeDatePostMutation = (options?: Partial<Options<reparseBeforeDateApiReparseBeforeDatePostData>>): UseMutationOptions<reparseBeforeDateApiReparseBeforeDatePostResponse, reparseBeforeDateApiReparseBeforeDatePostError, Options<reparseBeforeDateApiReparseBeforeDatePostData>> => {
     const mutationOptions: UseMutationOptions<reparseBeforeDateApiReparseBeforeDatePostResponse, reparseBeforeDateApiReparseBeforeDatePostError, Options<reparseBeforeDateApiReparseBeforeDatePostData>> = {
@@ -2679,10 +2410,7 @@ export const reparseBeforeDateApiReparseBeforeDatePostMutation = (options?: Part
 /**
  * Reparse Non V2
  *
- * Re-run cncstats on matches whose parsed JSON was last updated before `before`.
- *
- * Calls cncstats for each match - slower than refresh_matches_from_json but picks
- * up new fields added to the parser output.
+ * Re-run cncstats on matches parsed in an older format.
  */
 export const reparseNonV2ApiReparseNonV2PostMutation = (options?: Partial<Options<reparseNonV2ApiReparseNonV2PostData>>): UseMutationOptions<reparseNonV2ApiReparseNonV2PostResponse, reparseNonV2ApiReparseNonV2PostError, Options<reparseNonV2ApiReparseNonV2PostData>> => {
     const mutationOptions: UseMutationOptions<reparseNonV2ApiReparseNonV2PostResponse, reparseNonV2ApiReparseNonV2PostError, Options<reparseNonV2ApiReparseNonV2PostData>> = {
@@ -2739,13 +2467,7 @@ export const deleteOverrideApiOverrideMatchIdDeleteMutation = (options?: Partial
 /**
  * Backfill Tournament Games
  *
- * Register the known tournaments and persist their game links.
- *
- * Idempotent - re-running picks up games played since the last run and
- * leaves admin-set (``manual``) links untouched, so this is safe to call
- * repeatedly and is what the scrape job calls after registering matches.
- * Unlike the other backfills there's no ``max_to_update``: detection is one
- * in-memory pass over the already-cached match list, not per-match S3 work.
+ * Register the known tournaments and link their games. Safe to rerun.
  */
 export const backfillTournamentGamesApiBackfillTournamentGamesPostMutation = (options?: Partial<Options<backfillTournamentGamesApiBackfillTournamentGamesPostData>>): UseMutationOptions<backfillTournamentGamesApiBackfillTournamentGamesPostResponse, DefaultError, Options<backfillTournamentGamesApiBackfillTournamentGamesPostData>> => {
     const mutationOptions: UseMutationOptions<backfillTournamentGamesApiBackfillTournamentGamesPostResponse, DefaultError, Options<backfillTournamentGamesApiBackfillTournamentGamesPostData>> = {
@@ -2764,12 +2486,7 @@ export const backfillTournamentGamesApiBackfillTournamentGamesPostMutation = (op
 /**
  * Backfill Player Roles
  *
- * Stamp match_players.role from each match's already-parsed replay JSON.
- *
- * Reads the stored S3 JSON - does NOT call cncstats - so this is free to run
- * in bulk. Idempotent and incremental: it only looks at matches that still
- * have a role-less player row, so it can be called repeatedly until
- * `remaining` is 0.
+ * Stamp missing player roles from stored JSON; rerun until `remaining` is 0.
  */
 export const backfillPlayerRolesApiBackfillPlayerRolesPostMutation = (options?: Partial<Options<backfillPlayerRolesApiBackfillPlayerRolesPostData>>): UseMutationOptions<backfillPlayerRolesApiBackfillPlayerRolesPostResponse, backfillPlayerRolesApiBackfillPlayerRolesPostError, Options<backfillPlayerRolesApiBackfillPlayerRolesPostData>> => {
     const mutationOptions: UseMutationOptions<backfillPlayerRolesApiBackfillPlayerRolesPostResponse, backfillPlayerRolesApiBackfillPlayerRolesPostError, Options<backfillPlayerRolesApiBackfillPlayerRolesPostData>> = {
@@ -2788,11 +2505,7 @@ export const backfillPlayerRolesApiBackfillPlayerRolesPostMutation = (options?: 
 /**
  * Refresh Matches From Json
  *
- * Re-parse existing JSON files from S3 and update DB matches if they differ.
- *
- * Does NOT re-run cncstats - only reloads the already-parsed JSON from S3.
- * Phase 1 (S3 fetches) runs in parallel; Phase 2 (DB writes) runs serially.
- * Fetches up to max_to_update * 4 candidates to account for non-differing matches.
+ * Update matches that differ from their stored JSON, without cncstats.
  */
 export const refreshMatchesFromJsonApiRefreshMatchesFromJsonPostMutation = (options?: Partial<Options<refreshMatchesFromJsonApiRefreshMatchesFromJsonPostData>>): UseMutationOptions<refreshMatchesFromJsonApiRefreshMatchesFromJsonPostResponse, refreshMatchesFromJsonApiRefreshMatchesFromJsonPostError, Options<refreshMatchesFromJsonApiRefreshMatchesFromJsonPostData>> => {
     const mutationOptions: UseMutationOptions<refreshMatchesFromJsonApiRefreshMatchesFromJsonPostResponse, refreshMatchesFromJsonApiRefreshMatchesFromJsonPostError, Options<refreshMatchesFromJsonApiRefreshMatchesFromJsonPostData>> = {
@@ -2811,11 +2524,7 @@ export const refreshMatchesFromJsonApiRefreshMatchesFromJsonPostMutation = (opti
 /**
  * Register Matches
  *
- * Register Match rows for any ParsedReplayJson that has no corresponding Match.
- *
- * `checked` counts replays read from S3, including ones declined as too
- * short - so `updated: 0` with a non-zero `checked` means "run me again",
- * not "queue drained".
+ * Register a Match for each parsed replay without one.
  */
 export const registerMatchesApiRegisterMatchesPostMutation = (options?: Partial<Options<registerMatchesApiRegisterMatchesPostData>>): UseMutationOptions<registerMatchesApiRegisterMatchesPostResponse, registerMatchesApiRegisterMatchesPostError, Options<registerMatchesApiRegisterMatchesPostData>> => {
     const mutationOptions: UseMutationOptions<registerMatchesApiRegisterMatchesPostResponse, registerMatchesApiRegisterMatchesPostError, Options<registerMatchesApiRegisterMatchesPostData>> = {
@@ -2887,10 +2596,7 @@ export const registerReplayUrlApiRegisterReplayUrlPostMutation = (options?: Part
 /**
  * Fetch Map For Match
  *
- * Fetch the cncstats map for a single match's MapCRC and upload to S3.
- *
- * When `parse_map` is true and the local mapparse binary is available, also
- * parse the .map and store the geometry payload in `MapData`.
+ * Fetch one match's map from cncstats to S3, and optionally parse it.
  */
 export const fetchMapForMatchApiFetchMapForMatchMatchIdPostMutation = (options?: Partial<Options<fetchMapForMatchApiFetchMapForMatchMatchIdPostData>>): UseMutationOptions<fetchMapForMatchApiFetchMapForMatchMatchIdPostResponse, fetchMapForMatchApiFetchMapForMatchMatchIdPostError, Options<fetchMapForMatchApiFetchMapForMatchMatchIdPostData>> => {
     const mutationOptions: UseMutationOptions<fetchMapForMatchApiFetchMapForMatchMatchIdPostResponse, fetchMapForMatchApiFetchMapForMatchMatchIdPostError, Options<fetchMapForMatchApiFetchMapForMatchMatchIdPostData>> = {
@@ -2909,12 +2615,7 @@ export const fetchMapForMatchApiFetchMapForMatchMatchIdPostMutation = (options?:
 /**
  * Backfill Map Crcs
  *
- * Fill in MapData.crc from a sample match's replay, or the hosted `.map` bytes.
- *
- * For each MapData row missing a CRC, finds a match played on that map and
- * reads the CRC from its parsed replay JSON; for a map nobody has played,
- * computes it from the `.map` bytes we host in S3 instead. Resumable
- * (only NULL-CRC rows are touched). Processes up to `max_to_update` rows.
+ * Fill in missing map CRCs from replays, or from the hosted `.map` files.
  */
 export const backfillMapCrcsApiBackfillMapCrcsPostMutation = (options?: Partial<Options<backfillMapCrcsApiBackfillMapCrcsPostData>>): UseMutationOptions<backfillMapCrcsApiBackfillMapCrcsPostResponse, backfillMapCrcsApiBackfillMapCrcsPostError, Options<backfillMapCrcsApiBackfillMapCrcsPostData>> => {
     const mutationOptions: UseMutationOptions<backfillMapCrcsApiBackfillMapCrcsPostResponse, backfillMapCrcsApiBackfillMapCrcsPostError, Options<backfillMapCrcsApiBackfillMapCrcsPostData>> = {
@@ -2933,23 +2634,7 @@ export const backfillMapCrcsApiBackfillMapCrcsPostMutation = (options?: Partial<
 /**
  * Reparse Maps
  *
- * Bring stored map geometry up to date with the current mapparse binary.
- *
- * Covers both buckets in one pass, up to `max_to_update` total (stale rows
- * first, then missing maps with whatever budget is left):
- *
- * - Existing rows whose stored geometry predates the current binary:
- * reparsed from the `.map` bytes already in S3, no cncstats call (see
- * `missing_maps.reparse_stored_map`) - cheap and always the bulk of the
- * work, so it goes first.
- * - Maps referenced by matches with no MapData row yet: fetched fresh from
- * cncstats and parsed (like the old `fetch_missing_maps`). Some of these
- * may be maps cncstats has never seen either, so they fail every call -
- * put last so a handful of permanently-missing maps can't crowd out the
- * (fast, reliable) stale reparses batch after batch.
- *
- * Resumable - call repeatedly (e.g. from a script) until `remaining` is 0.
- * Use `GET /api/map_reparse_status` to check progress without doing any work.
+ * Re-parse outdated maps and fetch missing ones; rerun until `remaining` is 0.
  */
 export const reparseMapsApiReparseMapsPostMutation = (options?: Partial<Options<reparseMapsApiReparseMapsPostData>>): UseMutationOptions<reparseMapsApiReparseMapsPostResponse, reparseMapsApiReparseMapsPostError, Options<reparseMapsApiReparseMapsPostData>> => {
     const mutationOptions: UseMutationOptions<reparseMapsApiReparseMapsPostResponse, reparseMapsApiReparseMapsPostError, Options<reparseMapsApiReparseMapsPostData>> = {
@@ -2968,13 +2653,7 @@ export const reparseMapsApiReparseMapsPostMutation = (options?: Partial<Options<
 /**
  * Push Maps To Cncstats
  *
- * Register maps we host (.map + .tga preview, from S3) with cncstats /add_map.
- *
- * Only considers maps not already marked synced, and checks cncstats /map_exists
- * before pushing - so a map is never sent twice. Pushes run concurrently
- * (bounded by `_PUSH_CONCURRENCY`); the CRC + synced mark are then written back
- * serially (one DB session). Processes up to `max_to_update` unsynced maps.
- * Requires `CNCSTATS_API_KEY`.
+ * Register the maps we host with cncstats, skipping those it already has.
  */
 export const pushMapsToCncstatsApiPushMapsToCncstatsPostMutation = (options?: Partial<Options<pushMapsToCncstatsApiPushMapsToCncstatsPostData>>): UseMutationOptions<pushMapsToCncstatsApiPushMapsToCncstatsPostResponse, pushMapsToCncstatsApiPushMapsToCncstatsPostError, Options<pushMapsToCncstatsApiPushMapsToCncstatsPostData>> => {
     const mutationOptions: UseMutationOptions<pushMapsToCncstatsApiPushMapsToCncstatsPostResponse, pushMapsToCncstatsApiPushMapsToCncstatsPostError, Options<pushMapsToCncstatsApiPushMapsToCncstatsPostData>> = {
@@ -3052,11 +2731,7 @@ export const getNightMvpApiAdminMvpNightGetOptions = (options: Options<getNightM
 /**
  * Generate Game Night Summary
  *
- * Queue (or, with ``force``, re-queue) one game night's billed LLM recap.
- *
- * Answers 202 with the night's current status; poll
- * ``GET /api/game_night_status/{night}`` for the result. Unlike the backfill
- * this does not require the night to be closed.
+ * Queue one night's billed LLM recap; poll `/api/game_night_status/{night}`.
  */
 export const generateGameNightSummaryApiGenerateGameNightSummaryNightPostMutation = (options?: Partial<Options<generateGameNightSummaryApiGenerateGameNightSummaryNightPostData>>): UseMutationOptions<generateGameNightSummaryApiGenerateGameNightSummaryNightPostResponse, generateGameNightSummaryApiGenerateGameNightSummaryNightPostError, Options<generateGameNightSummaryApiGenerateGameNightSummaryNightPostData>> => {
     const mutationOptions: UseMutationOptions<generateGameNightSummaryApiGenerateGameNightSummaryNightPostResponse, generateGameNightSummaryApiGenerateGameNightSummaryNightPostError, Options<generateGameNightSummaryApiGenerateGameNightSummaryNightPostData>> = {
@@ -3075,10 +2750,7 @@ export const generateGameNightSummaryApiGenerateGameNightSummaryNightPostMutatio
 /**
  * Generate Match Blurbs
  *
- * Queue billed captions for one night's top matches (at most ``MAX_BLURBS_PER_NIGHT``).
- *
- * Picks that already have a blurb are skipped unless ``force=true``. Does
- * not require the night to be closed. Answers 202 with what was queued.
+ * Queue billed captions for one night's top matches; `force` redoes them.
  */
 export const generateMatchBlurbsApiGenerateMatchBlurbsNightPostMutation = (options?: Partial<Options<generateMatchBlurbsApiGenerateMatchBlurbsNightPostData>>): UseMutationOptions<generateMatchBlurbsApiGenerateMatchBlurbsNightPostResponse, generateMatchBlurbsApiGenerateMatchBlurbsNightPostError, Options<generateMatchBlurbsApiGenerateMatchBlurbsNightPostData>> => {
     const mutationOptions: UseMutationOptions<generateMatchBlurbsApiGenerateMatchBlurbsNightPostResponse, generateMatchBlurbsApiGenerateMatchBlurbsNightPostError, Options<generateMatchBlurbsApiGenerateMatchBlurbsNightPostData>> = {
@@ -3097,13 +2769,7 @@ export const generateMatchBlurbsApiGenerateMatchBlurbsNightPostMutation = (optio
 /**
  * Backfill Match Blurbs
  *
- * Queue captions for the top matches of the last ``days`` closed nights, newest first.
- *
- * **Every blurb queued is a billed LLM call**, and ``max_to_update`` caps
- * them across the whole run (each night is capped separately at
- * ``MAX_BLURBS_PER_NIGHT``). ``max_to_update=0`` is a dry run: it queues
- * nothing and reports what each night would spend. Never overwrites, and
- * never touches the night still being played.
+ * Queue billed captions for the last `days` closed nights, newest first.
  */
 export const backfillMatchBlurbsApiBackfillMatchBlurbsPostMutation = (options?: Partial<Options<backfillMatchBlurbsApiBackfillMatchBlurbsPostData>>): UseMutationOptions<backfillMatchBlurbsApiBackfillMatchBlurbsPostResponse, backfillMatchBlurbsApiBackfillMatchBlurbsPostError, Options<backfillMatchBlurbsApiBackfillMatchBlurbsPostData>> => {
     const mutationOptions: UseMutationOptions<backfillMatchBlurbsApiBackfillMatchBlurbsPostResponse, backfillMatchBlurbsApiBackfillMatchBlurbsPostError, Options<backfillMatchBlurbsApiBackfillMatchBlurbsPostData>> = {
@@ -3122,19 +2788,7 @@ export const backfillMatchBlurbsApiBackfillMatchBlurbsPostMutation = (options?: 
 /**
  * Backfill Game Night Summaries
  *
- * Queue missing LLM recaps for the last ``days`` game nights, newest first.
- *
- * **Every night queued is a real, billed LLM call.** ``days`` says how far
- * back to *look*; ``max_to_update`` says how many calls this run may
- * *spend* (default 1, run it again to continue).
- *
- * Never overwrites: a night with a stored row is ``already_summarized``,
- * because the stored text is the delivery mechanism rather than a cache - use
- * ``POST /api/generate_game_night_summary/{night}?force=true`` to rewrite
- * one. Nights below ``night_summary.MIN_MATCHES_FOR_SUMMARY`` are skipped,
- * and the night in progress is never in the window
- * (``queries.closed_nights_within``). The report lists every night
- * considered, so it doubles as a preview of the next run.
+ * Queue missing billed recaps for the last `days` nights, newest first.
  */
 export const backfillGameNightSummariesApiBackfillGameNightSummariesPostMutation = (options?: Partial<Options<backfillGameNightSummariesApiBackfillGameNightSummariesPostData>>): UseMutationOptions<backfillGameNightSummariesApiBackfillGameNightSummariesPostResponse, backfillGameNightSummariesApiBackfillGameNightSummariesPostError, Options<backfillGameNightSummariesApiBackfillGameNightSummariesPostData>> => {
     const mutationOptions: UseMutationOptions<backfillGameNightSummariesApiBackfillGameNightSummariesPostResponse, backfillGameNightSummariesApiBackfillGameNightSummariesPostError, Options<backfillGameNightSummariesApiBackfillGameNightSummariesPostData>> = {

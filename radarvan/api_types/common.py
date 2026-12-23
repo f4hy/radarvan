@@ -32,14 +32,8 @@ def _resolve_player_name(name: str) -> str:
 PlayerName = Annotated[str, AfterValidator(_resolve_player_name)]
 
 
-# Match-clock position in minutes: chart precision only needs ~0.2s resolution,
-# but the raw values carry full float noise (e.g. 1.2437749753490064) that
-# balloons MatchDetails' wire size for no visual benefit. Rounding here (rather
-# than at each extractor) covers every current and future minute-valued field,
-# including as dict keys - pydantic-core serializes a dict key through its
-# annotated type's serializer same as any value. Validation is untouched
-# (PlainSerializer only affects output), so round-tripping cached JSON back
-# through model_validate still works.
+# Rounded on output only: full float noise balloons the wire size for no visual benefit.
+# Applies to dict keys too.
 Minute = Annotated[
     float,
     PlainSerializer(lambda v: round(v, 3), return_type=float, when_used="json"),
@@ -54,10 +48,8 @@ Rate = Annotated[
 ]
 
 
-# A rate whose interesting range is 0..1: a pick rate, or activations per minute
-# of a power fired a handful of times a game. `Rate` above is calibrated for APM
-# (values in the hundreds), and its single decimal collapses everything here to
-# 0.0 or 0.1 - which is how "18 uses" ended up rendering next to "0.00 / min".
+# For rates in 0..1. `Rate` is calibrated for APM, and its one decimal flattens these to
+# 0.
 SmallRate = Annotated[
     float,
     PlainSerializer(lambda v: round(v, 4), return_type=float, when_used="json"),

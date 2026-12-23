@@ -1,10 +1,5 @@
-"""Persisted tournament-game membership: the link repo and the detector.
-
-The alias cases are the point of these tests. Bracket slots hold canonical
-names while replays hold in-game aliases, and the frontend's old date+name
-guess compared the two directly - so `Grn` never matched `Gorn` and a whole
-bracket round showed "no games found".
-"""
+"""Tournament-game links: the repo and the detector."""
+# Mind the aliases: bracket slots say `Gorn` where replays say `Grn`.
 
 from datetime import date, datetime
 from types import SimpleNamespace
@@ -237,12 +232,7 @@ def test_list_links_filters_by_stage(session: Session) -> None:
 
 
 def test_links_survive_a_bracket_reset(session: Session) -> None:
-    """The reason links hang off Tournament and not BracketTournament.
-
-    Creating/resetting a bracket deletes the BracketTournament row and
-    cascades its players, match states and predictions away. The record that
-    those games were played must not go with it.
-    """
+    """Links hang off Tournament, which a bracket reset doesn't delete."""
     BracketTournament.__table__.create(session.get_bind())
     BracketPlayer.__table__.create(session.get_bind())
     # The delete below cascades through every child relationship.
@@ -441,14 +431,7 @@ def test_match_is_claimed_by_only_one_stage() -> None:
 
 
 def test_series_index_is_contiguous_per_stage() -> None:
-    """Whatever a stage keeps is numbered 1..n with no gaps.
-
-    Two stages sharing a night and a pairing see the *same* candidate list
-    (candidates are keyed on exactly those two things), so the first claims
-    all of them and the second proposes nothing - the numbering can't be left
-    with a hole. The generator in `detect_bracket_links` numbers what survives
-    rather than what was found, so that stays true if the keying ever widens.
-    """
+    """Whatever a stage keeps is numbered 1..n with no gaps."""
     first = _1v1(1, "Grn", "131", when=datetime(2026, 8, 9, 5, 0))
     second = _1v1(2, "Grn", "131", when=datetime(2026, 8, 9, 6, 0))
     links = tournament_membership.detect_bracket_links(
@@ -495,7 +478,7 @@ def _2v2(
 
 
 def test_round_robin_detection_matches_the_existing_rule() -> None:
-    """The persisted links must be exactly what the old filter decided."""
+    """The detector must agree with `tournament.is_tournament_game`."""
     inside = _2v2(
         1,
         ["Syn", "WildCard"],

@@ -1,7 +1,5 @@
-"""Parse the client logs cncstats stores per match seed into `MatchNetstats`.
-
-The log format is undocumented; the line shapes below were read from real logs.
-"""
+"""Parse the client logs cncstats stores per match into `MatchNetstats`."""
+# The format is undocumented; these line shapes come from real logs.
 
 from __future__ import annotations
 

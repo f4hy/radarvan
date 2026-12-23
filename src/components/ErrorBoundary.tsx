@@ -8,25 +8,16 @@ import Typography from "@mui/material/Typography"
 import * as React from "react"
 
 /**
- * The backstop for a render-time throw.
- *
- * There was none: any exception while rendering unmounted the whole React tree
- * and left a blank white page, with the nav gone too — a single bad field on
- * one card took out the app. `QueryState` handles a *failed request*; this
- * handles the bugs, which is a different job and needs a class component
- * because that is still the only way to catch a render error.
- *
- * One wraps the routed page (keyed on the path in `Menu`, so navigating away
- * clears a caught error rather than pinning it), and one wraps the whole app so
- * a throw in the shell itself still says something.
+ * The backstop for a render-time throw; `QueryState` handles failed requests.
+ * One wraps the page, keyed on the path so navigating away clears it, and one
+ * wraps the whole app. A class, because React offers no other way.
  */
 
 interface Props {
   children: React.ReactNode
   /** Shown above the message — "this page" for a route, omitted for the root. */
   what?: string
-  /** Rendered instead of the default panel, for the root boundary where MUI's
-   * ThemeProvider may itself be the thing that failed. */
+  /** For the root boundary, where ThemeProvider itself may have failed. */
   fallback?: (error: Error, reset: () => void) => React.ReactNode
 }
 

@@ -1,18 +1,4 @@
-"""Find map images we are missing data for and fetch them from cncstats.
-
-cncstats exposes a `get_map?crc=<decimal>` endpoint that returns a zip with the
-`.tga` preview image and the `.map` file. Each parsed replay's header has the
-map CRC as a hex string, so for any match we already have we can derive the CRC
-of its map. This module:
-
-  1. Lists maps referenced by matches that have no `MapData` row yet.
-  2. Extracts the map CRC from a sample replay JSON for each missing map.
-  3. Downloads the cncstats zip, extracts the `.tga` and `.map`.
-  4. Converts the `.tga` to `.webp` and uploads all three to S3.
-
-The `.map` is uploaded but not parsed here - the geometry payload is produced
-by the separate `mapparse` binary which is not run from this module.
-"""
+"""Find maps we have no image for, and fetch them from cncstats by CRC."""
 
 from __future__ import annotations
 
@@ -68,18 +54,13 @@ class FetchedMap:
 
 
 def _basename(map_path: str) -> str:
-    """Map path basename, lowercased. Not `map_key`: the MapData names this is
-    compared against in `list_missing_maps` keep their whitespace, and widening
-    one side alone changes what `/api/missing_maps` reports."""
+    """Map path basename, lowercased."""
+    # Not `map_key`: the MapData names it is compared with keep their whitespace.
     return replay_files.map_basename(map_path).lower()
 
 
 def list_missing_maps(replay_manager: ReplayManager) -> list[MissingMap]:
-    """Return maps referenced in `Match.map` that have no `MapData` row.
-
-    For each missing map, returns one representative `match_id` so callers
-    can fetch the parsed JSON to extract the MapCRC.
-    """
+    """Maps in `Match.map` with no `MapData` row, each with a sample match_id."""
     # Existing map_data names (case-insensitive set).
     existing = {
         name.lower()
@@ -139,12 +120,7 @@ def get_map_crc_from_match(match_id: int, replay_manager: ReplayManager) -> str 
 
 @derived(on=CORPUS, maxsize=1)
 def _sample_match_by_map_key(replay_manager: ReplayManager) -> dict[str, int]:
-    """{normalized map -> a representative match_id} over all match history.
-
-    Uses MIN(match_id) so the choice is stable. The parsed replay for any of
-    these matches carries the map's CRC (header.metadata.mapCrc). Keyed on
-    CORPUS so the full GROUP BY runs once per match-history revision.
-    """
+    """{normalized map -> a match_id played on it}, whose replay has the CRC."""
     rows = replay_manager.session.execute(
         select(Match.map, func.min(Match.match_id))
         .where(Match.map != "")
@@ -159,16 +135,8 @@ def _sample_match_by_map_key(replay_manager: ReplayManager) -> dict[str, int]:
 
 
 def crc_for_map(map_name: str, replay_manager: ReplayManager) -> str | None:
-    """Best-effort CRC (hex) for a map: stored value, a match's replay, or the
-    hosted `.map` bytes.
-
-    Prefers the CRC stored on MapData; otherwise derives it from a match played
-    on this map (the replay JSON's mapCrc - the authoritative game value); if
-    the map has never been played, falls back to computing it from the raw
-    `.map` bytes we host in S3. Any source found is written back to MapData
-    when a row exists. Returns None only when none of these can supply it.
-    Never raises: a failed lookup degrades to None.
-    """
+    """Best-effort CRC (hex) for a map: stored, from a replay, or from our `.map`."""
+    # Writes what it finds back to MapData. Never raises.
     stored = replay_manager.get_map_crc(map_name)
     if stored:
         return stored
@@ -193,14 +161,7 @@ def crc_for_map(map_name: str, replay_manager: ReplayManager) -> str | None:
 def backfill_map_crcs(
     replay_manager: ReplayManager, limit: int | None = None
 ) -> list[tuple[str, str | None]]:
-    """Populate MapData.crc for rows missing it, via `crc_for_map` (a sample
-    match's replay, or the hosted `.map` bytes for a never-played map).
-
-    Returns (map_name, crc) for each row processed (crc is None if no source
-    could supply one). Resumable: only rows with a NULL crc are touched.
-    Delegates to `crc_for_map` per row (the sample-match index is cached, so it
-    is built once across the loop).
-    """
+    """Populate MapData.crc where it is NULL; returns (map_name, crc) per row."""
     stmt = select(MapData).where(MapData.crc.is_(None))
     out: list[tuple[str, str | None]] = []
     for row in replay_manager.session.scalars(stmt).all():
@@ -213,11 +174,7 @@ def backfill_map_crcs(
 def list_missing_maps_with_crc(
     replay_manager: ReplayManager, limit: int | None = None
 ) -> list[MissingMap]:
-    """Return missing maps with their MapCRC (hex) populated from a sample replay.
-
-    Reads the parsed JSON from S3 for each sample match. Skips maps where the
-    CRC could not be determined.
-    """
+    """Missing maps with the CRC from a sample replay; skips those without one."""
     out: list[MissingMap] = []
     for m in list_missing_maps(replay_manager):
         crc = get_map_crc_from_match(m.sample_match_id, replay_manager)
@@ -241,12 +198,8 @@ def hex_crc_to_decimal(hex_crc: str) -> int:
 
 
 def compute_map_crc(map_bytes: bytes) -> int:
-    """SAGE-engine CRC over the raw .map bytes; matches the replay header MapCRC.
-
-    The C&C Generals engine rotates the 32-bit accumulator left by one bit
-    (carrying the high bit) and adds each byte. Validated against cncstats
-    `get_map` output (the .map it returns hashes back to the requested CRC).
-    """
+    """SAGE-engine CRC over the raw .map bytes; matches the replay's MapCRC."""
+    # Rotate the 32-bit accumulator left one bit, then add each byte.
     crc = 0
     for byte in map_bytes:
         hibit = 1 if crc & 0x80000000 else 0
@@ -267,11 +220,7 @@ def cncstats_push_enabled() -> bool:
 def push_map_to_cncstats(
     map_bytes: bytes, *, tga: bytes | None = None, map_name: str | None = None
 ) -> str:
-    """Register a .map (and optional .tga preview) with cncstats. Returns hex CRC.
-
-    The X-Map-CRC is computed from `map_bytes`, so the registered CRC always
-    matches the asset cncstats stores.
-    """
+    """Register a .map (and optional .tga) with cncstats. Returns the hex CRC."""
     crc_hex = compute_map_crc_hex(map_bytes)
     crc_dec = hex_crc_to_decimal(crc_hex)
     client = cncstats_client.cncstats_client()
@@ -323,14 +272,8 @@ class MapSyncResult(NamedTuple):
 async def sync_stored_map_to_cncstats(
     base_name: str, crc_hint: str | None = None
 ) -> MapSyncResult:
-    """Ensure cncstats has an S3-hosted map; push it only if missing.
-
-    Returns ``(crc_hex, pushed)`` - ``pushed`` is False when cncstats already had
-    the map (checked via /map_exists). When the CRC is already known and cncstats
-    has it, no S3 read happens at all. Blocking S3 reads run in a worker thread so
-    many maps sync concurrently. Recording the CRC / synced state is the caller's
-    job - the DB session is not safe for concurrent use.
-    """
+    """Ensure cncstats has an S3-hosted map; returns (crc_hex, pushed)."""
+    # The caller records the result, as the DB session isn't safe for concurrent use.
     client = cncstats_client.cncstats_client()
     # Fast path: known CRC already on cncstats -> nothing to read or push.
     if crc_hint and await client.map_exists_async(hex_crc_to_decimal(crc_hint)):
@@ -366,10 +309,7 @@ class ExtractedMap:
 
 
 def extract_map_zip(zip_bytes: bytes) -> ExtractedMap:
-    """Pull the .tga and .map out of a cncstats zip.
-
-    The zip contains `<name>.map` and `<name>.tga` at the top level.
-    """
+    """Pull the .tga and .map out of a cncstats zip."""
     tga: bytes | None = None
     map_file: bytes | None = None
     base_name: str | None = None
@@ -428,11 +368,7 @@ def fetch_and_upload(
     replay_manager: ReplayManager | None = None,
     parse_and_save: bool = False,
 ) -> FetchedMap | None:
-    """Run the full cncstats fetch for one missing map. Returns None on failure.
-
-    If `parse_and_save` is True and `replay_manager` is provided, also parses
-    the .map via the local mapparse binary and saves the geometry to MapData.
-    """
+    """The full cncstats fetch for one missing map. None on failure."""
     if not missing.map_crc_hex:
         logger.warning("no CRC, skipping", map_name=missing.map_name)
         return None
@@ -474,13 +410,8 @@ def mapparse_available() -> bool:
 
 
 def mapparse_bin_hash() -> str | None:
-    """SHA-256 of the current mapparse binary, or None if it's unavailable.
-
-    Recomputed from the file on every call (cheap - a few ms for a few-MB
-    binary) rather than cached, so a binary rebuild is picked up immediately
-    without a server restart. Stored on MapData rows to detect which ones
-    were parsed by an older binary build - see `maps_needing_reparse`.
-    """
+    """SHA-256 of the current mapparse binary, or None if unavailable."""
+    # Not cached, so a rebuilt binary is noticed without a restart.
     path = _resolve_mapparse_path()
     if path is None:
         return None
@@ -488,10 +419,7 @@ def mapparse_bin_hash() -> str | None:
 
 
 def parse_map_file(map_bytes: bytes) -> MapDataPayload:
-    """Run the local `mapparse -json` binary on map_bytes and return the payload.
-
-    Writes to a temp file because mapparse reads from disk, not stdin.
-    """
+    """Run `mapparse -json` on map_bytes; via a temp file, as it can't read stdin."""
     if not mapparse_available():
         raise FileNotFoundError(
             f"mapparse binary not found at {MAPPARSE_BIN!r}; "
@@ -523,12 +451,9 @@ def parse_map_file(map_bytes: bytes) -> MapDataPayload:
 
 
 class FetchedMapForMatch(NamedTuple):
-    """What ``fetch_and_upload_for_match`` produced.
+    """What `fetch_and_upload_for_match` produced."""
 
-    ``payload`` is None when geometry parsing was skipped (mapparse absent or
-    ``parse_and_save=False``), which is distinct from a failed fetch - that
-    raises.
-    """
+    # `payload` None means parsing was skipped; a failed fetch raises.
 
     fetched: FetchedMap
     payload: MapDataPayload | None
@@ -539,16 +464,7 @@ def fetch_and_upload_for_match(
     replay_manager: ReplayManager,
     parse_and_save: bool = True,
 ) -> FetchedMapForMatch:
-    """Fetch and upload the map for a single match by reading its JSON for the CRC.
-
-    When `parse_and_save` is True and the mapparse binary is available, the
-    .map file is also parsed and the resulting geometry payload is saved to
-    `MapData` under the cncstats base name. Returns the upload result and the
-    parsed payload (or None if parsing was skipped).
-
-    Raises with a descriptive message if the JSON is missing, the CRC is unset,
-    cncstats has no entry for the CRC, or the zip is malformed.
-    """
+    """Fetch, upload and optionally parse the map of one match. Raises on failure."""
     crc = get_map_crc_from_match(match_id, replay_manager)
     if not crc:
         raise ValueError(f"No MapCRC found for match {match_id}")
@@ -584,14 +500,7 @@ def fetch_and_upload_for_match(
 
 
 def reparse_stored_map(map_name: str, replay_manager: ReplayManager) -> MapDataPayload:
-    """Re-run mapparse on a map's already-hosted `.map` bytes and save the result.
-
-    Unlike `fetch_and_upload_for_match`, this never calls cncstats - it reparses
-    the `.map` file we already host in S3, so it's the cheap path for "the
-    mapparse binary changed, refresh our stored geometry" (see
-    `ReplayManager.maps_needing_reparse`). Raises if we don't host a `.map` for
-    this name or mapparse fails.
-    """
+    """Re-run mapparse on a map we already host, without calling cncstats."""
     uri = find_s3_asset(map_name, "map")
     if uri is None:
         raise FileNotFoundError(f"no hosted .map file for {map_name!r}")
@@ -610,15 +519,8 @@ def s3_webp_exists(base_name: str) -> bool:
 
 
 def find_s3_asset(map_name: str, ext: str) -> str | None:
-    """Look up an S3 map asset by name (case-/whitespace-insensitive, w/ or w/o .map).
-
-    Callers should resolve `map_name` to its canonical `MapData.map_name` first
-    (via `ReplayManager.resolve_map_name`) where possible - that's stored as the
-    exact S3 asset base name, so it matches on the first candidate below. This
-    exact-candidate guessing only remains as a fallback for maps with no
-    MapData row yet (register them via `/api/fetch_missing_maps` for a
-    reliable match instead of relying on a guess).
-    """
+    """Look up an S3 map asset by name, ignoring case, whitespace and `.map`."""
+    # A guess: resolve via `ReplayManager.resolve_map_name` first where possible.
     store = s3_store.get_store()
     no_ws = "".join(map_name.split())
     candidates = [
@@ -652,12 +554,7 @@ def find_s3_webp(map_name: str) -> str | None:
 
 
 def crc_from_hosted_map(map_name: str) -> str | None:
-    """CRC computed from the `.map` bytes we host in S3, or None if we don't host it.
-
-    Last-resort source for `crc_for_map`: covers a map that has never been
-    played (so no replay carries its CRC) and whose MapData row predates the
-    crc column. Never raises - a failed S3 read degrades to None.
-    """
+    """CRC from the `.map` we host, or None. Never raises."""
     uri = find_s3_asset(map_name, "map")
     if uri is None:
         return None

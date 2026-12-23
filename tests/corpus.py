@@ -1,15 +1,6 @@
-"""A small, shared corpus of ``MatchInfo`` fixtures.
-
-Several test modules each grew their own ``_match``/``_comp`` helper. This is the
-one place to build match fixtures from, so a schema change to ``MatchInfo`` is a
-single edit rather than eleven.
-
-The corpus is deliberately fixed and deterministic: every id, timestamp, map and
-roster is stable across runs, so tests can assert on derived values (ratings,
-records, superlatives) without seeding randomness. Player names are real entries
-in ``player_ids.PLAYER_NAMES`` - the competitive-match filter drops any team
-without a known player, so made-up names would silently empty the corpus.
-"""
+"""A small, fixed, deterministic corpus of `MatchInfo` fixtures."""
+# Use real names from PLAYER_NAMES: the competitive filter drops teams without a known
+# player.
 
 from datetime import UTC, date, datetime
 
@@ -76,14 +67,9 @@ def match(
     comp: GameComposition | None = None,
     extra_players: tuple[Player, ...] = (),
 ) -> MatchInfo:
-    """One match on 2026-01-``day``, team_one vs team_two.
-
-    ``extra_players`` appends slots that are not part of either team - use
-    ``observer()`` or ``cpu()`` to build them. They are deliberately *not*
-    folded into the generated composition: an observer must not change any
-    answer about the match (see CLAUDE.md), and the tests that assert that
-    need a match whose composition is identical with and without them.
-    """
+    """One match on 2026-01-`day`, team_one vs team_two."""
+    # `extra_players` (from `observer()` or `cpu()`) deliberately don't change the
+    # composition.
     roster = [(n, Team.ONE) for n in team_one] + [(n, Team.TWO) for n in team_two]
     players = [
         Player(
@@ -129,16 +115,9 @@ def observer(
     *,
     general: General = General.UNRECOGNIZED,
 ) -> Player:
-    """A spectator slot: team OBSERVER, and by default no general.
-
-    Adding one must never change an answer about the match. That has broken
-    twice for real (see CLAUDE.md), so several modules here assert it directly.
-
-    Pass a real ``general`` to make the assertion sharper. With the default, a
-    consumer that filters on ``has_known_general`` drops the slot for the wrong
-    reason and still looks correct; a spectator holding a recognized general can
-    only be excluded by its *role*, which is the property actually under test.
-    """
+    """A spectator slot. Adding one must never change an answer about the match."""
+    # Pass a real `general`, or it may be dropped for lacking one instead of for its
+    # role.
     return Player(
         name=name,
         general=general,
@@ -157,8 +136,7 @@ def cpu(
     color: str = "yellow",
     general: General = General.USA,
 ) -> Player:
-    """An AI slot. ``role`` is set explicitly rather than left to the name
-    fallback, because the header is what's authoritative in real data."""
+    """An AI slot, with `role` set explicitly as real headers have it."""
     return Player(
         name=name,
         general=general,
@@ -181,23 +159,9 @@ def ffa_match(
     cpu_names: tuple[str, ...] | None = None,
     generals: tuple[General, ...] | None = None,
 ) -> MatchInfo:
-    """A free-for-all: every player teamless, exactly one winner.
-
-    FFA slots are typically all team 0, which is why ``ffa_stats`` reads
-    ``roster().humans`` rather than ``human_participants`` - requiring a team
-    would empty the field. Built here so that shape is stated once.
-
-    The AI slots are *real slots*, not just a bumped ``num_computers`` count:
-    ``ffa_stats``' CPU-inclusive mode reads ``roster().cpus``, so a composition
-    that claims AI the player list doesn't have would let it pass the filter and
-    then find an empty field. ``cpu_names`` sets them (repeat a name to get the
-    several-slots-one-name shape real replays have, where three AI opponents are
-    all called "Tactical AI"); a bare ``num_computers`` gets that many
-    "Tactical AI"s.
-
-    ``winner_index`` indexes the whole field, humans first, so an index at or
-    past ``len(names)`` makes an AI the winner.
-    """
+    """A free-for-all: every player teamless, exactly one winner."""
+    # `cpu_names` or `num_computers` add real AI slots. `winner_index` counts humans
+    # first, then AIs.
     ai_names = cpu_names if cpu_names is not None else ("Tactical AI",) * num_computers
     players = [
         Player(
@@ -255,12 +219,9 @@ def ffa_match(
 
 
 def rated_corpus(games: int = 46) -> list[MatchInfo]:
-    """Enough 2v2s that all four regulars clear ``player_rating.MIN_GAMES``.
-
-    The default CORPUS is 15 games, so every rating derived from it is filtered
-    out and any assertion about ratings passes for the wrong reason. Anything
-    testing real rating output needs this instead.
-    """
+    """Enough 2v2s that all four regulars clear `player_rating.MIN_GAMES`."""
+    # The default corpus is too small, so its ratings are empty and assertions pass
+    # vacuously.
     return [
         match(8000 + i, day=5 + (i % 23), winner=Team.ONE if i % 3 else Team.TWO)
         for i in range(games)

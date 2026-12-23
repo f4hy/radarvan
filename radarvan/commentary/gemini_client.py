@@ -23,8 +23,8 @@ API_KEY_ENV = "GEMINI_API_KEY"
 # which on a quota 429 is hours - and `call_with_fallback` makes a few attempts.
 RETRY_OPTIONS: Final = types.HttpRetryOptions(attempts=1)
 
-# Waits before each retry, once every model has failed. A 429 is never retried:
-# at 20/day it is the daily quota, and a retry only spends tomorrow's.
+# Waits between retries once every model has failed. Never after a 429: that is the
+# daily quota.
 RETRY_DELAYS_S: Final = (60.0, 300.0)
 RETRYABLE_STATUS: Final = frozenset({408, 500, 502, 503, 504})
 
