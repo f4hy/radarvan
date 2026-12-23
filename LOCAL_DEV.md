@@ -37,9 +37,9 @@ Replays and parsed JSON still come from the real S3 bucket, using your AWS
 credentials. That's read-mostly; be aware that uploading a replay locally does
 write to `s3://generals-stats/radarvan/dev/`.
 
-`NOTIFY_WEB_HOOK` is blanked out for the compose backend so local runs can't
-post to the team's Discord. Set `LOCAL_NOTIFY_WEB_HOOK` in `.env` if you're
-specifically testing `notify()`.
+`NOTIFY_WEB_HOOK` and `ANNOUNCE_WEB_HOOK` are blanked out for the compose backend
+so local runs can't post to the team's Discord. Set `LOCAL_NOTIFY_WEB_HOOK` in
+`.env` if you're specifically testing `notify()` or `announce()`.
 
 ## Everyday commands
 
