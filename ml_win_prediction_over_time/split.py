@@ -1,14 +1,6 @@
-"""Split a snapshot into temporal train/dev and freeze feature stats from train.
-
-Temporal (not random) split: train on the earliest games, validate on the most
-recent, mirroring how the model is actually used (predict future matches). The
-standardization stats are fit on train only, so dev never leaks into them.
-
-Usage::
-
-    uv run --group ml python -m ml_win_prediction_over_time.split \\
-        ml_win_prediction_over_time/data/snapshot-YYYYMMDD.jsonl.gz [--dev-frac 0.15]
-"""
+"""Split a snapshot into temporal train/dev, freezing feature stats from train."""
+# Usage: uv run --group ml python -m ml_win_prediction_over_time.split <snapshot>
+# [--dev-frac 0.15]
 
 from __future__ import annotations
 
@@ -45,12 +37,8 @@ def write_split(
     meta: dict | None = None,
     oof_prior: bool = True,
 ) -> Path:
-    """Write train/dev with frozen prior logits, the prior itself and feature stats.
-
-    The prior is a fitted model, so it is frozen from train like the feature
-    stats. Train records carry out-of-fold logits (see ``pregame.oof_logits``);
-    dev records the full-train fit, exactly what serving computes.
-    """
+    """Write train and dev with prior logits, the prior itself and feature stats."""
+    # Train records get out-of-fold logits, dev the full fit, as serving does.
     prior = pregame.fit(train)
     train_logits = (
         pregame.oof_logits(train)

@@ -1,10 +1,5 @@
-"""Which matches get an LLM caption, what the model is shown, and what it costs.
-
-Most of what is pinned here is a refusal: below the bar nothing is picked, a
-picked match that already has a blurb is not paid for twice, and a provider
-error keeps what was already written. Every test replaces ``llm.generate``, so
-none can reach a provider.
-"""
+"""Which matches get an LLM caption, what the model sees, and what it costs."""
+# `llm.generate` is always replaced, so no test can reach a provider.
 
 import asyncio
 from contextlib import contextmanager

@@ -1,12 +1,8 @@
 #!/usr/bin/env python
-"""Computes each player's Wrapped and writes radarvan/wrapped_data/<year>/<player>.json.
-
-    uv run python tools/build_wrapped.py
-
-Reads the database in .env and the dev API on :8000 (for the bracket). Counts
-team games and tournament 1v1s only. Commander types and special cards are
-written by hand below: re-read them after every rerun.
-"""
+"""Compute each player's Wrapped into radarvan/wrapped_data/<year>/."""
+# Usage: uv run python tools/build_wrapped.py, with the dev API running on :8000.
+# Commander types and special cards below are written by hand: re-read them after every
+# rerun.
 
 from __future__ import annotations
 
@@ -371,11 +367,8 @@ class Partner(NamedTuple):
 def overuse(
     year: Year, player: str, of: Callable[[Appearance], Counter[str]]
 ) -> dict[str, Use]:
-    """{object: (my total, my total / what the others would have built or used)}.
-
-    Expectations come from the other players' per-game rate on the same general,
-    so being dealt a general often doesn't count as a habit.
-    """
+    """{object: (my total, my total / what others would have built or used)}."""
+    # Compared on the same general, so being dealt one often isn't a habit.
     games = Counter(a.general for a in year[player])
     mine: Counter[str] = Counter()
     for a in year[player]:

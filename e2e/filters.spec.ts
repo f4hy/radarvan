@@ -3,15 +3,8 @@ import { expectClean, expectNoErrorBoundary, watchForProblems } from "./harness"
 import { mockApi } from "./mockApi"
 
 /**
- * Filters live in the URL, and the four consequences of that.
- *
- * Every control on these pages used to be `useState`, which made a filtered
- * view the one thing on the site you couldn't send anyone: the link you copied
- * was the unfiltered page. Reload lost it too, and Back left the page.
- *
- * The tests are grouped by the property rather than by page, because the point
- * is that all of them hold for every control — a new filter that only satisfies
- * some of them is the regression worth catching.
+ * Filters live in the URL, so they survive a copied link, a reload and Back.
+ * Grouped by property, because every control must have all of them.
  */
 
 test.describe("choosing a filter puts it in the URL", () => {
@@ -159,13 +152,9 @@ test.describe("the matches filter bar", () => {
   test("Clear removes every filter, not just the last one written", async ({
     page,
   }) => {
-    // The case useUrlPatch exists for, and the one a two-clicks-two-ticks test
-    // can't reach: three keys written in a single tick, each *removing* one.
-    // As three separate setters they would each start from this render's
-    // params — so the last navigation would carry the two the others had just
-    // deleted, and Clear would clear one filter out of three. Setting three
-    // values looks fine under the same bug (each write lands on params that
-    // already hold the rest), which is why this is the removal.
+    // Clear removes three keys in one tick. Separate setters would each start
+    // from this render's params, so only the last removal would stick. Setting
+    // three values wouldn't show that; removing them does.
     const problems = watchForProblems(page)
     await mockApi(page)
     await page.goto("/matches?player=Skip&map=Tournament%20Desert&format=2v2")

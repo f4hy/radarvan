@@ -1,17 +1,6 @@
-"""Purpose-built, pre-trimmed data for LLM-generated matchup commentary.
-
-Built from ``PlayerProfile`` / ``HeadToHeadDetail`` but reduced to only the
-fields ``commentary_prompts.GUIDELINES`` actually references, with generals
-rendered by name (``STEALTH``) rather than the wire IntEnum index (``10``) -
-an LLM reads names naturally and shouldn't have to hold the id-to-name table
-in its head while writing.
-
-Deliberately **not** rendered as JSON. ``render_player_data`` /
-``render_head_to_head`` produce plain labeled text instead - JSON's
-punctuation overhead (braces, quotes, commas) buys nothing here since
-nothing downstream re-parses this content; it's read once, by the model,
-and never round-tripped back through a JSON parser.
-"""
+"""Trimmed player data for matchup commentary, rendered as labeled text."""
+# Text, not JSON: only the model reads it, and generals go by name rather than enum
+# index.
 
 from __future__ import annotations
 
@@ -38,19 +27,11 @@ from ..player_records import winner_and_loser
 from ..replay_files import map_basename
 
 
-# "Last N matches" for the head-to-head recency data - just enough to spot a
-# real 1v1 session and check the last-30-days window (guidelines caveat #5),
-# not the complete history. Games are already sorted most-recent-first (see
-# head_to_head.compute_head_to_head).
+# Enough recent games to spot a 1v1 session; already sorted most recent first.
 MAX_RECENT_MATCHES = 10
 
-# Below this, a peer-relative percentile stat isn't handed to the model at
-# all - these percentiles have no meaningful "raw number only" form: an APM
-# of 37 or a 11% first-blood rate says nothing without population context,
-# and *with* that context a low value reads as "you're bad at this" in a way
-# the guidelines' "never make an underdog feel bad" rule would forbid saying
-# outright. So below-threshold stats are omitted entirely rather than
-# reworded - the model only ever sees the flattering ones.
+# Percentiles below this are never given to the model: without context they mean
+# nothing, and with it they read as an insult.
 _MIN_NOTABLE_PERCENTILE = 75
 
 
@@ -68,17 +49,9 @@ class HypeRatingEntry(BaseModel):
 
 
 class HypeRatingsContext(BaseModel):
-    """Team-game ordinal/sigma for the *whole* rated population, sorted
-    best-to-worst - internal calibration context, not per-player narrative
-    material (see ``build_hype_ratings_context`` / ``render_ratings_context``).
+    """The whole rated population's ordinal and sigma, best to worst."""
 
-    Embedding just the two matchup players' own ordinals let the model quote a
-    raw ordinal (meaningless to a reader - an OpenSkill internal never
-    surfaced elsewhere) and gave no sense of *scale* (is a 3-point gap huge or
-    noise?). The full population with sigma fixes both: the model can judge
-    "close fight" vs "skill gap" without a population rank or a number worth
-    repeating verbatim.
-    """
+    # Gives the model a sense of scale without a number worth quoting.
 
     player1: str
     player2: str
@@ -86,8 +59,7 @@ class HypeRatingsContext(BaseModel):
 
 
 class HypePlayerData(BaseModel):
-    """Everything the hype-commentary guidelines use from one player's
-    profile - see ``build_hype_player_data``."""
+    """What the guidelines use from one player's profile."""
 
     player: str
     generals: list[HypeGeneralRecord]
@@ -104,11 +76,8 @@ class HypePlayerData(BaseModel):
     top_damage_dealer: UnitDamageStat | None
     aversions: list[FavoriteObject]
     badges: list[ProfileBadge]
-    # Wins/losses across this player's last (up to 10) rated team games,
-    # oldest first (chronological) - same ordering as
-    # routes.players.get_player_ratings' player_form. Plain W/L results, not
-    # an internal rating number, so unlike HypeRatingsContext this is fine to
-    # surface directly in the player's own block.
+    # Last (up to 10) rated team games, oldest first. Plain W/L, so fine to surface,
+    # unlike a rating.
     recent_team_game_form: list[bool]
     avg_apm: float | None
     apm_percentile: float | None
@@ -132,8 +101,7 @@ class HypeMatchOutcome(BaseModel):
 
 
 class HypeHeadToHead(BaseModel):
-    """Trimmed head-to-head payload - see ``build_hype_head_to_head``. Used
-    for both the 1v1-only and unfiltered-all-formats pulls."""
+    """Trimmed head-to-head, for both the 1v1-only and all-formats pulls."""
 
     player1: str
     player2: str
@@ -162,8 +130,7 @@ def _hype_generals(generals: list[GeneralProfileStat]) -> list[HypeGeneralRecord
 def build_hype_ratings_context(
     all_ratings: list[PlayerRatings], player1: str, player2: str
 ) -> HypeRatingsContext:
-    """Whole rated population's ordinal/sigma, best-to-worst - see
-    HypeRatingsContext's docstring for why this replaced per-player ordinals."""
+    """The whole rated population's ordinal and sigma, best to worst."""
     entries = sorted(
         (
             HypeRatingEntry(player=r.name, ordinal=r.ordinal, sigma=r.sigma)
@@ -215,13 +182,9 @@ def build_hype_player_data(
 
 
 class HypeTournamentGame(BaseModel):
-    """One replay played inside the tournament, resolved to canonical names.
+    """One tournament replay, by canonical names."""
 
-    ``winner_general == loser_general`` marks the mirror decider the rules
-    call for when a set is level going into its last game - worth saying out
-    loud, since a mirror is the one game where the draw gives neither player
-    anything.
-    """
+    # Equal generals mark the mirror decider, the one game the draw can't favour.
 
     series_index: int | None
     map: str
@@ -237,16 +200,9 @@ class HypeTournamentGame(BaseModel):
 
 
 class HypeReversePair(BaseModel):
-    """The two games one draw produces under "random reverse for armies".
+    """The two games of one draw, played with the generals swapped."""
 
-    The tournament randomizes the general matchup and then plays it twice
-    with the players swapped, so a pair is the only place the data separates
-    *player* from *draw*: taking both sides of the same matchup on the same
-    map is a real result, while a 1-1 split says the draw decided those two
-    games and neither player did. This is the one derived fact worth handing
-    the model - it cannot reconstruct it from a flat game list without
-    knowing the format.
-    """
+    # The only place the data separates player from draw, and the model can't infer it.
 
     map: str
     general_a: str
@@ -256,12 +212,7 @@ class HypeReversePair(BaseModel):
 
 
 class HypeTournamentSeries(BaseModel):
-    """One bracket match (a best-of set) and whatever games it produced.
-
-    ``games`` can be empty while ``score_a``/``score_b`` are set - an admin
-    records the set result directly, and the replays only link once the
-    detector has run (see ``tournament_membership.sync_links``).
-    """
+    """One best-of set and its games; `games` can be empty while it has a score."""
 
     stage: str
     round_name: str
@@ -282,13 +233,9 @@ class HypeTournamentRun(BaseModel):
 
 
 class HypeTournamentContext(BaseModel):
-    """What has already happened in the tournament these two are playing in.
+    """The two players' tournament so far."""
 
-    Sets where *both* of them played are pulled out into ``prior_meetings``
-    rather than repeated in each run - a rematch is the single most
-    interesting thing this block can surface, and duplicating it under both
-    players buries that.
-    """
+    # Sets between the two are only in `prior_meetings`, not repeated in each run.
 
     player1: str
     player2: str
@@ -302,12 +249,7 @@ class HypeTournamentContext(BaseModel):
 
 
 def tournament_game(match: MatchInfo) -> HypeTournamentGame | None:
-    """One linked replay as a winner/loser pair, or None if it isn't one.
-
-    Anything that isn't a clean two-human decided 1v1 is dropped rather than
-    guessed at: a game with an unparsed general or no recorded winner would
-    otherwise render as an authoritative-looking line the model would quote.
-    """
+    """One linked replay as winner and loser, or None unless a clean decided 1v1."""
     sides = winner_and_loser(match)
     if sides is None:
         return None
@@ -324,14 +266,8 @@ def tournament_game(match: MatchInfo) -> HypeTournamentGame | None:
 
 
 def reverse_pairs(games: list[HypeTournamentGame]) -> list[HypeReversePair]:
-    """Group a set's games into the reversed pairs the format produces.
-
-    Two games pair up when they share a map and both players swapped
-    generals between them. Mirrors are excluded - both players on one general
-    cannot be "reversed", and the decider is already visible per-game.
-    Anything that doesn't pair cleanly (an odd game, a map played more than
-    twice) is simply left out; the flat game list still carries it.
-    """
+    """A set's games grouped into generals-swapped pairs on one map."""
+    # Mirrors and anything that doesn't pair cleanly are left out.
     by_draw: dict[tuple[str, frozenset[str]], list[HypeTournamentGame]] = {}
     order: list[tuple[str, frozenset[str]]] = []
     for game in games:
@@ -378,12 +314,7 @@ def reverse_pairs(games: list[HypeTournamentGame]) -> list[HypeReversePair]:
 def _series_for(
     match: BracketMatchOutput, games_by_stage: dict[str, list[MatchInfo]]
 ) -> HypeTournamentSeries | None:
-    """A completed bracket match as a series, or None if it isn't usable.
-
-    Only completed sets with both players known are kept: an unplayed or
-    in-progress set has nothing to say about form, and a redacted
-    (pre-reveal) bracket has no names to say it about.
-    """
+    """A completed bracket match with both players known, else None."""
     if match.status != "completed" or match.winner is None:
         return None
     if match.player_a is None or match.player_b is None:
@@ -417,12 +348,7 @@ def build_hype_tournament_context(
     player1: str,
     player2: str,
 ) -> HypeTournamentContext:
-    """Both players' tournament so far, from the resolved bracket + linked games.
-
-    ``bracket_output`` is whatever ``queries.bracket.active_bracket`` returned, so
-    a redacted pre-reveal bracket (player names nulled out) yields an empty
-    context rather than leaking placements into generated text.
-    """
+    """Both players' tournament so far; empty for a redacted (pre-reveal) bracket."""
     empty1 = HypeTournamentRun(player=player1, series=[])
     empty2 = HypeTournamentRun(player=player2, series=[])
     if bracket_output is None or not bracket_output.revealed:
@@ -440,9 +366,7 @@ def build_hype_tournament_context(
         if stage is not None:
             games_by_stage.setdefault(stage, []).append(match)
 
-    # Bracket order is already the order they were played in closely enough
-    # for a narrative (round 1 before round 2); scheduled_at is not, since an
-    # admin can schedule a later round earlier in wall-clock time.
+    # Bracket order, not scheduled_at: a later round can be scheduled earlier.
     series = [
         s
         for s in (_series_for(m, games_by_stage) for m in bracket_output.matches)
@@ -529,11 +453,7 @@ def _render_recent_form(recent_form: list[bool]) -> list[str]:
 
 
 def render_ratings_context(ctx: HypeRatingsContext) -> str:
-    """Plain labeled text for the whole-population rating block - see
-    HypeRatingsContext's docstring. The instruction not to quote these
-    numbers lives here *and* in commentary_prompts.GUIDELINES (defense in
-    depth: this text sits right next to the numbers, the guidelines catch it
-    even if this block gets skimmed)."""
+    """The whole-population rating block, with its do-not-quote instruction."""
     lines = [
         "Team-game skill ratings (OpenSkill ordinal +/- sigma uncertainty) "
         "for every rated player, best to worst. INTERNAL CALIBRATION ONLY: "
@@ -555,8 +475,7 @@ def render_ratings_context(ctx: HypeRatingsContext) -> str:
 
 
 def render_player_data(data: HypePlayerData) -> str:
-    """Plain labeled text for one player - see the module docstring for why
-    this isn't JSON."""
+    """Labeled text for one player."""
     lines = [f"Player: {data.player}", "", "Per-general record:"]
     lines.extend(
         f"- {g.general}: {g.games} games, {g.wins} wins ({g.win_rate:.1%})"
@@ -618,11 +537,8 @@ def render_player_data(data: HypePlayerData) -> str:
     if top_damage is not None:
         lines.append(top_damage)
 
-    # *_percentile fields are already on a 0-100 scale (100 = best in the
-    # population), not a 0-1 fraction - see player_profile._percentile. Only
-    # top-quartile (>= _MIN_NOTABLE_PERCENTILE) stats are shown - see that
-    # constant's comment for why below-threshold ones are dropped entirely
-    # rather than shown without the percentile context.
+    # Percentiles are 0-100, best = 100. Only those above `_MIN_NOTABLE_PERCENTILE` are
+    # shown.
     percentile_lines = []
     if (
         data.avg_apm is not None
@@ -724,11 +640,7 @@ def _render_series(series: HypeTournamentSeries) -> list[str]:
 
 
 def render_tournament_context(ctx: HypeTournamentContext) -> str:
-    """Plain labeled text for what's already happened in this tournament.
-
-    Returns "" when there's nothing to say, so the caller can drop the whole
-    block rather than hand the model an empty section to reason about.
-    """
+    """What has happened in this tournament, or "" when there is nothing to say."""
     if ctx.is_empty:
         return ""
 
@@ -764,8 +676,7 @@ def render_tournament_context(ctx: HypeTournamentContext) -> str:
 
 
 def render_head_to_head(h2h: HypeHeadToHead) -> str:
-    """Plain labeled text for a head-to-head pull - see the module
-    docstring for why this isn't JSON."""
+    """Labeled text for a head-to-head pull."""
     lines = [
         f"{h2h.player1} vs {h2h.player2}",
         f"Overall record: {h2h.player1} {h2h.player1_wins} - {h2h.player2_wins} {h2h.player2}",

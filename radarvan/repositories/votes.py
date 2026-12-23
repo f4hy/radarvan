@@ -1,9 +1,4 @@
-"""Map-vote repository: per-player-count votes and vetoes.
-
-Limits are enforced here (not in the schema): a user may cast at most
-``VOTE_LIMIT`` votes and ``VETO_LIMIT`` vetoes per player count. A map can be
-voted or vetoed but not both - setting one replaces the other on that map.
-"""
+"""Map votes and vetoes; the per-player-count limits are enforced here."""
 
 from datetime import UTC, datetime
 from typing import NamedTuple
@@ -50,11 +45,8 @@ class MapVoteRepo(BaseRepo):
     def tally(
         self, player_count: int, user_ids: list[int] | None = None
     ) -> dict[str, tuple[int, int]]:
-        """Aggregate {map_name: (votes, vetoes)} for a count.
-
-        When ``user_ids`` is given, only those users' votes are counted (an empty
-        list yields an empty tally).
-        """
+        """{map_name: (votes, vetoes)} for a player count."""
+        # `user_ids` limits it to those users; an empty list gives an empty tally.
         stmt = (
             select(MapVote.map_name, MapVote.choice, func.count())
             .where(MapVote.player_count == player_count)
@@ -101,11 +93,8 @@ class MapVoteRepo(BaseRepo):
     def set_choice(
         self, user_id: int, player_count: int, map_name: str, choice: str | None
     ) -> dict[str, str]:
-        """Set (or clear, when ``choice`` is None) a user's pick for one map.
-
-        Enforces the per-choice limit; raises VoteLimitExceeded if exceeded.
-        Returns the user's full {map_name: choice} map afterward.
-        """
+        """Set or clear (`None`) a user's pick for one map; returns all their picks."""
+        # Raises VoteLimitExceeded.
         if choice is not None and choice not in _CHOICES:
             raise ValueError(f"invalid choice {choice!r}")
 

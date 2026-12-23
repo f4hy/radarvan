@@ -1,7 +1,5 @@
-"""The billed game-night recap routes answer with a plan and write in the background.
-
-``night_summary.generate_summary`` is replaced in every test, so none can reach a provider.
-"""
+"""The billed recap routes answer with a plan and write in the background."""
+# `generate_summary` is always replaced, so no test can reach a provider.
 
 import asyncio
 from contextlib import contextmanager

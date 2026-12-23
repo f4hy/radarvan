@@ -55,11 +55,8 @@ export function sourceMatchLabel(
   return refMatch ? shortMatchLabel(refMatch) : matchId
 }
 
-// `matchesById` is optional: passing it turns an unresolved slot's fallback
-// from a bare "TBD" into "Winner of WR1-a" / "Loser of WR1-a" — resolvable
-// immediately from source_a/source_b, no games need to have been played.
-// Omitted by the few callers (MatchEditor, dialog title) that only need a
-// short label and don't have matchesById in scope.
+// With `matchesById`, an unresolved slot reads "Winner of WR1-a" or "Loser of
+// WR1-a" instead of "TBD".
 export function playerLabel(
   match: BracketMatchOutput,
   side: "a" | "b",
@@ -88,9 +85,7 @@ export function formatScheduledAt(at: Date): string {
   })
 }
 
-// Renders a countdown as HH:MM:SS, with a "Nd " day prefix once the
-// remaining time crosses a day - the tournament reveal is set days out, and
-// nobody needs second-precision digits for a multi-day wait.
+// A countdown as HH:MM:SS, with "Nd " in front from one day up.
 export function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.max(Math.floor(remainingMs / 1000), 0)
   const days = Math.floor(totalSeconds / 86400)
@@ -135,13 +130,9 @@ export function googleCalendarUrl(match: BracketMatchOutput): string | null {
   return `https://calendar.google.com/calendar/render?${params.toString()}`
 }
 
-// Milliseconds remaining until `target`, ticking once a second - shared by
-// RevealCountdown (Bracket.tsx) and AgendaCountdown (Agenda.tsx). Own
-// interval (rather than a `nowMs` prop from the parent) so only the
-// component calling this re-renders each second, not its parent.
-// An unscheduled match has no target, and callers rely on that yielding NaN:
-// `remaining <= 0` is false for NaN, which is what keeps an unscheduled match's
-// prediction poll open.
+// Milliseconds until `target`, ticking every second. NaN without a target,
+// which callers rely on: `remaining <= 0` is false, so an unscheduled match's
+// poll stays open.
 export function useCountdownMs(target: Date | null | undefined): number {
   const [nowMs, setNowMs] = React.useState(() => Date.now())
   React.useEffect(() => {

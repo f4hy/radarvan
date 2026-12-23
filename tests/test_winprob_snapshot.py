@@ -1,9 +1,5 @@
-"""What the win-probability-over-time model trains on, and which games it serves.
-
-Torch-free: snapshot, features and pregame import without the ML venv. The
-replay-level tests use the gitignored ``references/`` fixtures and skip without
-them.
-"""
+"""What the win-over-time model trains on, and which games it serves."""
+# The replay-level tests need the gitignored `references/` fixtures.
 
 import json
 from pathlib import Path

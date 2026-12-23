@@ -1,11 +1,5 @@
-"""Scheduled tasks - scrape and register new games, recompute superlatives,
-profiles and the game-night LLM recaps, remind players to vote on maps. Run on
-one-off dynos via ``radarvan.jobs``.
-
-Every job run opens its own DB session via the DatabaseManager: sessions are
-not safe to share between overlapping jobs, and a failed transaction on a
-process-lifetime session would poison every later run.
-"""
+"""Scheduled tasks, run on one-off dynos via `radarvan.jobs`."""
+# Each run opens its own DB session, or one failed transaction would poison later runs.
 
 from .db_utils import DatabaseManager, ReplayManager
 from .cache import competitive_matches
@@ -30,12 +24,8 @@ logger = structlog.get_logger(__name__)
 
 
 def _sync_tournament_links(replay_manager: ReplayManager) -> dict[str, int]:
-    """Persist tournament membership for the games registered just now.
-
-    Builds its own match list via ``get_match_infos`` rather than reading the
-    cache: it needs the games registered moments ago, which the cached list
-    predates. Admin-set links are untouched.
-    """
+    """Persist tournament membership for the games registered just now."""
+    # Reads matches directly, because the cached list predates them.
     games = get_match_infos(replay_manager)
     return tournament_membership.sync_links(
         replay_manager, BracketRepo(replay_manager.session), games
@@ -107,11 +97,7 @@ async def refetch_netstats(db_manager: DatabaseManager, match_ids: list[int]) ->
 
 
 async def compute_and_save_superlatives(db_manager: DatabaseManager) -> None:
-    """Nightly records/generals/opening-book refresh.
-
-    Skips rather than queues behind a manual run: waiting would only redo the
-    identical full-corpus pass.
-    """
+    """Nightly records, generals and opening-book refresh; skipped if one is running."""
     try:
         await computed_stats.recompute(db_manager)
     except computed_stats.RecomputeBusy:
@@ -119,12 +105,7 @@ async def compute_and_save_superlatives(db_manager: DatabaseManager) -> None:
 
 
 async def compute_and_save_player_profiles(db_manager: DatabaseManager) -> None:
-    """Recompute all player profile deep stats and persist them as a batch.
-
-    Uses the same ``cache.competitive_matches`` set as the on-demand
-    ``POST /api/player_profile/recompute`` route (routes/profile.py), so the
-    nightly run and a manual trigger always agree on which matches count.
-    """
+    """Recompute and persist every player's deep profile stats."""
     start = datetime.now(UTC)
     logger.info(
         "computing player profiles", started_at=start.strftime("%Y-%m-%d %H:%M:%S")
@@ -153,24 +134,9 @@ async def compute_and_save_player_profiles(db_manager: DatabaseManager) -> None:
 
 
 async def compute_game_night_summary(db_manager: DatabaseManager) -> None:
-    """Write the LLM game-night recap for the most recent *closed* night.
-
-    **The only scheduled job in this app that spends money**, so what it will
-    and won't do is deliberately narrow:
-
-    - It looks at one night: the latest whose game-night key is behind the one
-      currently in progress (``latest_closed_night``). Nothing older is ever
-      revisited, so deploying this does not backfill years of history - it
-      writes at most one row per run, and none at all once that night has one.
-    - A night still being played is never summarized. The row is permanent
-      (nothing regenerates), so summarizing at 1am would freeze a half-finished
-      evening as *the* recap of it.
-    - A missed run costs the skipped night its recap rather than queueing up
-      several calls; the deterministic recap still renders for every night.
-
-    Scheduled well after the 5am US Eastern game-night rollover for that
-    reason - see ``radarvan.jobs``.
-    """
+    """Write the LLM recap for the most recent *closed* night. Bills one call."""
+    # Never an older night, so a deploy can't backfill history. Never the night in
+    # progress, as the stored recap is permanent.
     # Imported here, not at module scope: the LLM SDKs cost ~1s and ~54 MB,
     # which the non-LLM jobs' 512 MB one-off dynos shouldn't pay.
     from .commentary import llm, night_summary

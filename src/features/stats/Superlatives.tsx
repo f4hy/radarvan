@@ -23,11 +23,8 @@ import QueryState from "../../components/QueryState"
 import { staggerSx } from "../../lib/motion"
 import { useUrlId } from "../../lib/useUrlState"
 
-// First match wins, so the order is load-bearing: a more specific bucket has
-// to sit above one whose keywords are substrings of the same stat names.
-// "Efficiency" used to sit below "Combat & Activity" and "Money", which made it
-// unreachable - every "… to Win" record matched "Units"/"Buildings"/"Money"
-// first, and the section never rendered.
+// First match wins, so put a specific bucket above any whose keywords appear in
+// the same stat names: "Efficiency" goes above "Combat & Activity" and "Money".
 type Category = { label: string; keywords: string[]; cols?: 3 | 4 }
 const CATEGORY_ORDER: Category[] = [
   {

@@ -1,8 +1,5 @@
-// 1v1 bracket tournament helpers over the generated client.
-//
-// The session cookie identifies the tournament admin; it rides along because
-// the client's base URL is relative. `scheduled_at` and `reveal_at` arrive as
-// `Date`, not an ISO string, because the response transformers parse them.
+// Bracket helpers over the generated client. The session cookie identifies the
+// tournament admin. `scheduled_at` and `reveal_at` arrive as `Date`.
 
 import { queryOptions } from "@tanstack/react-query"
 import {

@@ -114,10 +114,7 @@ def _rating_prob_team_a(
 def get_map_match_counts(
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> list[MapMatchCount]:
-    """List every map that appears in our match history, with its match count.
-
-    Sorted by match count descending.
-    """
+    """Every map in our match history with its match count, most played first."""
     games = sorted_deduped_matches(replay_manager)
     counts: dict[str, int] = {}
     for m in games.values():
@@ -155,10 +152,8 @@ def get_map_data(
     map_name: str,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> MapDataPayload:
-    """Stored geometry for one map.
-
-    Short browser hold only - an upload or a re-parse rewrites geometry in place.
-    """
+    """Stored geometry for one map."""
+    # Short browser hold only: an upload or re-parse rewrites it in place.
     result = replay_manager.get_map_data(map_name)
     if result is None:
         raise HTTPException(status_code=404, detail=f"No map data for '{map_name}'")
@@ -174,12 +169,7 @@ def delete_map_data(
     map_name: str,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> dict[str, str]:
-    """Delete the MapData row for a map (geometry + CRC + sync state). Dev-only.
-
-    Does not touch the `.map`/`.tga`/`.webp` assets in S3 or any match history -
-    only the derived MapData row. For an orphaned map (no matches reference it),
-    that's a full removal.
-    """
+    """Delete a map's MapData row, but not its S3 files. Dev-only."""
     deleted = replay_manager.delete_map_data(map_name)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"No map data for '{map_name}'")
@@ -211,11 +201,7 @@ def fetch_map_for_match(
     parse_map: bool = True,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> FetchMissingMapResult:
-    """Fetch the cncstats map for a single match's MapCRC and upload to S3.
-
-    When `parse_map` is true and the local mapparse binary is available, also
-    parse the .map and store the geometry payload in `MapData`.
-    """
+    """Fetch one match's map from cncstats to S3, and optionally parse it."""
     try:
         result = missing_maps_module.fetch_and_upload_for_match(
             match_id, replay_manager, parse_and_save=parse_map
@@ -237,13 +223,7 @@ def backfill_map_crcs(
     max_to_update: int = 50,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> BackfillMapCrcsResponse:
-    """Fill in MapData.crc from a sample match's replay, or the hosted `.map` bytes.
-
-    For each MapData row missing a CRC, finds a match played on that map and
-    reads the CRC from its parsed replay JSON; for a map nobody has played,
-    computes it from the `.map` bytes we host in S3 instead. Resumable
-    (only NULL-CRC rows are touched). Processes up to `max_to_update` rows.
-    """
+    """Fill in missing map CRCs from replays, or from the hosted `.map` files."""
     results = missing_maps_module.backfill_map_crcs(replay_manager, limit=max_to_update)
     resolved = sum(1 for _, crc in results if crc is not None)
     return BackfillMapCrcsResponse(
@@ -255,14 +235,8 @@ def backfill_map_crcs(
 def map_reparse_status(
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> MapReparseStatus:
-    """How much work `POST /api/reparse_maps` has left: stale rows + missing maps.
-
-    `stale_maps` compares each MapData row's stored `mapparse_bin_hash` against
-    the current binary's hash (recomputed from the file, so a rebuild is
-    detected without a manual version bump). `missing_maps` is maps referenced
-    by matches with no MapData row at all. Both are what `reparse_maps` works
-    through; call it repeatedly (it's resumable) until both hit 0.
-    """
+    """How much work `POST /api/reparse_maps` has left."""
+    # `stale_maps` were parsed by another mapparse binary; `missing_maps` have no row.
     current_hash = missing_maps_module.mapparse_bin_hash()
     total = len(replay_manager.list_map_names())
     stale = (
@@ -285,24 +259,8 @@ def reparse_maps(
     max_to_update: int = 20,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> ReparseMapsResponse:
-    """Bring stored map geometry up to date with the current mapparse binary.
-
-    Covers both buckets in one pass, up to `max_to_update` total (stale rows
-    first, then missing maps with whatever budget is left):
-
-    - Existing rows whose stored geometry predates the current binary:
-      reparsed from the `.map` bytes already in S3, no cncstats call (see
-      `missing_maps.reparse_stored_map`) - cheap and always the bulk of the
-      work, so it goes first.
-    - Maps referenced by matches with no MapData row yet: fetched fresh from
-      cncstats and parsed (like the old `fetch_missing_maps`). Some of these
-      may be maps cncstats has never seen either, so they fail every call -
-      put last so a handful of permanently-missing maps can't crowd out the
-      (fast, reliable) stale reparses batch after batch.
-
-    Resumable - call repeatedly (e.g. from a script) until `remaining` is 0.
-    Use `GET /api/map_reparse_status` to check progress without doing any work.
-    """
+    """Re-parse outdated maps and fetch missing ones; rerun until `remaining` is 0."""
+    # Stale rows go first: they are cheap, while some missing maps fail every time.
     current_hash = missing_maps_module.mapparse_bin_hash()
     if current_hash is None:
         raise HTTPException(status_code=503, detail="mapparse binary not available")
@@ -370,14 +328,8 @@ async def push_maps_to_cncstats(
     max_to_update: int = 10,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> PushMapsResponse:
-    """Register maps we host (.map + .tga preview, from S3) with cncstats /add_map.
-
-    Only considers maps not already marked synced, and checks cncstats /map_exists
-    before pushing - so a map is never sent twice. Pushes run concurrently
-    (bounded by `_PUSH_CONCURRENCY`); the CRC + synced mark are then written back
-    serially (one DB session). Processes up to `max_to_update` unsynced maps.
-    Requires `CNCSTATS_API_KEY`.
-    """
+    """Register the maps we host with cncstats, skipping those it already has."""
+    # Pushes run concurrently, but the DB writes are serial on one session.
     if not missing_maps_module.cncstats_push_enabled():
         raise HTTPException(
             status_code=503, detail="CNCSTATS_API_KEY is not configured"
@@ -433,10 +385,7 @@ async def push_maps_to_cncstats(
 def get_map_download(
     map_name: str, replay_manager: ReplayManager = Depends(get_replay_manager)
 ) -> MapDownload:
-    """Return a presigned S3 URL for a map's raw `.map` file, and its save name.
-
-    Resolves to the canonical `MapData.map_name` first, same as `get_map_image`.
-    """
+    """A presigned URL for a map's `.map` file, and its save name."""
     canonical = resolve_map_name_cached(replay_manager, map_name) or map_name
     s3_uri = missing_maps_module.find_s3_asset(canonical, "map")
     if s3_uri is None:
@@ -457,12 +406,7 @@ def get_map_image(
     request: Request,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> Response:
-    """Return a map's WebP, served same-origin from an in-process cache.
-
-    Resolves to the canonical `MapData.map_name` first (case-/whitespace-
-    insensitive), since that's stored as the exact S3 asset base name; falls
-    back to case-insensitive variant guesses in S3 for maps with no MapData row.
-    """
+    """A map's WebP, served same-origin from an in-process cache."""
     try:
         image = map_image(replay_manager, map_name)
     except MapImageNotFound:

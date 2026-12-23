@@ -1,5 +1,4 @@
-"""Player skill ratings - computes OpenSkill (Plackett-Luce) ratings from match history,
-tracking per-day/per-match rating changes and upsets."""
+"""OpenSkill (Plackett-Luce) ratings from match history, with changes and upsets."""
 
 from __future__ import annotations
 
@@ -37,22 +36,15 @@ NEWCOMER_PRIOR_SIGMA = 16.0  # wide: "never seen you play" is a broad claim
 CPU_GAME_RATING_SCALE = 0.1
 
 
-# Excal/Marakar/Domi: (semi-)pro visitors known to outclass the group with too
-# few real games to prove it from scratch. Static, deliberately high *starting*
-# mu, not a permanent override - real games move it from there like anyone
-# else's. Roughly ordered against the corpus's real leaders (high-30s/low-40s
-# ordinal currently), not derived from anything. See CLAUDE.md. Delete an
-# entry to hand the player back to the model.
+# Strong visitors with too few games to prove it. A deliberately high *starting* mu that
+# real games then move. Delete an entry to hand the player back to the model.
 GUEST_INITIAL_MU: dict[str, float] = {
     "Excal": 51.0,
     "Marakar": 50.0,
     "Domi": 45.0,
 }
 
-# Players who joined the corpus partway through, seeded at an estimate of
-# their skill *at the time they entered* (not their current rating) rather
-# than the neutral default - same reasoning as GUEST_INITIAL_MU, applied
-# retroactively instead of to a stranger.
+# Players who joined partway, seeded at their estimated skill when they entered.
 PLAYER_INITIAL_MU: dict[str, float] = {
     "Modus": 35.0,
     "Gorn": 30.0,
@@ -67,9 +59,7 @@ def is_guest_name(name: str) -> bool:
     return name in GUEST_INITIAL_MU
 
 
-# A guest's *starting* sigma - tight, so their high seed isn't taxed by wide
-# uncertainty before their first real game (ordinal is mu - 3*sigma). Single
-# pass now, so nothing ever resets it back to this value once real games move it.
+# A guest's starting sigma: tight, because ordinal is mu - 3*sigma.
 GUEST_SIGMA = 2.5
 
 
@@ -130,41 +120,20 @@ class RatingMatchChange:
     at_date: date
 
 
-# Per-player performance noise for *displayed* win probabilities only. This is
-# deliberately NOT the beta in get_model(): that one drives rate(), and moving it
-# would move every rating in the app. See displayed_win_probs.
-#
-# Fitted by maximum likelihood over the whole rating corpus (2026-08-28): 7.8,
-# against get_model()'s 6.25. The fit is flat - 5.9 and 11.7 cost 0.006 log-loss
-# either side of it - and stable as history grows (6.9-7.8 over expanding
-# prefixes), so it is a constant rather than something refit at runtime.
+# Performance noise for *displayed* probabilities only; get_model()'s beta drives
+# rate(), and moving that would move every rating. Fitted by maximum likelihood over the
+# corpus. The fit is flat and stable, so it is a constant.
 DISPLAY_BETA = 7.8
 
 
 def displayed_win_probs(
     teams: list[list[PlackettLuceRating]], beta: float = DISPLAY_BETA
 ) -> list[float]:
-    """Calibrated P(win) per team, for probabilities we actually show people.
-
-    ``PlackettLuce.predict_win`` is structurally overconfident: its two-team
-    branch is ``Phi((mu_A - mu_B) / sqrt(2*beta^2 + sigma_A^2 + sigma_B^2))``,
-    where ``mu_A`` is the team's *summed* mu - the numerator grows with team
-    size, the dominant ``2*beta^2`` term doesn't. Measured over 812 games, the
-    named favourite's actual win rate undershoots its stated one, worsening
-    with team size (1v1 0.81 stated/0.75 actual, 2v2 0.79/0.66, 3v3 0.73/0.57,
-    4v4 0.71/0.49 - its most confident format is a coin flip; 4v4 genuinely is
-    near-unpredictable, openskill AUC 0.529 there).
-
-    Fix: scale the noise term with team size, ``beta^2 * (n_A^2 + n_B^2)`` in
-    place of ``2*beta^2`` (same correction as ``ml.config.ModelConfig.size_norm``
-    on the neural model). Takes pooled log-loss from 0.806 to 0.659 and is the
-    only variant that calibrates every format at once - a flat temperature
-    fixes the average but still overstates 4v4 while understating 1v1. Full
-    write-up in ``ml/model_design.md``.
-
-    Monotone in ``mu_A - mu_B``, so which team is favoured is unchanged - only
-    the stated confidence moves. Two teams only, all ``build_teams`` produces.
-    """
+    """Calibrated P(win) per team, for probabilities we show people."""
+    # `predict_win` is overconfident, more so with bigger teams: its numerator grows
+    # with team size and its noise term doesn't. This scales the noise by beta^2 *
+    # (n_A^2 + n_B^2), which calibrates every format. The favourite never changes. Two
+    # teams only. See ml/model_design.md.
     if len(teams) != 2:
         raise ValueError(f"expected exactly 2 teams, got {len(teams)}")
 
@@ -183,14 +152,7 @@ def displayed_win_probs(
 
 @dataclass(slots=True)
 class GameUpset:
-    """A game where the team the model favored to win lost.
-
-    Which team was favored comes from the model's pre-game ``predict_win``,
-    using the (converged) ratings from the final rating pass. The **probability**
-    is ``displayed_win_probs`` on the same ratings - ``predict_win``'s own number
-    is not calibrated and is not fit to show anyone. Both agree on who was
-    favored, so this changes what the card says, never which game it picks.
-    """
+    """A game the favored team lost; the probability is `displayed_win_probs`."""
 
     match_id: int
     at_date: date
@@ -210,11 +172,7 @@ class GameUpset:
 def _leaderboard(
     ratings: dict[str, NamedRating], game_counts: dict[str, int]
 ) -> list[NamedRating]:
-    """Players over MIN_GAMES, best first, plus the guests regardless of games
-    played - their rating is asserted, not earned, so the "not enough games to
-    trust it" reasoning behind the cut doesn't apply to them. The one spelling
-    of the display cut - `compute_player_ratings` logs it and reports it as
-    `RatingsAndCounts.ratings`."""
+    """Players over MIN_GAMES, best first, plus guests however few their games."""
     return sorted(
         (
             r
@@ -229,10 +187,8 @@ def _leaderboard(
 
 @dataclass(slots=True)
 class RatingsAndCounts:
-    # Every seeded player, including those under MIN_GAMES, plus the rating to
-    # assume for anyone not seeded at all. Ask through `rating_for` - a caller
-    # reasoning about a player (team balance, prediction) must never hold a
-    # hole, or predict_win ends up comparing a 2-man side to a 3-man one.
+    # Every seeded player, plus the rating to assume for anyone else. Ask through
+    # `rating_for`: a missing player skews predict_win.
     all_ratings: dict[str, NamedRating]
     newcomer_prior: NamedRating
     game_counts: dict[str, int]
@@ -245,24 +201,12 @@ class RatingsAndCounts:
 
     @property
     def ratings(self) -> list[NamedRating]:
-        """The leaderboard: best first, only players over MIN_GAMES.
-
-        Derived rather than stored, so it can't drift from `all_ratings`. A
-        rating with ten games behind it isn't worth *showing*, which is all
-        this filter is for - reasoning about a player wants `rating_for`.
-        `queries/players.player_ratings_payload` builds the wire payload from
-        here.
-        """
+        """The leaderboard: best first, only players over MIN_GAMES."""
+        # For display. To reason about a player, use `rating_for`.
         return _leaderboard(self.all_ratings, self.game_counts)
 
     def rating_for(self, name: str) -> NamedRating:
-        """This player's rating - never None, never a hole in a team.
-
-        Callers used to build `{r.name: r for r in .ratings}` (the MIN_GAMES-
-        gated view) and paper over the misses: create_teams dropped the player
-        outright, ml/predict substituted openskill's mu=25 default. One
-        accessor replaces both.
-        """
+        """This player's rating; never None, so never a hole in a team."""
         return self.all_ratings.get(name) or replace(self.newcomer_prior, name=name)
 
 
@@ -285,13 +229,7 @@ class ProcessGamesResult(NamedTuple):
 
 
 def _collect_all_players(games: list[MatchInfo]) -> set[str]:
-    """Everyone who needs a starting rating: the competitors, not the lobby.
-
-    ``build_teams`` looks up participants, a subset of these - seeding the
-    whole competitor set costs nothing and stays in step with
-    ``filter_for_rating``, which judges the same slots. Seeding a spectator
-    would buy a rating entry for someone who never played.
-    """
+    """Everyone who needs a starting rating: the competitors, not spectators."""
     return {name for game in games for name in game.roster().competitor_names()}
 
 
@@ -390,25 +328,14 @@ def _detect_upset(
 
 
 class _RatableGame(NamedTuple):
-    """A game that passed the rating gate, with its teams already resolved.
-
-    Neither the gate nor ``build_teams`` depends on the current ratings, so
-    resolving every competitor's alias once here (rather than inline in
-    ``_process_games``) keeps that concern separate from applying ratings.
-    """
+    """A game that passed the rating gate, with its aliases already resolved."""
 
     game: MatchInfo
     teams: dict[int, list[str]]
 
 
 class _PreparedCorpus(NamedTuple):
-    """The games to rate, and how much we know about each player.
-
-    The counts are summed here rather than carried per game: they are a
-    property of the corpus, not of any one game. Keeping them on
-    `_RatableGame` instead would hold a small dict per game alive for the
-    whole computation for one use.
-    """
+    """The games to rate, and how many each player has."""
 
     games: list[_RatableGame]
     counts: dict[str, int]
@@ -500,11 +427,8 @@ def filter_for_rating(game: MatchInfo) -> bool:
         return False
     if not game.composition.is_balanced:
         return False
-    # Who *played*, never who watched. Whether a game is ratable is a property
-    # of the game, so adding or removing a spectator must not change the
-    # answer - bracket 1v1s are streamed from accounts named after the matchup
-    # ("Gorn.v.131"), which are in nobody's roster, and reading every slot here
-    # made 23 otherwise-competitive games unratable.
+    # Who *played*, never who watched: spectators can be accounts named after the
+    # matchup, which are in no roster.
     names = game.roster().competitor_names()
     if names & NON_COMPETITIVE:
         return False
@@ -512,13 +436,7 @@ def filter_for_rating(game: MatchInfo) -> bool:
 
 
 def is_tournament_1v1(game: MatchInfo) -> bool:
-    """A 1v1 that counted toward a tournament.
-
-    The one kind of 1v1 that moves ratings. A tournament link is only ever
-    written by ``tournament_membership.sync_links`` (scheduled bracket slot,
-    right two players, right game night) or by an admin, so it can't be earned
-    by a practice game - which is what the rest of the 1v1s are.
-    """
+    """A 1v1 linked to a tournament: the only kind that moves ratings."""
     comp = game.composition
     if comp is None or not comp.is_1v1:
         return False
@@ -528,19 +446,9 @@ def is_tournament_1v1(game: MatchInfo) -> bool:
 
 
 def is_ratable_team_game(game: MatchInfo) -> bool:
-    """True for a competitive, balanced two-team game eligible for rating.
-
-    Single source of truth for "should this game move ratings / count for
-    synergy", shared by the rating pass and the synergy model. 1v1s delegate to
-    ``is_tournament_1v1`` rather than being re-tested here, so there's one
-    definition everywhere. Casual 1v1s are excluded: they're wildly
-    concentrated (one pair is over half of them), so rating them would rate
-    that rivalry rather than the ladder - a bracket game is a real result and
-    belongs in ratings.
-
-    Ordered cheapest-first: composition checks are attribute reads,
-    ``filter_for_rating`` resolves every competitor's name.
-    """
+    """Whether a game moves ratings and counts for synergy; the one definition."""
+    # Casual 1v1s are out because one pair plays over half of them. Cheapest tests
+    # first.
     if game.is_dev:
         return False
     comp = game.composition
@@ -555,22 +463,11 @@ def is_ratable_team_game(game: MatchInfo) -> bool:
 
 @derived(on=CORPUS, maxsize=6)
 def compute_player_ratings(games: list[MatchInfo]) -> RatingsAndCounts:
-    """Ratings over the supplied games.
-
-    A single chronological pass - see CLAUDE.md's rating section for why the
-    old multi-pass/reseed design was dropped in favor of this.
-
-    Keyed on the ids in `games` *and* the corpus epoch. The ids alone would be
-    wrong: a reparse or a WinnerOverride changes a match's winner while leaving
-    its id untouched, so `competitive_matches` would hand this a corrected list
-    and get the pre-correction ratings back. See derived/versions.py.
-    """
+    """Ratings over the supplied games, in one chronological pass."""
+    # Keyed on the ids and the corpus epoch: a reparse changes a winner but not the id.
     model = get_model()
     filtered_games = [g for g in games if filter_for_rating(g)]
-    # Guests are seeded (see `initialize_player`) regardless of whether
-    # they've played - a guest with no games yet still needs an entry, so
-    # `rating_for` answers the first time they're picked on the Tonight
-    # page, before their first real game ever lands.
+    # Guests are seeded even before their first game, so `rating_for` can answer.
     all_players = _collect_all_players(filtered_games) | GUEST_INITIAL_MU.keys()
     player_ratings = {name: initialize_player(name, model) for name in all_players}
 
@@ -584,10 +481,7 @@ def compute_player_ratings(games: list[MatchInfo]) -> RatingsAndCounts:
     logger.debug("done computing ratings")
     _log_sorted_ratings(_leaderboard(player_ratings, game_counts), game_counts)
 
-    # Guests are exempted from over_time's "enough games to be worth a
-    # sparkline" cut for the same reason they're exempted from MIN_GAMES on
-    # the leaderboard: the point of asserting a starting rating is to see it
-    # move, however few real games back it so far.
+    # Guests skip the "enough games for a sparkline" cut too.
     over_time_filtered = {
         n: v for n, v in rating_over_time.items() if len(v) > 30 or is_guest_name(n)
     }

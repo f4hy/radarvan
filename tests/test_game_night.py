@@ -1,11 +1,4 @@
-"""The deterministic game-night recap and the once-a-night LLM prompt.
-
-The recap is the free half of the page, so it is the half with rules worth
-pinning: which games the records are computed over, that a streak is a run
-within the night rather than across the corpus, and that the highlights never
-surface a rating level (only a win probability, which is allowed - see the
-ratings note in CLAUDE.md).
-"""
+"""The deterministic game-night recap, and the nightly LLM prompt."""
 
 import re
 from datetime import UTC, date, datetime, timedelta
@@ -75,12 +68,7 @@ def _rendered(
 
 
 def _at(match: object, hour: int, minute: int, *, minutes: float) -> object:
-    """The same match, started at a UTC wall clock and run for ``minutes``.
-
-    ``corpus.match`` puts every game at noon, which is right for the recap
-    tests and useless for the clock ones: a night whose games all start at the
-    same instant cannot show a gap.
-    """
+    """The same match, started at a UTC wall clock and run for `minutes`."""
     return match.model_copy(  # type: ignore[attr-defined]
         update={
             "timestamp": datetime(2026, 1, 5, hour, minute, tzinfo=UTC),
@@ -336,12 +324,7 @@ def _activation(player: str, name: str, minute: float) -> TimelineEvent:
 
 
 def test_generals_powers_are_counted_apart_from_superweapons() -> None:
-    """A Spectre Gunship must never be reported as a superweapon launch.
-
-    The engine tags several generals-panel powers ``Superweapon*``, so the
-    highlight has to narrow to ``BASE_SUPERWEAPON_LAUNCHES`` the way
-    ``superlatives`` does - see CLAUDE.md.
-    """
+    """The engine tags powers like the Spectre Gunship `Superweapon*` too."""
     games = [corpus.match(1, day=5)]
     recap = _recap(
         games,
@@ -414,13 +397,7 @@ def test_the_prompt_forbids_rating_levels() -> None:
 
 
 def _headline_count(rendered: str) -> int:
-    """How many games the GAME BY GAME section actually rendered.
-
-    A game's block opens with its clock stamp at two spaces of indent; its
-    beats are indented four. Counted this way rather than off a "Game N:"
-    header because the section is deliberately unnumbered - a number is a
-    label the reader never sees, and it used to leak into the prose.
-    """
+    """How many games the prompt rendered, by their two-space clock stamps."""
     body = rendered.split("GAME BY GAME")[1]
     return sum(1 for line in body.splitlines() if re.match(r"  \S.*\d:\d\d[ap]m", line))
 
@@ -499,15 +476,8 @@ def test_a_tournament_game_is_flagged_in_the_prompt() -> None:
     assert rendered.count("[TOURNAMENT: spring-cup - Winners Round 1]") == 1
 
 
-# --- the clock ---------------------------------------------------------------
-#
-# All four of these are one bug. The prompt used to carry a start time per game
-# and nothing else, over the *counted* games only, while telling the model to
-# read gaps off those start times. On 2026-08-26 that produced "a 40-minute
-# breather around 11:00pm": the last 3v3 ended at 11:02pm, the next game it was
-# shown started at 11:41pm, and the 29-minute free-for-all that filled the hole
-# had been filtered out for being uncounted. The arithmetic was right; the
-# timeline had a hole in it.
+# The clock: the prompt needs each game's end, and the uncounted games too, or the model
+# reads a gap as a break.
 
 
 def test_a_long_game_between_two_others_is_not_read_as_a_break() -> None:
@@ -588,14 +558,7 @@ def test_a_night_of_casual_games_carries_no_tournament_marker() -> None:
 
 
 def test_the_prompt_names_the_category_in_the_beat_itself() -> None:
-    """The rule this feature got wrong first time round, moved into the data.
-
-    The distinction used to reach the model only as a choice of verb -
-    "launched" versus "called in" - with the real answer sitting unrendered in
-    ``beat.kind``, so the guidelines had to carry a paragraph forbidding the
-    confusion. Asserted on the rendered prompt rather than on the prompt's
-    prose: what matters is that the model is told, not that we said we would.
-    """
+    """The beat's own text must say what is a superweapon and what isn't."""
     rendered = _rendered(
         [corpus.match(1, day=5)],
         details={
@@ -628,8 +591,7 @@ def _night(match_id: int, night: date) -> object:
 
 
 def test_the_backfill_window_never_includes_the_live_night() -> None:
-    """The same rule the nightly job follows: a stored recap is permanent, so
-    an evening still being played must stay out of reach of the backfill."""
+    """A stored recap is permanent, so never write one mid-evening."""
     tonight = utils.game_night_date_of(datetime.now(UTC))
     games = [_night(1, tonight), _night(2, tonight - timedelta(days=1))]
     assert queries.closed_nights_within(games, 7) == [tonight - timedelta(days=1)]  # type: ignore[arg-type]

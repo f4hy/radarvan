@@ -1,27 +1,7 @@
-"""How many real games actually back each general-vs-general cell of the faction
-matrix (``GET /api/predict/faction_matrix``, ``ml.bootstrap_matrix``).
-
-The matrix is a 12x12 grid of *model* outputs, but the model can (and does)
-extrapolate for pairings it saw only a handful of times - the embedding/matchup
-term still produces a confident-looking number even at n=1. This script counts
-direct observations per ordered (general_a, general_b) pair from a split's
-train data, so a cell's model output can be read alongside how much real
-evidence backed it.
-
-Counts every opposing-player pair within a match (not just 1v1), both
-directions - a team_a=X vs team_b=Y match adds one observation to (X, Y) and
-one to (Y, X), matching how the matrix itself is oriented (each cell is a
-directional "X vs Y" read, and either team's general can appear on either
-side of the matrix).
-
-Usage::
-
-    uv run python -m ml.matchup_support ml/data/split-YYYYMMDD-temporal/train.jsonl.gz
-
-Writes ``matchup_support.json`` next to the input file: per-cell counts plus a
-summary (min/median/max, and the sparsest cells) for eyeballing which parts of
-the matrix are backed by real data vs. mostly extrapolation.
-"""
+"""How many real games back each cell of the faction matrix."""
+# Usage: uv run python -m ml.matchup_support <split_dir>/train.jsonl.gz
+# The model gives a confident number even for a pairing seen once. Counts every opposing
+# pair in a match, in both directions.
 
 from __future__ import annotations
 

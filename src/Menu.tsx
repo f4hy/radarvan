@@ -74,14 +74,8 @@ function ColorModeToggle() {
 const drawerWidth = 220
 
 /**
- * The app shell: top bar, sidebar, and the slot the routed page renders into.
- *
- * It used to be the router too — it held the current page in state, wrote
- * `?page=` by hand, and picked the component out of a 25-arm switch. All of
- * that is `routes.tsx` and `App.tsx` now, which is why nav items can be plain
- * links: a `ListItemButton component={NavLink}` renders a real `<a href>`, so
- * middle-click, ⌘-click and "copy link address" work, and the browser handles
- * history instead of a `popstate` listener.
+ * The app shell: top bar, sidebar, and the slot the page renders into. Pages
+ * and nav items come from `routes.tsx`; nav items are real links.
  */
 export default function Menu() {
   const [mobileOpen, setMobileOpen] = React.useState(false)

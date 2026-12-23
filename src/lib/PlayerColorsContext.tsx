@@ -11,10 +11,10 @@ import {
 
 const PlayerColorsContext = React.createContext<Record<string, string>>({})
 
-/** Fetches each player's most-common actual in-game color once at app
- * startup. Best-effort: PlayerChip falls back to its hash-based color for
- * any name missing here (not yet loaded, request failed, or not enough
- * games to have a "usual" color). */
+/**
+ * Each player's usual in-game colour, fetched once at startup. PlayerChip falls
+ * back to a hashed colour for any name missing here.
+ */
 const NO_COLORS: Record<string, string> = {}
 
 export function PlayerColorsProvider(props: { children: React.ReactNode }) {
@@ -47,12 +47,11 @@ export function usePlayerColors(): Record<string, string> {
   return React.useContext(PlayerColorsContext)
 }
 
-/** A player's raw identity color: their actual most-common in-game color when
- * known, else the deterministic hash-per-name fallback.
- *
- * This is the *unmodified* game hue, so it is only safe for swatches, borders
- * and chart markers. Anything drawing text wants `usePlayerPalette().ink` —
- * yellow and lime are real player colors and neither is readable on white. */
+/**
+ * A player's usual in-game colour, or one hashed from their name. Use it for
+ * swatches, borders and markers only: yellow and lime are unreadable as text,
+ * so use `usePlayerPalette().ink` there.
+ */
 export function usePlayerAccentColor(name: string): string {
   const actual = usePlayerColors()[name]
   return actual != null ? getColorHex(actual) : playerColor(name)

@@ -129,7 +129,7 @@ function HighlightFrame(props: {
       sx={[
         {
           p: props.featured ? 2 : 1.5,
-          // Two across on a phone, where one per row was a screen and a half.
+          // Two across on a phone.
           flex: props.featured
             ? "1 1 100%"
             : {
@@ -314,10 +314,7 @@ function Standings(props: { recap: GameNightRecap }) {
 }
 
 function AiSummary(props: { recap: GameNightRecap }) {
-  // Deliberately absent rather than empty for most nights: the recap is written
-  // once by the nightly job and never backfilled, so every night before the
-  // feature shipped simply has none. Render nothing at all in that case — an
-  // empty "AI recap" box on every archived night would read as broken.
+  // Many nights have no recap, so show nothing at all, not an empty box.
   if (!props.recap.aiSummary) return null
   return (
     <Paper
@@ -354,11 +351,8 @@ function GameByGame(props: {
   const rowRefs = React.useRef<{ [key: number]: HTMLDivElement | null }>({})
   const highlightedMatchId = props.focusedMatchId ?? jumpedMatchId
 
-  // This component isn't remounted when the night changes (no key), so its
-  // per-game state would otherwise leak across nights — a card opened on
-  // Tuesday still marked "open" for whatever match happens to reuse that slot
-  // on Wednesday. Only fires on an actual change, not the initial mount, so a
-  // `?date=&match=` link naming a specific game isn't wiped the instant it lands.
+  // This component stays mounted when the night changes, so reset which games
+  // are open. Not on mount, or a `?date=&match=` link would be lost.
   const previousDateRef = React.useRef(props.date)
   React.useEffect(() => {
     if (previousDateRef.current !== props.date) {
@@ -368,9 +362,7 @@ function GameByGame(props: {
     }
   }, [props.date])
 
-  // Fetched only once the row is open — `enabled` is what expresses the
-  // laziness the old `if (matches !== null) return` guard did by hand, and it
-  // also means a night reopened later renders from cache instead of refetching.
+  // Fetched only once the row is open.
   const query = useQuery({
     ...getMatchesByDateApiMatchesByDateDateGetOptions({
       // The generated client serializes Date params via toISOString() (UTC),
@@ -393,8 +385,7 @@ function GameByGame(props: {
     setOpenCards((prev) => new Set(prev).add(id))
   }, [props.focusedMatchId])
 
-  // Separate from the effect above: the row only exists once the fetch has
-  // resolved and the accordion has rendered its children.
+  // Separate, because the row exists only after the fetch has rendered.
   React.useEffect(() => {
     if (props.focusedMatchId === null || matches === null) return
     rowRefs.current[props.focusedMatchId]?.scrollIntoView({
@@ -667,10 +658,8 @@ export default function GameNight() {
 
   const nights = React.useMemo(() => Object.keys(dateCounts), [dateCounts])
 
-  // Land on the most recent night when the URL didn't name one, and write it
-  // into the URL so the page shares as *that* night rather than "whatever was
-  // latest when you opened it". Idempotent: once `selected` is set the guard
-  // stops it, so this can depend honestly on everything it reads.
+  // Without a date in the URL, open the latest night and write it into the URL,
+  // so a shared link keeps meaning that night.
   React.useEffect(() => {
     if (selected === null && nights.length > 0) setSelected(nights[0])
   }, [selected, nights, setSelected])
@@ -701,9 +690,8 @@ export default function GameNight() {
   })
   const awards: GameNightAwards | null = awardsQuery.data ?? null
 
-  // A different night means the previously focused match is not on this page
-  // — but only once the night actually changes, not on the initial mount,
-  // since a `?date=&match=` link naming a specific game must survive landing.
+  // A new night drops the focused match, but not on mount, or a `?date=&match=`
+  // link would be lost.
   const previousNightRef = React.useRef(selected)
   React.useEffect(() => {
     if (previousNightRef.current !== selected) {

@@ -87,10 +87,7 @@ class NightMvp(BaseModel):
 
 
 class GameNightMvp(BaseModel):
-    """The public Game Night view of a night's MVP, always under the default rule.
-
-    Deliberately no shares or scores: the page shows the name and record only.
-    """
+    """The public view of a night's MVP: name and record, deliberately no scores."""
 
     model_config = ConfigDict(
         populate_by_name=True, json_schema_serialization_defaults_required=True

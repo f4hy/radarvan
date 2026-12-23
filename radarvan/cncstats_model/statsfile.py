@@ -56,12 +56,7 @@ class EnergyEvent(BaseModel):
 
 
 class HuntedEvent(BaseModel):
-    """A player's "hunted" flag flipping on or off.
-
-    `hunted` is `omitempty` on the wire, so an *un*-hunted event arrives as
-    just `{"frame": ..., "player": ...}` - hence the `False` default rather
-    than a required field.
-    """
+    """A player's "hunted" flag flipping; `hunted` is omitted on the wire when false."""
 
     frame: int
     hunted: bool = False

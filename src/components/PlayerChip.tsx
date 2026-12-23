@@ -7,25 +7,9 @@ import { usePlayerPalette } from "../lib/PlayerColorsContext"
 import { playerProfileHref } from "../lib/links"
 
 /**
- * The player identity used everywhere in the app: a swatch of the color they
- * actually play, their name, and a link to their profile.
- *
- * A real `<a href>`, not a click handler — so ⌘-click opens a profile in a new
- * tab and the chip can be copied as a link. See links.ts.
- *
- * The swatch is the raw in-game color; everything around it is derived from
- * that hue (utils.playerPalette) so the chip reads as *theirs* without putting
- * saturated red next to saturated yellow on an otherwise muted page.
- *
- * This used to be an initial-in-a-circle filled with the raw color and ringed
- * in a second, hash-derived color. The ring was there to separate two players
- * who happen to play the same color — but the name is written right beside it,
- * so there was no ambiguity for it to resolve, and carrying two colors meant
- * neither one read as "this player's color". One color per player now, and the
- * hash keeps its real job: standing in when we don't know someone's yet.
- *
- * Both exports are memoized: they are the most-repeated element in the app
- * (a few hundred on the Team Stats 3v3 tab), and every prop is a primitive.
+ * A player's name, linked to their profile, with a swatch of the colour they
+ * usually play. The rest of the chip is tinted from that hue
+ * (utils.playerPalette). Memoized, because some pages render hundreds.
  */
 
 /** A player's color as a plain dot. Deliberately not a `Box`/`sx`: this is the

@@ -1,24 +1,6 @@
-"""The derived-value registry, and the rule that nothing may sidestep it.
-
-Four things are pinned here:
-
-1. **Shape** - every registered derivation is bounded, locked, and versioned.
-   These are properties the decorator supplies, so this is really a test that
-   nobody has bypassed the decorator while still landing in the registry.
-2. **Invalidation** - bumping a dependency's epoch makes derivations over it
-   recompute, and *not* bumping it makes them not recompute. Asserted as a
-   property with a call counter rather than against a fixed expected value.
-3. **Content-change staleness** - a derivation that takes the corpus by value
-   re-derives when match *contents* change but the ids do not. This is the
-   reparse/override bug the epoch exists to close; see
-   `derived_registry_plan.md` section 2(a).
-4. **The ratchet** - a source scan asserting no module outside `radarvan/derived`
-   builds a bare cachetools cache, except for a short allow-list where each entry
-   carries a reason. This is what makes the seventeenth cache correct by
-   construction instead of correct if reviewed carefully.
-
-Point 4 is the reason the other three are worth writing down.
-"""
+"""The derived-value registry, and the rule that nothing may sidestep it."""
+# Every derivation is bounded, locked and versioned; invalidation recomputes, even when
+# ids are unchanged; no bare cachetools cache exists outside the allow-list.
 
 import ast
 import itertools
@@ -35,6 +17,7 @@ from radarvan.derived.registry import Derivation
 
 from corpus import CORPUS as MATCH_CORPUS
 from corpus import match
+from pydantic import BaseModel, create_model
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_ROOT = REPO_ROOT / "radarvan"
@@ -92,12 +75,7 @@ def test_maxsize_below_one_is_rejected() -> None:
 
 
 def test_key_is_every_parameter_the_dependency_does_not_bind() -> None:
-    """The per-call key is read off the signature, so it cannot be forgotten.
-
-    A derivation that omitted a hand-written `key=` used to serve its first
-    result for every argument - wrong answers, not stale ones. Nothing is
-    declared now, so this pins the derivation rule instead.
-    """
+    """The key comes from the signature, so no argument can be left out of it."""
     by_name = {d.qualified_name: d for d in _registered()}
 
     details = by_name["radarvan.cache.details_from_id"]
@@ -126,17 +104,8 @@ def test_key_is_every_parameter_the_dependency_does_not_bind() -> None:
 
 
 def test_probe_bound_derivations_with_no_key_hold_one_entry() -> None:
-    """A derivation whose whole key is a probe token has no use for a second slot.
-
-    A probe answers the same thing for every caller within a generation, so with
-    no key parameters there is exactly one live key - and since invalidate()
-    sweeps, slot two could only ever hold a generation already superseded. One
-    generation of the match corpus is ~20 MB on a 512 MB dyno.
-
-    Value-bound derivations are deliberately exempt: their token carries the ids
-    of the list they were handed, so distinct corpora (all matches vs
-    competitive vs a format filter) are distinct live keys.
-    """
+    """With no key parameters only one entry is ever live; a second wastes memory."""
+    # Value-bound derivations are exempt, since distinct corpora are distinct keys.
     for d in _registered():
         probe_bound = (
             d.bound_param is not None and d.bound_param == d.dependency.probe_param
@@ -198,14 +167,7 @@ def test_invalidate_forces_recompute_and_nothing_else_does() -> None:
 
 
 def test_concurrent_misses_of_one_key_compute_once() -> None:
-    """The expensive case is guaranteed, not incidental.
-
-    `invalidate_match_caches()` sweeps and pokes the warm thread in the same
-    call, so the warm thread and the request that triggered it race for exactly
-    the same key by construction - and that key is a multi-second recompute on a
-    one-core dyno. cachetools' plain locked wrapper calls the function outside
-    the lock, so every racer would compute and all but one result be discarded.
-    """
+    """The warm thread and a request always race for one key after an invalidate."""
     counter = _Counter()
     dep = versions.Dependency("test-single-flight", lambda: "fixed")
 
@@ -251,12 +213,7 @@ def test_token_combines_epoch_and_probe(
 
 
 def test_a_dependency_offering_both_bindings_picks_by_signature() -> None:
-    """CORPUS is read by probe or by value depending on the derivation.
-
-    Both live on the same Dependency object, so the choice has to come from the
-    signature. Getting it from the dependency instead means every manager-taking
-    derivation tries to iterate its ReplayManager.
-    """
+    """CORPUS offers both bindings, so the signature must decide."""
     by_name = {d.qualified_name: d for d in _registered()}
     assert (
         by_name["radarvan.cache.sorted_deduped_matches"].bound_param == "replay_manager"
@@ -317,12 +274,7 @@ def test_probe_input_binds_from_a_keyword_argument() -> None:
 
 
 def test_corpus_taking_derivation_sees_a_content_change_at_the_same_ids() -> None:
-    """A reparse changes a match's contents but not its id.
-
-    The ids alone would hash identically before and after, so a derivation
-    over `list[MatchInfo]` would serve the pre-reparse answer forever. The epoch
-    is what closes that, and this asserts it end to end.
-    """
+    """A reparse changes contents but not ids; the epoch must catch it."""
     counter = _Counter()
     dep = versions.Dependency(
         "test-corpus-by-value",
@@ -389,10 +341,8 @@ def test_a_corpus_by_value_derivation_never_probes() -> None:
 # --------------------------------------------------------------------------
 
 
-# Modules allowed to build a cachetools cache without going through @derived.
-# Every entry needs a reason. Prefer making the thing a derivation over adding a
-# line here - a cache that is not in the registry is a cache that invalidation
-# does not know about, which is the exact problem the registry exists to remove.
+# Modules allowed a bare cachetools cache, each with a reason. Prefer a derivation:
+# invalidation can't see these.
 CACHE_ALLOWLIST: dict[str, str] = {
     "derived/registry.py": "the registry itself - this is where the cache is built",
     "routes/draft.py": (
@@ -414,12 +364,8 @@ CACHE_ALLOWLIST: dict[str, str] = {
 _CACHETOOLS_CACHE_NAMES = {"LRUCache", "TTLCache", "LFUCache", "Cache", "TLRUCache"}
 _CACHE_DECORATORS = {"cached", "cachedmethod", "locked_cached"}
 
-# functools.lru_cache/cache over a function that TAKES ARGUMENTS is the same bug
-# shape as a bare cachetools cache: a keyed, unversioned, process-global memo. Over
-# a nullary function it is just a singleton (a client, a model handle), which is
-# fine and extremely common here - so the detector keys on the parameter list, not
-# the decorator name. This gap was live: migrating `player_rating.get_model` from
-# `@cached(cache={})` to `@lru_cache(maxsize=1)` moved it out of the scan entirely.
+# functools caches count too when the function takes arguments: that is a keyed memo
+# with no version. Without arguments it is just a singleton.
 _FUNCTOOLS_DECORATORS = {"lru_cache", "cache"}
 
 FUNCTOOLS_ALLOWLIST: dict[str, str] = {
@@ -474,8 +420,7 @@ def test_no_module_builds_a_cache_outside_the_registry() -> None:
 
 
 def _functools_cached_with_arguments(tree: ast.AST, module: str) -> set[str]:
-    """Qualified names of functions in this module memoized by functools *and*
-    taking arguments - i.e. keyed memos that no version token reaches."""
+    """Functions memoized by functools *and* taking arguments."""
     found: set[str] = set()
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -544,9 +489,7 @@ def test_allowlist_stays_small() -> None:
 
 
 def test_locked_cached_helper_is_gone() -> None:
-    """`utils.locked_cached` existed so a lock could not be forgotten, but nothing
-    forced anyone to call it - and a cache was still declared without it (#119).
-    The registry closes that gap; keeping both would leave it open."""
+    """Its lock was optional; the registry's isn't."""
     from radarvan import utils
 
     assert not hasattr(utils, "locked_cached"), (
@@ -562,10 +505,7 @@ def test_locked_cached_helper_is_gone() -> None:
 
 
 def test_versions_does_not_import_ml_inference_at_module_scope() -> None:
-    """`_model_probe` shares `ml_inference.ENSEMBLE_DIR` via a function-local
-    import. It has to stay local: `ml/` puts this repo on PYTHONPATH and imports
-    `player_rating`, which reaches `derived`, and onnxruntime has no wheel for the
-    3.13 training venv."""
+    """`ml/` reaches `derived`, and onnxruntime isn't in the 3.13 training venv."""
     source = (PACKAGE_ROOT / "derived" / "versions.py").read_text()
     tree = ast.parse(source)
     for node in tree.body:
@@ -578,8 +518,7 @@ def test_versions_does_not_import_ml_inference_at_module_scope() -> None:
 
 
 def test_durable_versions_still_exist() -> None:
-    """The durable projections are outside the registry but listed in it, so the
-    one place that enumerates version tokens stays accurate."""
+    """The durable projections are listed in the registry, so they must exist."""
     import importlib
 
     for dotted in versions.DURABLE_VERSIONS:
@@ -588,6 +527,21 @@ def test_durable_versions_still_exist() -> None:
         assert hasattr(module, attr), (
             f"{dotted} is listed in DURABLE_VERSIONS but no longer exists"
         )
+
+
+def test_schema_hash_ignores_docstrings_but_not_fields() -> None:
+    """Editing a docstring must not throw away every stored row."""
+
+    def build(doc: str, **fields: type) -> type[BaseModel]:
+        inner = create_model("Inner", __doc__=doc, description=(str, ...))
+        extra = {name: (kind, ...) for name, kind in fields.items()}
+        return create_model("Outer", __doc__=doc, inner=(list[inner], ...), **extra)
+
+    base = versions.schema_hash(build("one"))
+    assert versions.schema_hash(build("two")) == base
+    assert versions.schema_hash(build("one", added=int)) != base
+    # A field that happens to be called description still counts.
+    assert versions.schema_hash(build("one", description=str)) != base
 
 
 def test_dependencies_are_distinct_objects() -> None:

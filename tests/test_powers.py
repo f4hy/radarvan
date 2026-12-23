@@ -1,13 +1,4 @@
-"""Generals-power picks and activations: identity, extraction, and aggregation.
-
-Three layers, tested separately because they fail separately:
-
-* `generals_powers` maps a raw `PurchaseScience` integer to a name, and is the
-  one place allowed to say "I don't know".
-* `powers.powers_from_replay` turns a replay into the per-match projection.
-* `queries.powers` folds that projection into per-player habits with a group
-  baseline.
-"""
+"""Generals powers: naming them, extracting them, and per-player habits."""
 
 from dataclasses import dataclass
 
@@ -49,24 +40,14 @@ def test_known_science_ids_resolve_to_their_game_names() -> None:
 
 
 def test_a_science_from_another_faction_is_left_unresolved() -> None:
-    """A China player cannot buy an America science.
-
-    The tail of the science list is where a non-stock game build is most likely
-    to diverge from the file this table came from, and that divergence shows up
-    exactly as a faction mismatch. Reporting the stock name anyway would put
-    "A-10 Strike" on a China general's page and look like a data bug forever.
-    """
+    """A faction mismatch means the science table doesn't fit this game build."""
     assert generals_powers.resolve(14, "FactionAmerica") is not None
     assert generals_powers.resolve(14, "FactionChinaTankGeneral") is None
     assert generals_powers.display_name(14, "FactionChinaTankGeneral") == "Science #14"
 
 
 def test_unpurchasable_sciences_are_not_in_the_table() -> None:
-    """`SciencePurchasePointCost = 0` means "not purchasable", not "free".
-
-    Ids landing on one of those are a mapping we don't trust, and must not be
-    reported under that entry's name.
-    """
+    """A 0 purchase cost means "not purchasable", not "free"."""
     assert 75 not in generals_powers.SCIENCES
     assert generals_powers.display_name(75, "FactionGLA") == "Science #75"
 
@@ -100,12 +81,7 @@ def test_every_table_entry_has_a_sane_rank_and_level() -> None:
 def test_a_science_shares_its_name_with_the_power_it_grants(
     science_id: int, faction: str, activation: str
 ) -> None:
-    """Otherwise a pick and its uses render as two unrelated rows.
-
-    This is not cosmetic: the page's whole claim is "here is what they bought
-    and here is how often they fired it", and a name mismatch quietly splits
-    that into "bought, never used" next to "used, never bought".
-    """
+    """Otherwise a pick and its uses show as two unrelated rows."""
     science = generals_powers.resolve(science_id, faction)
     assert science is not None
     assert science.family == generals_powers.pretty_power_name(activation)
@@ -236,12 +212,7 @@ def _activation(player: str, name: str, frame: int) -> BodyChunk:
 
 
 def test_a_science_bought_once_is_counted_once() -> None:
-    """The order stream repeats a purchase; the game does not.
-
-    A player clicking an already-bought button still emits the order, so
-    counting orders would report Artillery Barrage taken three times in one
-    game and push a pick *rate* above 1.
-    """
+    """Clicking an already-bought button repeats the order."""
     replay = _replay(
         [Slot("Alice", "FactionChinaTankGeneral", {})],
         [_purchase("Alice", 36, 60)] * 3,
@@ -267,11 +238,7 @@ def test_separate_levels_are_separate_picks() -> None:
 
 
 def test_unit_abilities_are_not_generals_powers() -> None:
-    """A Ranger capturing a building is a unit's button, not a generals point.
-
-    The general-prefixed spellings are the trap: testing the raw name for a
-    `SpecialAbility` prefix lets every `Demo_SpecialAbility...` through.
-    """
+    """`Demo_SpecialAbility...` must be excluded too, despite its prefix."""
     replay = _replay(
         [
             Slot(
@@ -331,13 +298,7 @@ def test_counts_survive_a_replay_with_no_body_stream() -> None:
 
 
 def test_the_cached_projection_stores_ids_not_names() -> None:
-    """Names are a property of the game's science list, not of a match.
-
-    Resolving at read time is what makes identifying an unknown science a
-    one-line table edit instead of a DETAILS_VERSION bump and a re-derivation
-    of every cached match. A `name`/`family` field creeping back onto the
-    stored shape silently gives that up, so assert the shape directly.
-    """
+    """Names resolve at read time, so fixing one needs no re-derivation."""
     stored = set(MatchPowers.model_json_schema()["$defs"]["PowerPick"]["properties"])
     assert stored == {"atMinute", "scienceId"}
 
@@ -393,13 +354,7 @@ def _match(*slot_specs: tuple[str, str, list[int], dict[str, int]]) -> MatchPowe
 
 
 def test_the_picker_roster_is_the_canonical_player_set() -> None:
-    """Only names the rest of the app treats as players, most games first.
-
-    `player_stats.most_common_colors` builds identity colors from the same set,
-    so the picker offers exactly the people who have one. A guest or an
-    unresolved alias is not someone whose habits you compare - but their games
-    still count toward the baseline, which is "everyone else on this general".
-    """
+    """The known players, most games first; guests still count in the baseline."""
     index = _index(
         *[
             _match(
@@ -426,11 +381,7 @@ def test_taking_every_level_is_still_one_pick() -> None:
 
 
 def test_the_baseline_leaves_the_player_out_of_their_own_comparison() -> None:
-    """With a roster this small, self-inclusion flattens the signal.
-
-    Alice takes Artillery Barrage every game and nobody else ever does. Her
-    baseline has to read 0%, not "0% diluted by her own three games".
-    """
+    """Only Alice takes Artillery Barrage, so her baseline must read 0%."""
     matches = [
         _match(
             ("Alice", "FactionChinaTankGeneral", [36], {}),
@@ -459,12 +410,7 @@ def test_a_pick_rate_never_exceeds_one() -> None:
 
 
 def test_a_building_granted_power_is_marked_unpurchasable() -> None:
-    """Spy Satellite has usage but can never have a pick rate.
-
-    Observed, not hardcoded: a power that appears in the corpus only as an
-    activation is one no generals point buys, and rendering it as a 0% pick
-    rate would read as a choice nobody makes rather than one nobody has.
-    """
+    """Spy Satellite is only ever used, never bought, so it has no pick rate."""
     matches = [
         _match(
             (
@@ -486,12 +432,7 @@ def test_a_building_granted_power_is_marked_unpurchasable() -> None:
 
 
 def test_a_power_only_the_group_uses_still_gets_a_row() -> None:
-    """ "Everyone else sweeps with the satellite and you never do" is a finding.
-
-    A building-granted power has no pick rate, so the only way it can surface
-    is its usage - and filtering untouched rows on pick rate alone dropped it
-    off the page entirely.
-    """
+    """ "Everyone else uses it and you never do" is worth showing."""
     matches = [
         _match(
             ("Alice", "FactionAmerica", [14], {}),

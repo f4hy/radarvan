@@ -1,15 +1,7 @@
-"""Fit, evaluate and export the equal-skill composition/map model.
-
-Penalties are tuned by cross-validation over game nights (generals are always
-assigned at random, so these effects are treated as stationary), then scored on
-chronological outer cuts where each fit sees only games before its cut. The exported artifact holds the
-full-data fit plus game-night block-bootstrap replicates, general-level tables
-only: player strengths are a training nuisance and never leave this script.
-
-Usage::
-
-    uv run python -m ml.scenario_train ml/data/snapshot-YYYYMMDD.jsonl.gz
-"""
+"""Fit, evaluate and export the equal-skill composition/map model."""
+# Usage: uv run python -m ml.scenario_train <snapshot>
+# Tuned by cross-validation over game nights, scored on chronological cuts. Player
+# strengths never leave this script.
 
 from __future__ import annotations
 
@@ -38,10 +30,8 @@ DEFAULT_OUT = REPO_ROOT / "ml_scenario" / "scenario_model.json"
 ARTIFACT_VERSION = 1
 
 CV_FOLDS = 10
-# Grids run strongest-first and a change must strictly improve, so ties keep the
-# more heavily shrunk model. Blocks are never switched off: a block the data
-# can't support ends up near zero with its bootstrap spread intact, rather than
-# claiming an exact zero.
+# Strongest first, and a change must strictly improve, so ties stay more shrunk.
+# Unsupported blocks shrink toward zero but keep their spread.
 TUNE_TOL = 1e-5
 OUTER_CUTS = (0.78, 0.86, 0.93)
 BLOCK_FRAC = 0.07

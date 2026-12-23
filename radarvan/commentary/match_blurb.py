@@ -1,8 +1,4 @@
-"""LLM-written caption for the night's most interesting matches.
-
-Only the nightly job and the ops endpoint generate; the read path attaches a
-stored blurb or shows none.
-"""
+"""LLM caption for the night's most interesting matches; reads never generate one."""
 
 from __future__ import annotations
 
@@ -99,11 +95,8 @@ async def generate_night_blurbs(
     force: bool = False,
     max_calls: int | None = None,
 ) -> list[int]:
-    """Caption up to ``max_calls`` of ``uncaptioned`` and return the ids paid for.
-
-    Each blurb is stored as it is written; a provider error propagates, keeping
-    what was already paid for.
-    """
+    """Caption up to `max_calls` of `uncaptioned` and return the ids paid for."""
+    # Each blurb is stored as written, so a provider error keeps what was paid for.
     generated: list[int] = []
     async with generation_lock:
         for pick in uncaptioned(night_games, blurbs, force=force)[:max_calls]:

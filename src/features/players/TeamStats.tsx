@@ -67,10 +67,8 @@ function TeamRow(props: { team: TeamRecord }) {
 }
 
 function TeamSizeTab(props: { group: TeamSizeGroup }) {
-  // Ranked by the Wilson lower bound rather than the raw rate, so a 4-0 duo
-  // no longer outranks a 20-8 one — matching how the row's own bar is faded.
-  // Keyed once per team rather than twice per comparison: the bound costs a
-  // sqrt and an object, and this list runs to ~80 teams.
+  // Ranked by the Wilson lower bound, so 4-0 doesn't outrank 20-8. The key is
+  // computed once per team, not per comparison.
   const sorted = React.useMemo(
     () =>
       props.group.teams
@@ -97,10 +95,8 @@ function TeamSizeTab(props: { group: TeamSizeGroup }) {
 }
 
 export default function DisplayTeamStats() {
-  // 2v2 is the common case and so the default, but the size named here may not
-  // be one the data has. The Tabs value below is taken from the group that was
-  // actually resolved, never from this, so an absent size selects no tab rather
-  // than pointing at one that isn't there.
+  // 2v2 is the default, but the data may not have it. The Tabs value comes from
+  // the group actually found, never from this.
   const [tab, setTab] = useUrlNumber("size", 2)
   const query = useQuery(getTeamStatsApiTeamStatsGetOptions())
 

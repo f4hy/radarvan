@@ -49,12 +49,10 @@ function getMapImageApiUrl(mapname: string) {
   return `${import.meta.env.BASE_URL}api/map_image/${encodeURIComponent(mapname)}`
 }
 
-/** The map's image on its own, at list-row size.
- *
- * `GameMap` below is the full article - overlay dots, supply tooltip, a 300px
- * floor - which is the wrong thing to put in a row of eighty collapsed
- * accordions. This is just the picture, lazily loaded, so a list of map names
- * is recognisable at a glance without eighty overlay fetches behind it. */
+/**
+ * The map's image alone, lazily loaded, for list rows. `GameMap` is the full
+ * version, with overlay dots and supplies.
+ */
 export function MapThumbnail(props: { mapname: string; size?: number }) {
   const [failed, setFailed] = React.useState(false)
   const size = props.size ?? 44
@@ -99,15 +97,8 @@ export function MapThumbnail(props: { mapname: string; size?: number }) {
 }
 
 /**
- * One map's geometry and supply data.
- *
- * This used to carry its own `mapDataResolved` / `mapDataInFlight` pair to
- * cache resolved payloads and deduplicate concurrent requests — a map thumbnail
- * appears in lists of eighty rows, and the same map repeats. The query client
- * does both, keyed on the map name, so the hand-rolled pair is gone.
- *
- * Map data is immutable in practice (it changes only when someone uploads a new
- * map file), so it is worth holding far longer than the corpus default.
+ * One map's geometry and supplies. It changes only when someone uploads a new
+ * map file, so it is cached far longer than other data.
  */
 const MAP_DATA_STALE_MS = 60 * 60_000
 
@@ -241,11 +232,9 @@ export default function GameMap(props: {
             sx={{
               position: "relative",
               lineHeight: 0,
-              // Holds the card's height while the image is still in flight, so
-              // a list of matches doesn't reflow as each map lands. Not an
-              // aspect-ratio box on purpose: the overlay dots below are
-              // positioned as a percentage of *this* element, so forcing a
-              // ratio that differs from the image's own would move every dot.
+              // Holds the height while the image loads, so lists don't jump.
+              // Not an aspect-ratio box: the dots are placed as percentages of
+              // this element.
               minHeight: MAP_FLOOR,
             }}
           >
@@ -253,9 +242,7 @@ export default function GameMap(props: {
               src={mapUrl}
               alt={`Map: ${mapname}`}
               onError={() => setImgError(true)}
-              // The landing page renders one of these per match; without this
-              // an expanded game night fires a dozen full-size image requests
-              // at once, all above the fold or not.
+              // Lazy, because a game night renders a dozen of these.
               loading="lazy"
               decoding="async"
               style={{ width: "100%", height: "auto", display: "block" }}

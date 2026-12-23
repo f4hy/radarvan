@@ -8,16 +8,8 @@ import { selectedTintSx } from "../lib/theme"
 import { indicatorSx, useSlidingIndicator } from "../lib/useSlidingIndicator"
 
 /**
- * The game-format filter, in one place.
- *
- * Six pages offered this control and it read three different ways: two pages
- * hand-rolled an identical label-plus-group into their `Page` actions slot,
- * three rendered a bare group with no label, and one used an `h6` "Game
- * Format:" heading. The `Page` actions slot should receive a component, not a
- * markup pattern for each page to re-type.
- *
- * `options` stays a parameter because the sets genuinely differ — Player Stats
- * leads with "Team" (everything but 1v1), Player Synergy offers its own spread.
+ * The game-format filter for a page's actions slot. `options` varies because
+ * pages offer different sets.
  */
 export const ALL_FORMATS = ["All", "1v1", "2v2", "3v3", "4v4"] as const
 

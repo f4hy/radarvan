@@ -1,28 +1,7 @@
-"""Reparse every match through cncstats.
-
-Run this after a cncstats bugfix/update that requires refreshing already-parsed
-data. Reparses one canonical replay per match (see ``_pick_canonical``) and
-writes the resulting JSON + DB rows in place.
-
-Reparsing is one cncstats HTTP round-trip per replay, so this runs them
-concurrently - bounded by ``--max-concurrent`` (default 30, and capped there)
-so we don't hammer the cncstats service. Concurrency is only across distinct
-matches: ``MatchRepo.update_match`` clears a match's players and re-inserts
-them, so two overlapping reparses of the *same* match_id (e.g. a game with
-several independently-uploaded replay files) can race - each transaction
-deletes-then-reinserts, and interleaved commits leave duplicate MatchPlayer
-rows behind. Deduping to one replay per match_id sidesteps that; re-running
-this script also self-heals any match already left with duplicates, since the
-single reparse clears the whole (bloated) player collection before rebuilding
-it clean.
-
-Usage:
-    uv run python -m scripts.reparse_all_replays [--max-concurrent N] [--limit N]
-
-Note: this talks directly to the database, not the running API server, so it
-won't clear that process's in-memory caches. If radarvan is running against
-the same database, hit ``POST /api/clear_details_cache/`` afterwards.
-"""
+"""Reparse every match through cncstats, after a change there."""
+# Usage: uv run python -m scripts.reparse_all_replays [--max-concurrent N] [--limit N]
+# One replay per match_id: overlapping reparses of one match leave duplicate players.
+# Bypasses the API server, so POST /api/clear_details_cache/ afterwards.
 
 import argparse
 import asyncio
@@ -42,12 +21,7 @@ MAX_CONCURRENT = 30
 
 
 def _pick_canonical(rows: list[ParsedReplayJson]) -> list[ParsedReplayJson]:
-    """One row per match_id, preferring the same row `get_replay_json_by_match_id` would.
-
-    Multiple ParsedReplayJson rows can share a match_id (e.g. the same game
-    captured independently by several players' clients). Only one may ever be
-    reparsed per match_id - see the module docstring for why.
-    """
+    """One row per match_id, the same one `get_replay_json_by_match_id` prefers."""
     best: dict[int, ParsedReplayJson] = {}
     best_key: dict[int, tuple[bool, int]] = {}
     for row in rows:
@@ -65,8 +39,7 @@ async def reparse_all(
         candidates = _pick_canonical(replay_manager.list_jsons())
         if limit is not None:
             candidates = candidates[:limit]
-        # Extract plain values while the session is still open - rows become
-        # detached (and lazy attribute access raises) once the `with` exits.
+        # Extract plain values while the session is open; attribute access fails later.
         work_items = [matches.ReparseInputs.from_row(row) for row in candidates]
     tqdm.write(f"Reparsing {len(work_items)} matches (max_concurrent={max_concurrent})")
 
@@ -81,10 +54,8 @@ async def reparse_all(
             except Exception:
                 failed_match_ids.append(item.match_id)
 
-    # A bare `asyncio.to_thread` would share the default executor (capped at
-    # min(32, cpu_count+4)), so `max_concurrent` wouldn't actually bound
-    # in-flight cncstats calls at 30 on most machines - size our own executor
-    # instead so the semaphore's limit is the real one.
+    # Our own executor: the default one's size would cap concurrency below
+    # `max_concurrent`.
     loop = asyncio.get_running_loop()
     with ThreadPoolExecutor(max_workers=max_concurrent) as executor:
         semaphore = asyncio.Semaphore(max_concurrent)
@@ -133,10 +104,8 @@ def main() -> None:
         raise RuntimeError("DATABASE_URL environment variable is not set")
 
     configure_logging(dev=True)
-    # Bulk-reparse generates a log line (or several) per replay across radarvan's
-    # own logging and its dependencies; disable it all so tqdm's progress bar is
-    # the only thing on the terminal. Failures are still tracked and summarized
-    # after the bar completes.
+    # Silence all logging so only tqdm's progress bar shows. Failures are summarized at
+    # the end.
     logging.disable(logging.CRITICAL)
     db_manager = DatabaseManager(constring)
     asyncio.run(reparse_all(db_manager, args.max_concurrent, args.limit))

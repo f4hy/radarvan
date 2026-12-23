@@ -1,9 +1,5 @@
-// Admin actions driven from the UI. Same-origin fetch so the session cookie
-// authenticates the caller: the server gates these on a logged-in admin
-// (dependencies=ADMIN_LOGIN for the reparse button, OPS_ADMIN for everything
-// the Admin panel runs), not on an API key. The generated client can't be used
-// here — it points at an absolute base URL, which is cross-origin in dev and so
-// never sends the cookie.
+// Same-origin fetch for admin actions, so the session cookie authenticates the
+// caller. The server gates these on a logged-in admin, not an API key.
 
 import type { MatchInfo } from "../../api/types.gen"
 

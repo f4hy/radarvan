@@ -1,16 +1,7 @@
-// Operational control panel: one button per admin task (scrape, reparse,
-// backfill, recompute, override, delete).
-//
-// Everything here goes through `adminApi.adminRequest` — a same-origin fetch so
-// the session cookie rides along. The backend gates each route on
-// `dependencies=OPS_ADMIN`, so this page is *not* the
-// security boundary; hiding it from non-admins is presentation only.
-//
-// Tasks are data, not JSX: add an entry to SECTIONS and it renders, validates,
-// runs, and reports like the rest. A task whose effect cannot be taken back -
-// it rewrites or destroys stored data, or it bills an LLM call - sets
-// `confirmWord`, which arms its button only once the operator has typed that
-// exact string, and `confirmLabel` to say which kind it is.
+// One button per admin task. Tasks are data: add one to SECTIONS. The backend
+// gates each route (OPS_ADMIN); hiding this page is not security. A task that
+// can't be undone or that bills an LLM call needs `confirmWord`, and a
+// `confirmLabel` saying which.
 
 import * as React from "react"
 import Alert from "@mui/material/Alert"

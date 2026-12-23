@@ -1,10 +1,4 @@
-"""Single Anthropic client for LLM-generated content (pre-game matchup
-commentary, see ``matchup_commentary.py``).
-
-Get the process-wide instance via the ``anthropic_client()`` factory - it is
-``@cache``d so one client (and its connection pool) is reused for the
-lifetime of the process, same pattern as ``cncstats_client()``.
-"""
+"""The one Anthropic client; get it from `anthropic_client()`."""
 
 from __future__ import annotations
 

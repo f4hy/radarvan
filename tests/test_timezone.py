@@ -1,13 +1,4 @@
-"""Timezone handling for match timestamps and 'game night' grouping.
-
-Guards two invariants introduced when fixing the matches-page time display:
-
-1. Match timestamps are tz-aware UTC end-to-end, so the API serializes an
-   offset and clients render in the viewer's local zone (not a hard-coded one).
-2. ``game_night_date`` groups a match onto the *evening it was played* in US
-   Eastern, rolling the day boundary forward ~5am local so late-night sessions
-   (running past midnight into the early morning) stay on the prior night.
-"""
+"""Timestamps are aware UTC; game nights follow US Eastern, rolling over at 5am."""
 
 import datetime
 import json
@@ -79,8 +70,7 @@ class TestGameNightDate:
         )
 
     def test_grouping_uses_eastern_not_utc(self) -> None:
-        # 2026-05-28T03:21:03Z is May 27 *evening* (23:21) in Eastern — grouping
-        # on the raw UTC date would wrongly land it on the 28th.
+        # 03:21 UTC on the 28th is the evening of the 27th in Eastern.
         assert game_night_date(EXAMPLE_UTC.timestamp()) == EXAMPLE_GAME_NIGHT
 
     def test_accepts_int_and_float(self) -> None:
@@ -93,13 +83,10 @@ class TestGameNightDate:
 
 
 class TestGameNightDateOf:
-    """game_night_date_of is what the bracket exposes to the frontend so a
-    match popup can look up the games actually played for it - the raw UTC
-    date of scheduled_at is the wrong day for any evening start."""
+    """The bracket finds a match's games by this date, not by the raw UTC one."""
 
     def test_evening_start_is_the_previous_utc_day(self) -> None:
-        # A real case: WB1 scheduled 2026-08-08T00:05Z is 8:05pm Eastern on
-        # the 7th, and its games are stored under the 7th.
+        # 00:05 UTC on the 8th is 8:05pm Eastern on the 7th.
         when = datetime.datetime(2026, 8, 8, 0, 5, tzinfo=datetime.UTC)
         assert when.date() == datetime.date(2026, 8, 8), "precondition"
         assert game_night_date_of(when) == datetime.date(2026, 8, 7)

@@ -1,5 +1,4 @@
-"""Top-N leaderboard statistics (streaks, APM, kills, money, …) computed across
-matches."""
+"""Top-N records (streaks, APM, kills, money, ...) across matches."""
 
 import asyncio
 from collections import Counter, defaultdict
@@ -31,16 +30,8 @@ logger = structlog.get_logger(__name__)
 
 
 def holds_records(resolved_name: str) -> bool:
-    """True if a resolved name is eligible to hold a record.
-
-    A membership test against the known *humans* rather than a blocklist,
-    because both things it has to reject are open-ended. AI slots: a
-    name-based blocklist of one ("HardArmy") let "Tactical AI" take "Worst
-    Record (30d)". Strangers: scraped pickup games pass the competitive filter
-    as long as each team has one group member, and two passers-by held
-    "Highest APM" and "Fastest to Rank 5". A canonical name outside
-    ``HUMAN_NAMES`` is one or the other.
-    """
+    """Whether a resolved name may hold a record: known humans only."""
+    # An allowlist, because AI names and strangers in pickup games are both open-ended.
     return resolved_name in HUMAN_NAMES
 
 
@@ -164,14 +155,8 @@ async def load_many_superlative_data(
     max_concurrent: int = 2,
     chunk_size: int = 10,
 ) -> list[SuperlativeData]:
-    """Load reduced superlative data for many matches in parallel.
-
-    Each match is loaded as full MatchDetails, immediately converted to the smaller
-    SuperlativeData, and the full details discarded - keeping peak memory low.
-
-    Processed in chunks of chunk_size to bound the number of coroutines scheduled at
-    once and give Python's GC a chance to release completed batches between chunks.
-    """
+    """Load reduced superlative data for many matches in parallel."""
+    # Discards each match's details once reduced, and works in chunks, to bound memory.
     # Imported here to break a cycle: match_details depends on this module's
     # SuperlativeData type, and we depend on it for the DB-bound loader.
     from .match_details import load_match_details_threadsafe
@@ -261,11 +246,7 @@ def get_match_duration_extremes(
 
 
 class ResolvedFirstBlood(NamedTuple):
-    """One match's first-blood event with its attacker already alias-resolved.
-
-    Resolving scans the match's player list, so it happens once per match here
-    rather than at each of the four places below that need the name.
-    """
+    """One match's first blood, with its attacker already alias-resolved."""
 
     data: SuperlativeData
     event: FirstBlood
@@ -277,8 +258,7 @@ def _resolved_first_bloods(
     details: list[SuperlativeData],
     pick: Callable[[SuperlativeData], FirstBlood | None],
 ) -> list[ResolvedFirstBlood]:
-    """Every match's first blood (unit or building, per ``pick``), attacker
-    resolved, excluded players dropped."""
+    """Every match's first blood per `pick`, without excluded players."""
     out: list[ResolvedFirstBlood] = []
     for d in details:
         event = pick(d)
@@ -322,12 +302,7 @@ def _extend_streaks(
 
 
 def get_win_streak_stats(games: list[MatchInfo], computed_at: date) -> list[Statistic]:
-    """Longest win streak, longest active streak, and longest losing streak.
-
-    One pass keeps all three: a result that extends the win run is the same
-    result that ends the loss run, so they can't be computed independently
-    without walking the corpus twice.
-    """
+    """Longest win streak, active streak and losing streak, in one pass."""
     sorted_games = sorted(
         (g for g in games if not g.incomplete), key=lambda g: g.timestamp
     )
@@ -337,8 +312,7 @@ def get_win_streak_stats(games: list[MatchInfo], computed_at: date) -> list[Stat
     best_loss: dict[str, StreakRecord] = {}
     for game in sorted_games:
         game_date = game.date
-        # Competitors only: a spectator's slot has won=False, so watching a
-        # game used to book a loss against whoever was casting it.
+        # Competitors only: a spectator has won=False, which would count as a loss.
         for player in game.roster().competitors:
             name = resolve_player_name(player.name, player.color)
             if not holds_records(name):
@@ -448,12 +422,7 @@ MIN_DUO_GAMES = 20
 
 
 def get_attendance_stats(games: list[MatchInfo], computed_at: date) -> list[Statistic]:
-    """Who turns up most, and the best undefeated game night anyone has had.
-
-    ``MatchInfo.date`` is already the game-night date (``utils.game_night_date``
-    rolls over at 5am Eastern), so a run that ends at 1am counts toward the
-    evening it started.
-    """
+    """Who turns up most, and the best undefeated game night."""
     played: Counter[str] = Counter()
     per_night: dict[tuple[str, date], list[bool]] = defaultdict(list)
     for g in games:
@@ -496,12 +465,7 @@ def get_attendance_stats(games: list[MatchInfo], computed_at: date) -> list[Stat
 
 
 def get_duo_stats(games: list[MatchInfo], computed_at: date) -> list[Statistic]:
-    """The teammate pairing with the best raw record together.
-
-    Raw wins and losses, not ``player_synergy`` - synergy asks whether a pair
-    beats the sum of its parts, which is a different (and less quotable)
-    question than who wins most when they are on the same side.
-    """
+    """The teammate pair with the best raw record; not `player_synergy`."""
     pair_results: dict[tuple[str, str], list[bool]] = defaultdict(list)
     for g in games:
         by_team: dict[int, list[tuple[str, bool]]] = defaultdict(list)
@@ -535,11 +499,8 @@ def get_duo_stats(games: list[MatchInfo], computed_at: date) -> list[Statistic]:
 
 
 def get_upset_stats(upsets: list[GameUpset], computed_at: date) -> list[Statistic]:
-    """The unlikeliest win the rating model has ever been shown.
-
-    ``upsets`` arrives sorted by surprise, so the head is the record. The
-    probability shown is the *winners'* pre-game chance.
-    """
+    """The unlikeliest win, with the winners' pre-game chance."""
+    # `upsets` arrives sorted by surprise.
     if not upsets:
         return []
     top = upsets[0]
@@ -558,10 +519,8 @@ def get_upset_stats(upsets: list[GameUpset], computed_at: date) -> list[Statisti
 def get_comeback_stats(
     details: list[SuperlativeData], computed_at: date
 ) -> list[Statistic]:
-    """The deepest hole anyone won from, from the sequence model's curve.
-
-    Names both sides: the biggest choke is this same match, not a second record.
-    """
+    """The deepest hole anyone won from, by the win-probability curve."""
+    # Names both sides, because the biggest choke is the same match.
     candidates = [
         (d, d.winner_min_win_prob)
         for d in details
@@ -767,11 +726,8 @@ def get_activity_stats(
     details: list[SuperlativeData],
     computed_at: date,
 ) -> list[Statistic]:
-    """Most units killed, buildings destroyed, and upgrades by one player in one match.
-
-    There is no XP counterpart: XP caps at 5,000 per player, so the "record"
-    is a tie between every game in which everyone reached it.
-    """
+    """Most units killed, buildings destroyed and upgrades in one match."""
+    # No XP record: it caps at 5,000, so everyone would tie.
     records = [
         ("💀 Most Units Killed in a Match", lambda d: d.player_units_killed),
         ("🏚️ Most Buildings Destroyed in a Match", lambda d: d.player_buildings_killed),
@@ -867,12 +823,7 @@ def _hunted_occurrences(
     match_info_by_id: dict[int, MatchInfo],
     details: list[SuperlativeData],
 ) -> list[HuntedOccurrence]:
-    """Every (player, match) pair where the player went hunted.
-
-    One entry per player per match - `time_to_hunted` only holds each player's
-    *first* hunted flip - so a player who gets hunted, rebuilds a dozer, and
-    gets hunted again still counts once.
-    """
+    """Every (player, match) where the player went hunted, once per match."""
     out: list[HuntedOccurrence] = []
     for d in details:
         for raw_name, minute in d.time_to_hunted.items():
@@ -888,12 +839,7 @@ def get_hunted_stats(
     details: list[SuperlativeData],
     computed_at: date,
 ) -> list[Statistic]:
-    """Who gets production-locked most often.
-
-    "Hunted" is the engine state a player enters when they have no dozer or
-    worker left and no way to produce one: they can still fight with what they
-    have but cannot rebuild, which is usually decisive in a 1v1.
-    """
+    """Who most often runs out of dozers with no way to build one."""
     occurrences = _hunted_occurrences(match_info_by_id, details)
     if not occurrences:
         return []
@@ -919,12 +865,8 @@ def get_superweapon_stats(
     details: list[SuperlativeData],
     computed_at: date,
 ) -> list[Statistic]:
-    """Base-superweapon launches: most in one match, and the earliest ever.
-
-    Only the three base-bound superweapons count - see
-    ``timeline_events.BASE_SUPERWEAPON_LAUNCHES``. Roughly half the corpus
-    carries any, so both records come from the half that does.
-    """
+    """Most base-superweapon launches in one match, and the earliest ever."""
+    # Only `BASE_SUPERWEAPON_LAUNCHES`; about half of matches have any.
     most: PlayerMatchRecord | None = None
     earliest: tuple[SuperlativeData, str, SuperweaponLaunch] | None = None
     for d in details:
@@ -1009,11 +951,8 @@ def get_xp_rate_stats(
     details: list[SuperlativeData],
     computed_at: date,
 ) -> list[Statistic]:
-    """Player with the highest XP-per-minute rate across all matches.
-
-    Eligibility requires at least MIN_GAMES games and a meaningful total play
-    time so one fluky short match can't take the top.
-    """
+    """The highest XP-per-minute across all matches."""
+    # Needs MIN_GAMES and enough play time, so one short match can't win.
     MIN_GAMES = 5
     MIN_MINUTES = 30.0
     totals: dict[str, _XpTotals] = {}
@@ -1049,11 +988,7 @@ def get_xp_rate_stats(
     ]
 
 
-# A win short enough to be a rage-quit says nothing about efficiency. Every
-# efficiency record was one before this floor existed: "Fewest Units to Win"
-# was 2 units in the same match as "⚡ Shortest 4v4" (2m01s), and "Fewest
-# Buildings to Win" was 3 in a 3m36s game. Ten minutes is past the point where
-# the loser is still choosing to play.
+# A shorter win is often a rage-quit, which says nothing about efficiency.
 MIN_EFFICIENCY_MINUTES = 10.0
 
 
@@ -1062,10 +997,7 @@ def get_efficiency_stats(
     details: list[SuperlativeData],
     computed_at: date,
 ) -> list[Statistic]:
-    """Winning player records: fewest units, fewest buildings, least money spent.
-
-    Restricted to complete wins of at least ``MIN_EFFICIENCY_MINUTES``.
-    """
+    """Fewest units, fewest buildings and least money spent in a complete win."""
     best_units: PlayerMatchRecord | None = None
     best_buildings: PlayerMatchRecord | None = None
     best_money: PlayerMatchRecord | None = None
@@ -1134,13 +1066,8 @@ def get_money_stats(
     details: list[SuperlativeData],
     computed_at: date,
 ) -> list[Statistic]:
-    """Most money one player spent in one match.
-
-    There is deliberately no "least spent" counterpart: it read $12,200 across
-    a 42-minute 2v2, which is not a frugal game but a replay whose per-player
-    `moneySpent` never populated. A floor can't separate the two, so the
-    minimum is measuring data coverage rather than play.
-    """
+    """Most money one player spent in one match."""
+    # No "least spent": the low values are replays where `moneySpent` is missing.
     best = _best_player_in_match(
         details, lambda d: {ps.name: ps.money_spent for ps in d.player_summary}
     )
@@ -1161,12 +1088,7 @@ def get_player_money_stats(
     details: list[SuperlativeData],
     computed_at: date,
 ) -> list[Statistic]:
-    """Top 3 players by career money collected.
-
-    Career money *spent* used to get its own podium beside this one and always
-    named the same three players in the same order - you spend what you
-    collect, so the two rank identically. One podium says everything both did.
-    """
+    """Top 3 players by career money collected; spending ranks the same."""
     player_collected: Counter[str] = Counter()
 
     for d in details:
@@ -1293,14 +1215,8 @@ def get_superlatives(
     details: list[SuperlativeData] | None = None,
     ratings: RatingsAndCounts | None = None,
 ) -> SuperlativeComputation:
-    """Every record, from the corpus plus whatever derived inputs are available.
-
-    ``ratings`` carries both things the rating pass already computed that a
-    record needs (30-day deltas and the upset list); recomputing either here
-    would mean a second pass over the corpus. Note that ``ordinal_high`` /
-    ``ordinal_low`` are deliberately *not* read - see the rating-privacy note
-    in CLAUDE.md.
-    """
+    """Every record, from the corpus plus whatever derived inputs are available."""
+    # Never read `ordinal_high`/`ordinal_low`: rating levels are private.
     computed_at = datetime.now(UTC).date()
     match_info_by_id = {g.id: g for g in games}
 

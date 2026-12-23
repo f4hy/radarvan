@@ -1,9 +1,4 @@
-"""Reading the win-probability curve from the winners' side.
-
-The curve is jumpy and snaps to ~100% on its last bucket, so the pinned
-behaviour is what each measure ignores: jitter around even odds, slow drifts,
-and rises too small to be anything but the model catching up to its prior.
-"""
+"""Reading the win curve: jitter, slow drifts and small rises don't count."""
 
 import pytest
 

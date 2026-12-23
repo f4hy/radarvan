@@ -62,8 +62,7 @@ function SearchBox(props: {
 }) {
   const navigate = useNavigate()
   const [input, setInput] = React.useState("")
-  // The player list is only fetched once someone reaches for the box, so a
-  // visitor who never searches doesn't pay a request on every page load.
+  // Fetched only once someone uses the box.
   const [wanted, setWanted] = React.useState(props.autoFocus ?? false)
   const playersQuery = useQuery({
     ...getEligiblePlayersApiPlayerProfileEligiblePlayersGetOptions(),

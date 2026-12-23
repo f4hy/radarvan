@@ -1,21 +1,5 @@
-"""System-prompt text for the once-a-night, LLM-written game-night recap.
-
-The third of the package's guideline strings, and the only one about team
-games. ``commentary_prompts.GUIDELINES`` previews a 1v1 set from lifetime
-data; ``summary_prompts.RECAP_GUIDELINES`` retells a finished 1v1 set game by
-game; this one retells a whole evening - a dozen team games with rotating
-auto-balanced teams - where the story is the night rather than any one match.
-
-Kept as its own string rather than a mode flag on the set recap for the same
-reason those two are separate: the shape of the output differs (an evening
-gets paragraphs about the evening, not one paragraph per game), and so does
-the hardest rule - a team-game night is where the group's skill ratings are
-most tempting to reach for, and they are never allowed out (see the ratings
-note in CLAUDE.md).
-
-Same discipline as the other two: domain/rule content only, no per-call
-interpolation (that's ``night_summary.build_user_message``'s job).
-"""
+"""System prompt for the once-a-night recap: the story of the evening, not each game."""
+# Rules only; `night_summary.build_user_message` adds the data.
 
 from __future__ import annotations
 

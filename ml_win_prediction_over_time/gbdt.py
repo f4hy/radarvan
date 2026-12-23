@@ -1,17 +1,7 @@
-"""The gradient-boosted half of the served model, and its ONNX export.
-
-Trees on the current standardized row plus its change over the last one and two
-minutes (``features.with_deltas``). On its own it ties the GRU; averaged with it
-the rolling evaluation improves by ~0.02 log-loss, because the GRU is better in
-the opening minutes (it passes the prior through smoothly) and the trees are
-better mid-game. ``winprob_inference`` serves the average.
-
-Usage::
-
-    .venv-ml/bin/python -m ml_win_prediction_over_time.gbdt <split_dir>
-
-Writes ``<split_dir>/gbdt.onnx``; ``export`` deploys it next to the GRU.
-"""
+"""The gradient-boosted half of the served model, and its ONNX export."""
+# Usage: .venv-ml/bin/python -m ml_win_prediction_over_time.gbdt <split_dir>
+# Averaged with the GRU because each is better at a different time: the GRU early, the
+# trees mid-game.
 
 from __future__ import annotations
 

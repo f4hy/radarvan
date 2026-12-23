@@ -49,11 +49,10 @@ class PlayerSkill(BaseModel):
 
 
 class PlayerSynergy(BaseModel):
-    """A pair's wins together minus the rating model's pregame expectation.
+    """A pair's wins together minus the rating model's expectation."""
 
-    ``solo_a``/``solo_b`` are each player's per-game excess without the other.
-    See ``SYNERGY_METHODOLOGY.md``.
-    """
+    # `solo_a`/`solo_b` are per-game excess without the other. See
+    # SYNERGY_METHODOLOGY.md.
 
     model_config = _FROM_ATTRIBUTES
 
@@ -77,11 +76,7 @@ class PlayerRatingDailyChange(BaseModel):
 
 
 class RatingUpset(BaseModel):
-    """A game where the rating model's favored team lost.
-
-    Win probabilities are the model's pre-game prediction for each team using the
-    converged ratings; ``surprise`` is the favorite's edge over the actual winner.
-    """
+    """A game the rating model's favorite lost; `surprise` is the favorite's edge."""
 
     model_config = _FROM_ATTRIBUTES
 

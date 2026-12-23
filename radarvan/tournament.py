@@ -1,5 +1,4 @@
-"""Tournament results and reporting - groups matches into tournaments, computes matchup
-outcomes, and derives tournament-scoped statistics (faction/unit/APM/time records)."""
+"""Tournament results and reports."""
 
 import statistics
 from collections import Counter
@@ -50,11 +49,8 @@ TOURNAMENTS = [
 
 TOURNAMENT_MAP = {t.name: t for t in TOURNAMENTS}
 
-# Matches the detector will keep finding but that didn't count. Seeded into
-# `tournament_games` as excluded links on every sync, so a rebuilt database
-# reaches the same answer as this one - a tombstone written by hand exists
-# only in whichever DB it was written in. Admin exclusions made through the
-# UI are stored the same way and are not listed here.
+# Matches the detector finds but that didn't count. Kept in code so a rebuilt database
+# excludes them too; exclusions made in the UI aren't listed here.
 KNOWN_EXCLUSIONS: dict[str, set[int]] = {
     # Warmup played inside the tournament window between two of its teams.
     "2025_2v2_tournament": {437356734},
@@ -76,10 +72,8 @@ def is_tournament_game(match_info: MatchInfo) -> str | None:
         return None
     if match_info.composition and not match_info.composition.is_team_game:
         return None
-    # The game-night date (already Eastern with the 5am rollover), not the raw
-    # UTC calendar date: anything played after 8pm Eastern is already the next
-    # UTC day, so a game on the tournament's final evening fell outside the
-    # window. Same reason tournament_membership matches brackets on MatchInfo.date.
+    # The game-night date, not the UTC one: games after 8pm Eastern are already the next
+    # UTC day.
     gamedate = match_info.date
     team_map: defaultdict[Team, set[str]] = defaultdict(set)
     for p in match_info.roster().participants:
@@ -101,15 +95,7 @@ def is_tournament_game(match_info: MatchInfo) -> str | None:
 
 
 def tournament_games(matches: list[MatchInfo]) -> dict[str, list[MatchInfo]]:
-    """For each tournament, the matches that counted toward it.
-
-    Reads the persisted membership on each match (the ``tournament_games``
-    link table, surfaced as ``MatchInfo.tournament``) rather than re-deriving
-    it. ``is_tournament_game`` is still the rule that *proposes* those links -
-    see ``tournament_membership`` - but it is no longer the live read path, so
-    an admin's correction is honoured here too. The warmup game that used to
-    be skipped by a hard-coded match id is now simply an excluded link.
-    """
+    """For each tournament, the matches linked to it, admin corrections included."""
     games: dict[str, list[MatchInfo]] = defaultdict(list)
     for m in matches:
         if m.tournament is not None:
@@ -375,15 +361,8 @@ def faction_stats(matches: list[MatchInfo], computed_at: date) -> list[Statistic
 def _object_totals(
     per_player: list[dict[str, ObjectSummary]],
 ) -> Counter[str]:
-    """Total count per (suffix-stripped) object name across every player-summary dict.
-
-    One Counter accumulated in place. The old form built a single-entry
-    ``Counter`` per (player, object) pair and ``sum()``-ed them, which
-    reallocates the whole accumulated dict once per pair - tens of thousands
-    of times over a tournament. ``Counter.__add__`` also drops non-positive
-    totals, so that filter is re-applied at the end to keep the output
-    identical.
-    """
+    """Total count per (suffix-stripped) object name across player summaries."""
+    # One Counter updated in place, because summing Counters copies it for every pair.
     totals: Counter[str] = Counter()
     for by_object in per_player:
         for raw_name, summary in by_object.items():

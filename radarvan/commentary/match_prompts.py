@@ -1,8 +1,4 @@
-"""System-prompt text for the LLM caption of one interesting match.
-
-Inherits the nightly recap's hard rules (see ``night_prompts``), above all the
-ratings one - see the ratings note in CLAUDE.md.
-"""
+"""System prompt for one match's caption; inherits `night_prompts`' hard rules."""
 
 from __future__ import annotations
 

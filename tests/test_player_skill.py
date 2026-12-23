@@ -1,10 +1,4 @@
-"""Tridiagonal Newton solve used by the Whole-History Rating fit.
-
-``_solve_symmetric_tridiagonal`` replaced a dense ``np.linalg.solve`` over a
-materialized n x n matrix, so what matters is that it still produces the same
-answer - hence comparing against the dense solve rather than fixed expected
-values.
-"""
+"""The tridiagonal solver must match a dense `np.linalg.solve`."""
 
 import numpy as np
 import pytest

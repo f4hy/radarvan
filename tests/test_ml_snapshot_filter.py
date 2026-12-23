@@ -1,12 +1,5 @@
-"""What the ML snapshot trains on.
-
-`is_training_match` is a delegation to `player_rating.is_ratable_team_game`
-today, so the *semantics* (which 1v1s, comp-stomps, incomplete games, unknown
-players) are pinned once in `test_ratable_games.py` and are not restated here.
-What this file pins is the claim the snapshot layer itself makes: that the two
-rules are the same one right now, so a future divergence is a choice somebody
-makes on purpose rather than a drift nobody noticed.
-"""
+"""The snapshot trains on exactly the games that move ratings."""
+# So a divergence is a choice; test_ratable_games.py covers the rule itself.
 
 from datetime import date, datetime
 
@@ -75,11 +68,7 @@ def test_training_set_is_exactly_the_ratable_set() -> None:
 
 
 def test_every_1v1_in_the_snapshot_is_a_tournament_game() -> None:
-    """What lets the manifest report a single `n_1v1` count.
-
-    `write_snapshot` records one 1v1 number rather than a tournament-1v1 one
-    as well, because under this rule the two cannot differ.
-    """
+    """Which is why the manifest needs only one 1v1 count."""
     assert is_training_match(_1v1(tournament=BRACKET)) is True
     assert is_training_match(_1v1()) is False
 

@@ -1,13 +1,6 @@
-"""Train the outcome model on a ``split-*`` directory (uses the GPU if present).
-
-Usage::
-
-    uv run python -m ml.train ml/data/split-YYYYMMDD-temporal/ \\
-        [--max-epochs 200] [--no-mlp] [--no-synergy] [--no-matchup]
-
-Writes a self-contained run bundle under ``<split>/runs/<timestamp>/``:
-``best.ckpt``, ``vocab.json`` (copied), and ``config.json``.
-"""
+"""Train the outcome model on a `split-*` directory."""
+# Usage: uv run python -m ml.train <split_dir> [--max-epochs 200] [--no-mlp]
+# [--no-synergy] [--no-matchup]
 
 from __future__ import annotations
 
@@ -51,16 +44,8 @@ _T_MIN, _T_MAX = 0.2, 10.0
 
 
 def fit_temperature(logits: torch.Tensor, labels: torch.Tensor) -> float:
-    """Single-parameter temperature scaling: minimise NLL of logit/T over T>0.
-
-    One parameter, so it can't meaningfully overfit; the standard fix for an
-    accurate-but-overconfident classifier (lowers log-loss without touching the
-    ranking/AUC). Fit on held-out data only.
-
-    Robust to degenerate calibration sets: a single-class or perfectly-separable
-    set drives T→0/∞ (and LBFGS to NaN), so we clamp inside the objective and
-    fall back to T=1 (no rescaling) when the result isn't sane.
-    """
+    """Temperature scaling: minimise NLL of logit/T. Fit on held-out data only."""
+    # Falls back to T=1 when a degenerate set sends T to 0 or infinity.
     if labels.unique().numel() < 2:
         return 1.0
     log_t = torch.zeros(1, requires_grad=True)
@@ -79,29 +64,15 @@ def fit_temperature(logits: torch.Tensor, labels: torch.Tensor) -> float:
 
 
 def _calibrate(module: OutcomeLitModule, calib: list[EncodedMatch]) -> float:
-    """Fit temperature on games the weights were **not** fitted on.
-
-    That set is ``MatchDataModule._val`` — the recent tail of train, which is
-    also what early stopping watched. It used to be the last 20% of the *fit*
-    block, i.e. games the model had already memorised: an overfit net looks
-    perfectly calibrated on its own training data, so the fit returned T < 1
-    (making it *more* confident) exactly when it needed T > 1. That is why the
-    model out-ranked a 17-parameter logistic on AUC while losing to it on
-    log-loss.
-    """
+    """Fit the temperature on games the weights were **not** fitted on."""
+    # On its own training games an overfit net looks calibrated, so T comes out wrong.
     logits, labels = _raw_logits(module, calib)
     return fit_temperature(logits, labels)
 
 
 def select_accelerator(requested: str) -> str:
-    """Resolve 'auto' to 'gpu' only if CUDA can actually launch a kernel.
-
-    ``torch.cuda.is_available()`` returns True even when the installed wheel has
-    no kernel image for the GPU's compute capability (e.g. an old Pascal card vs
-    a recent torch build), which then crashes mid-train with
-    cudaErrorNoKernelImageForDevice. Probe with a real op + sync so we fall back
-    to CPU cleanly instead. Pass --accelerator gpu to force it anyway.
-    """
+    """Resolve 'auto' to 'gpu' only if CUDA can actually launch a kernel."""
+    # is_available() is True even when the wheel doesn't support the card, so probe it.
     if requested != "auto":
         return requested
     if not torch.cuda.is_available():
@@ -124,12 +95,7 @@ def select_accelerator(requested: str) -> str:
 def _refit_on_full_train(
     split_dir: Path, cfg: Config, epochs: int, accelerator: str
 ) -> OutcomeLitModule:
-    """Retrain from scratch on train + the validation tail, for a fixed budget.
-
-    Same seed and hyperparameters; the only thing carried over from the
-    early-stopped run is ``epochs``. No validation loader, so nothing here can
-    select on anything.
-    """
+    """Retrain from scratch on all of train, for the epochs already chosen."""
     dm = MatchDataModule(
         split_dir,
         batch_size=cfg.train.batch_size,

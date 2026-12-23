@@ -1,24 +1,7 @@
-"""Export a trained win-prob-over-time model to ONNX for torch-free serving.
-
-Mirrors ``ml/export.py``: the production app has no torch, so the deployable
-artifact is an ONNX graph served with onnxruntime + numpy. The graph takes the
-standardized feature sequence ``x`` (``[batch, time, len(stats.names)]``, exactly what
-``features.match_to_sequence`` + ``FeatureStats`` produce) and outputs
-``prob_team_a`` (``[batch, time]``) — the sigmoid is baked in.
-
-Several runs (seeds trained on the same split) export as one graph averaging
-their calibrated probabilities - the rolling evaluation scores a seed bag, so
-that is what ships.
-
-Usage::
-
-    uv run --group ml python -m ml_win_prediction_over_time.export  # latest run
-    uv run --group ml python -m ml_win_prediction_over_time.export <run_dir>...
-
-Writes ``<run_dir>/model.onnx`` + ``<run_dir>/onnx_meta.json`` and copies the
-serving bundle to ``ml_winprob_bundle/``: ``ml_winprob_over_time.onnx``, ``..._stats.json``,
-``..._prior.json`` and the split's GBDT, ``..._gbdt.onnx`` (see ``gbdt.py``).
-"""
+"""Export trained runs to one ONNX graph averaging their probabilities."""
+# Usage: uv run --group ml python -m ml_win_prediction_over_time.export [run_dir ...]
+# (default: the latest run)
+# Also copies the four served files to `ml_winprob_bundle/`.
 
 from __future__ import annotations
 
@@ -49,11 +32,8 @@ ROOT_GBDT = ROOT / "ml_winprob_over_time_gbdt.onnx"
 
 
 class _ExportWrapper(nn.Module):
-    """Runs every GRU with its own temperature and averages the probabilities.
-
-    The temperatures travel with the graph because ``winprob_inference`` serves
-    the ONNX file alone and has nowhere else to read them from.
-    """
+    """Runs every GRU with its own temperature and averages the probabilities."""
+    # The temperatures must be in the graph, because serving has only the ONNX file.
 
     def __init__(self, models: list[nn.Module], temperatures: list[float]):
         super().__init__()

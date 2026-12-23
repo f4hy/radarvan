@@ -29,9 +29,7 @@ class GeneralStats(BaseModel):
 
 
 class GeneralMatchupCell(BaseModel):
-    """Actual 1v1 record between two generals - `a_wins`/`b_wins` are wins for
-    whichever human piloted `general_a`/`general_b` respectively in those
-    games, so `a_wins + b_wins` is the total games seen for this pair."""
+    """1v1 record between two generals; `a_wins` is wins by `general_a`'s player."""
 
     model_config = ConfigDict(populate_by_name=True)
 

@@ -1,10 +1,5 @@
-"""Observer handling in radarvan.utils and radarvan.parse_replay.
-
-1v1 replays arrive teamless (header team "-1" for everyone), so
-``reassign_1v1_teams`` numbers the competitors. Spectators share the same
-type "H" as real players and are only distinguishable by playerTemplate -2 -
-see ``utils.is_observer`` / ``utils.is_competitor``.
-"""
+"""Observers, and team numbers for 1v1s that arrive teamless."""
+# Spectators have type "H" like players; only playerTemplate -2 tells them apart.
 
 from radarvan.api_types import Team
 from radarvan.cncstats_model.header import Player
@@ -66,9 +61,8 @@ def test_reassign_does_not_mutate_input() -> None:
 
 
 def test_determine_team_marks_spectators_as_observers() -> None:
-    # A spectator's header team is "-1" like a teamless competitor's, so
-    # without the playerTemplate check they'd land on Team.NONE and the
-    # matches page would label the card "Unknown Team" instead of "Observers".
+    # A spectator's header team is "-1", like a teamless player's, so only
+    # playerTemplate keeps them off Team.NONE.
     assert determine_team(_player("Watcher", "-2"), None) == Team.OBSERVER
     assert determine_team(_player("Slot", "2", ptype="X"), None) == Team.OBSERVER
     assert determine_team(_player("Syn", "2", team="-1"), None) == Team.NONE
@@ -88,10 +82,8 @@ def _composition_as_parse_replay_sees_it(players: list[Player]):
 
 
 def test_team_games_are_not_mistaken_for_1v1() -> None:
-    # Header teams are raw and 0-based, while categorize_game_type wants the
-    # 1-based scheme. Feeding the raw value in reads a 2v2's "team 0" side as
-    # teamless, leaving two participants and a 1v1 verdict - which would fire
-    # reassign_1v1_teams and renumber all four players onto separate teams.
+    # Header teams are 0-based but the categorizer is 1-based, so a raw "team 0" would
+    # turn a 2v2 into a 1v1.
     two_v_two = [
         _player("A", "2", team="0"),
         _player("B", "3", team="0"),

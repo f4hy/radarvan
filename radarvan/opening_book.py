@@ -1,21 +1,6 @@
-"""Opening-book style clustering of early build orders, per general.
-
-Chess-site framing: the first few buildings a player puts down settle into a
-handful of recognizable archetypes (fast War Factory, Patriot turtle, Airfield
-tech, ...), and this tracks each archetype's popularity and win rate per
-general. Confirmed on the real corpus before building this: capping the key to
-a short prefix (rather than a longer one) is what turns noise into signal - at
-depth 6, ~300 exact sequences per general with the top 8 covering under a
-third of games; at depth 4, ~40-55 sequences with the top 8 covering 73-85%.
-Depth 5 trades some of that coverage (30-65% of games per general fall to
-"other" instead of a named opening) for one more real distinction - a second
-War Factory/Airfield/Patriot Battery as its own line rather than folded into
-the first build of that type.
-
-Only cheap enough to run as part of the nightly superlatives recompute, not
-live per-request - see computed_stats.recompute (mirrors
-general_stats.general_value_stats).
-"""
+"""Clusters early build orders into named openings, per general."""
+# The key is a short prefix on purpose: at 6 buildings almost every sequence is unique,
+# at 4 distinct openings merge. Only for the nightly recompute.
 
 from __future__ import annotations
 
@@ -46,11 +31,8 @@ logger = structlog.get_logger(__name__)
 # Non-economy buildings kept per opening key. See module docstring for why 5.
 OPENING_DEPTH = 5
 
-# opening_key() expands build_order.py's collapsed runs back into individual
-# builds (see its docstring), so it can only ever see _MAX_ROWS collapsed rows'
-# worth of raw builds - always >= OPENING_DEPTH today, but nothing else ties
-# the two together, so a future drop in _MAX_ROWS would silently start
-# truncating openings. Fail loudly instead.
+# opening_key() sees at most _MAX_ROWS rows, so lowering that could silently truncate
+# openings. Fail loudly instead.
 if OPENING_DEPTH > _BUILD_ORDER_MAX_ROWS:
     raise AssertionError(
         "OPENING_DEPTH can't exceed build_order._MAX_ROWS - opening_key has "
@@ -82,14 +64,9 @@ class _Row(NamedTuple):
 
 
 def opening_key(order: BuildOrder) -> tuple[str, ...]:
-    """The first OPENING_DEPTH buildings, one entry per build.
-
-    `order.buildings` is already collapsed into runs (`_collapse_runs` in
-    build_order.py), so a double SupplyCenter arrives as a single entry with
-    `count=2` - expand it back out here, since building the same thing twice
-    in a row before moving on is a materially different (slower, more
-    economic) opening than building it once.
-    """
+    """The first OPENING_DEPTH buildings, one entry per build."""
+    # Expands collapsed runs: building the same thing twice first is a different
+    # opening.
     expanded: list[str] = []
     for b in order.buildings:
         if b.is_economy:
@@ -103,8 +80,7 @@ def opening_key(order: BuildOrder) -> tuple[str, ...]:
 def _general_and_won_by_match(
     games: list[MatchInfo],
 ) -> dict[int, dict[str, tuple[General, bool]]]:
-    """Per-match, resolved player name -> (general, won). Mirrors
-    general_stats.general_value_stats's general_by_match construction."""
+    """Per match, resolved player name -> (general, won)."""
     by_match: dict[int, dict[str, tuple[General, bool]]] = {}
     for g in games:
         entry = {
@@ -123,14 +99,8 @@ async def load_opening_tallies(
     max_concurrent: int = 2,
     chunk_size: int = 10,
 ) -> dict[tuple[General, tuple[str, ...]], _Tally]:
-    """Games-and-wins tally per (general, opening key), across `games`.
-
-    Loads each match's MatchDetails just long enough to read build_orders off
-    it, then lets it go - mirrors superlatives.load_many_superlative_data's
-    memory-conscious pattern rather than holding every match's full
-    MatchDetails (build orders, kill events, APM series, ...) in memory at
-    once for the whole corpus.
-    """
+    """Games and wins per (general, opening key), across `games`."""
+    # Lets each match's details go before loading the next, to save memory.
     from .match_details import load_match_details_threadsafe
 
     by_match = _general_and_won_by_match(games)
@@ -185,8 +155,7 @@ def _opening_from_row(row: _Row) -> Opening:
 def build_opening_book(
     tallies: dict[tuple[General, tuple[str, ...]], _Tally], computed_at: date
 ) -> OpeningBook:
-    """Tallies into the wire shape: named openings above MIN_GAMES_FOR_OPENING,
-    everything thinner rolled into that general's "other" bucket."""
+    """Tallies as named openings, with the rare ones rolled into "other"."""
     by_general: defaultdict[General, list[_Row]] = defaultdict(list)
     for (general, key), tally in tallies.items():
         by_general[general].append(_Row(key, tally))
@@ -212,12 +181,7 @@ def build_opening_book(
 
 
 def opening_book_stat_rows(book: OpeningBook) -> list[Statistic]:
-    """Encode as computed_statistics rows, one per general (JSON in `value`).
-
-    A richer blob than the usual single-float Statistic row, but it reuses the
-    same table and the same clear+save cycle as everything else recompute
-    writes - no migration, and it never goes stale independently of the rest.
-    """
+    """Encode as computed_statistics rows, one per general (JSON in `value`)."""
     return [
         Statistic(
             stat_name=f"{OPENING_STAT_PREFIX}{gb.general.name}",
@@ -230,8 +194,7 @@ def opening_book_stat_rows(book: OpeningBook) -> list[Statistic]:
 
 
 def opening_book_from_computed(stats: list[Statistic]) -> OpeningBook:
-    """Decode `__opening_book_*` rows back into an OpeningBook (mirrors
-    general_stats.value_stats_from_computed)."""
+    """Decode `__opening_book_*` rows back into an OpeningBook."""
     generals: list[GeneralOpeningBook] = []
     computed_at: date | None = None
     for s in stats:
@@ -242,8 +205,7 @@ def opening_book_from_computed(stats: list[Statistic]) -> OpeningBook:
         try:
             generals.append(GeneralOpeningBook.model_validate_json(s.value))
         except ValidationError:
-            # A schema change between when this row was written and now - skip
-            # it rather than break the whole page over one stale general.
+            # Written under an older schema; skip it rather than break the whole page.
             logger.warning("failed to decode opening book row", stat_name=s.stat_name)
             continue
         computed_at = s.date_computed

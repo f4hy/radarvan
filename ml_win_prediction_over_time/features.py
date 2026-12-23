@@ -1,10 +1,4 @@
-"""Turn a snapshot record into a per-timestep feature sequence (torch-free).
-
-Each match becomes a ``[T, len(FEATURE_NAMES)]`` array: one row per 30-second
-window, holding cumulative per-side economy/military signals (and their
-differences) up to that point in the game. ``FeatureStats`` picks the columns a
-model uses and standardises them with statistics frozen from the training split.
-"""
+"""Turn a snapshot record into one feature row per 30 seconds, without torch."""
 
 from __future__ import annotations
 
@@ -75,11 +69,8 @@ def _sample(series: list[int], snap_idx: np.ndarray) -> np.ndarray:
 
 
 def match_to_sequence(rec: Record, prior_logit: float = 0.0) -> SeqMatch | None:
-    """Encode one snapshot record into a feature sequence, or ``None`` if unusable.
-
-    ``prior_logit`` is the frozen pre-game prior for this match (``pregame.py``),
-    repeated across every timestep.
-    """
+    """Encode one snapshot record into a sequence, or None if unusable."""
+    # `prior_logit` is the match's pre-game prior, repeated at every timestep.
     frame_count = int(rec.get("frame_count", 0))
     duration_minutes = float(rec.get("duration_minutes", 0.0))
     if frame_count <= 0 or duration_minutes <= 0:
@@ -192,11 +183,8 @@ DELTA_LAGS = (2, 4)
 
 
 def with_deltas(x: np.ndarray) -> np.ndarray:
-    """``[T, F]`` standardized rows -> ``[T, F * (1 + len(DELTA_LAGS))]``.
-
-    Each lag's change is taken against the first row before the game has that
-    much history, so early windows see a change of zero rather than a jump.
-    """
+    """`[T, F]` standardized rows -> `[T, F * (1 + len(DELTA_LAGS))]`."""
+    # Before there is enough history, a lag compares with the first row.
     parts = [x]
     for lag in DELTA_LAGS:
         prev = np.vstack([np.repeat(x[:1], lag, axis=0), x])[: len(x)]

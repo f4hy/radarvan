@@ -25,20 +25,9 @@ import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium"
 import * as React from "react"
 
 /**
- * Every page, once.
- *
- * This array is the router, the sidebar, the app-bar title and the gate, so
- * adding a page means adding an entry rather than editing five lists that could
- * disagree. Before this there were exactly those five: an `ALL_SELECTIONS`
- * union, a block of `React.lazy` bindings, a `NavGroup[]`, a 25-arm `switch`,
- * and a gate condition inlined into the nav — and a page could be routable but
- * unreachable, or listed but unrouted, with nothing to say so.
- *
- * A page's `title` is both its nav label and its own `<h1>`, so the two can't
- * drift; `Page` takes the same string.
- *
- * Every page is code-split. The initial bundle would otherwise carry all of
- * them (recharts, the bracket, the map screenshot library, …) just to render Game Night.
+ * Every page, once: the router, sidebar, app-bar title and gate all read this
+ * array. A page's `title` is its nav label and its `<h1>`. Pages are
+ * code-split, so the first load doesn't carry them all.
  */
 
 /** Who sees the *nav item*. The backend gate is the real boundary — a route is
@@ -52,8 +41,9 @@ export interface RouteGroup {
 }
 
 export interface AppRoute {
-  /** URL path, without the leading slash. Also the old `?page=` value, so
-   * links already pasted into Discord keep resolving — see LEGACY_PAGE_PARAM. */
+  /**
+   * URL path without the leading slash; also the `?page=` value in old links.
+   */
   slug: string
   /** Router pattern, when the page takes a path parameter. Defaults to `slug`. */
   path?: string
@@ -389,9 +379,7 @@ export function routeBySlug(
   return slug ? BY_SLUG.get(RETIRED_SLUGS[slug] ?? slug) : undefined
 }
 
-/** The query param the app used to route on, before paths. A link pasted into
- * Discord months ago still carries it, so `LegacyPageRedirect` in App.tsx
- * translates it rather than letting it silently land on the default page. */
+/** The query param in old Discord links; see `LegacyPageRedirect`. */
 export const LEGACY_PAGE_PARAM = "page"
 
 /** Nav groups in display order, with routes the viewer may not see removed.

@@ -15,23 +15,12 @@ from .base import BaseRepo
 
 
 class TournamentRepo(BaseRepo):
-    """Operations on Tournament, TournamentGame, TournamentReport + TournamentStat.
-
-    The registry/link half lives here rather than in a new repo because
-    ``TournamentRepo`` is already part of the ``ReplayManager`` facade, and
-    ``matches.get_match_infos`` (which needs the links to tag every MatchInfo)
-    only ever gets handed a ReplayManager.
-    """
+    """Tournaments, their game links, and their reports and stats."""
 
     # --- Tournament registry ---
 
     def list_tournaments(self) -> list[Tournament]:
-        """Every tournament, newest first.
-
-        Sorted on ``start_date`` where there is one and ``created_at``
-        otherwise - a bracket carries no dates, so ordering on ``start_date``
-        alone buried the running bracket under every finished round robin.
-        """
+        """Every tournament, newest first, by `start_date` or else `created_at`."""
         rows = list(self.session.scalars(select(Tournament)).all())
         rows.sort(key=lambda t: t.start_date or t.created_at.date(), reverse=True)
         return rows
@@ -51,11 +40,7 @@ class TournamentRepo(BaseRepo):
         end_date: date | None = None,
         status: str = "active",
     ) -> Tournament:
-        """Create the tournament, or update the mutable fields of an existing one.
-
-        ``slug`` is the stable identity; everything else can be corrected later
-        without orphaning the TournamentGame rows hanging off the row's id.
-        """
+        """Create a tournament, or update the one with this `slug`."""
         row = self.get_tournament_by_slug(slug)
         if row is None:
             row = Tournament(slug=slug)
@@ -72,17 +57,9 @@ class TournamentRepo(BaseRepo):
     # --- Tournament game links ---
 
     def links_by_match(self) -> dict[int, TournamentGame]:
-        """{match_id: link} for every linked match - one query, used to tag
-        every MatchInfo in ``matches.get_match_infos``.
-
-        Excluded rows are tombstones, not links, so they're left out here: a
-        warmup game must not come back tagged as a tournament game.
-
-        A match belongs to at most one tournament in practice (the unique
-        index is per-tournament, so duplicates are possible but meaningless);
-        the last row wins rather than raising, since a stray duplicate must
-        not break the entire match listing.
-        """
+        """{match_id: link} for every linked match, excluded ones left out."""
+        # If a match has several links the last wins, so a stray one can't break
+        # listings.
         stmt = (
             select(TournamentGame)
             .where(TournamentGame.excluded.is_(False))
@@ -94,8 +71,7 @@ class TournamentRepo(BaseRepo):
         return {row.match_id: row for row in self.session.scalars(stmt).all()}
 
     def link_counts_by_slug(self) -> dict[str, int]:
-        """{slug: linked game count} - an indexed aggregate over the link
-        table, so listing tournaments doesn't have to touch the match cache."""
+        """{slug: linked game count}."""
         stmt = (
             select(Tournament.slug, func.count(TournamentGame.id))
             .join(TournamentGame, TournamentGame.tournament_id == Tournament.id)
@@ -110,11 +86,7 @@ class TournamentRepo(BaseRepo):
         stage: str | None = None,
         include_excluded: bool = False,
     ) -> list[TournamentGame]:
-        """Links for a tournament (or all of them), tombstones omitted.
-
-        ``include_excluded`` is for the admin UI, which needs to show what's
-        been deliberately kept out so it can be put back.
-        """
+        """Links for one tournament or all; `include_excluded` is for the admin UI."""
         stmt = select(TournamentGame)
         if not include_excluded:
             stmt = stmt.where(TournamentGame.excluded.is_(False))
@@ -135,13 +107,8 @@ class TournamentRepo(BaseRepo):
         source: str = "auto",
         excluded: bool = False,
     ) -> TournamentGame:
-        """Link a match to a tournament, or update an existing link.
-
-        An ``auto`` write never overwrites a ``manual`` row: manual links are
-        an admin's explicit judgement (a warmup excluded, a mis-detected match
-        corrected), and re-running the detector must not undo them. That guard
-        is also what makes an exclusion stick - a tombstone is a manual row.
-        """
+        """Link a match to a tournament, or update an existing link."""
+        # An `auto` write never overwrites a `manual` row, which is an admin's decision.
         if source not in ("auto", "manual"):
             raise ValueError(f"Invalid link source {source!r}")
         row = self.session.scalar(
@@ -167,17 +134,9 @@ class TournamentRepo(BaseRepo):
     def exclude_match(
         self, tournament_id: int, match_id: int, stage: str | None = None
     ) -> TournamentGame:
-        """Mark a match as deliberately *not* a game of this tournament.
-
-        Use instead of ``unlink_match`` whenever the detector would find the
-        match again - a warmup between the two entrants on bracket night, a
-        game replayed after a disconnect. Deleting only lasts until the next
-        detector run; this lasts.
-
-        Keeps whatever round/series the row already carried: the admin view
-        exists to show what was kept out so it can be put back, which needs
-        to say *where* it was.
-        """
+        """Mark a match as deliberately *not* a game of this tournament."""
+        # Not `unlink_match`, or the detector would link it again. The round and series
+        # are kept so an admin can restore it.
         existing = self.session.scalar(
             select(TournamentGame).where(
                 TournamentGame.tournament_id == tournament_id,

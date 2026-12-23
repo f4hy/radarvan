@@ -49,8 +49,7 @@ def test_maps_from_pair_uses_map_stem() -> None:
 
 
 def _stub_convert(monkeypatch: pytest.MonkeyPatch, exists: bool) -> list[tuple]:
-    """Stub out conversion/parse/S3 so process() can be unit-tested. Returns the
-    list that captures upload_map_assets calls."""
+    """Stub conversion, parsing and S3; returns the captured uploads."""
     uploaded: list[tuple] = []
     monkeypatch.setattr(missing_maps, "tga_to_webp", lambda b: b"webp")
     monkeypatch.setattr(missing_maps, "mapparse_available", lambda: False)

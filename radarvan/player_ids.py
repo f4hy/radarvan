@@ -1,5 +1,4 @@
-"""Player identity helpers - the known-player ID/alias tables, ``resolve_player_name``
-for canonicalizing in-game aliases, and ``is_admin`` admin checks."""
+"""Known players and their aliases, name resolution, and admin checks."""
 
 import os
 
@@ -107,10 +106,7 @@ NAME_MAPPING = PLAYER_NAME_MAPPING | CPU_NAME_MAPPING
 
 PLAYER_NAMES = set(NAME_MAPPING.values())
 
-# Canonical (resolved) names on each side of the mapping. Built once at import:
-# `is_cpu_name` sits under `role_from_name`, which runs per player per match
-# across the whole corpus, so rebuilding the set per call showed up in the
-# rating/stats passes.
+# Built once at import: `is_cpu_name` runs per player per match over the whole corpus.
 CPU_NAMES: frozenset[str] = frozenset(CPU_NAME_MAPPING.values())
 HUMAN_NAMES: frozenset[str] = frozenset(PLAYER_NAME_MAPPING.values())
 
@@ -133,11 +129,8 @@ def is_admin(discord_id: str | None) -> bool:
     return discord_id is not None and discord_id in ADMIN_DISCORD_IDS
 
 
-# Directory names on gentool.net to skip during scraping even though they
-# match a known player ID substring - e.g. some other player's client happens
-# to share Skip's ID (7E00462DFB0F), so scraping by ID alone would also pull
-# in their unrelated games. Match against the full directory name, not just
-# the player name, since we can't rely on name/alias matching here.
+# gentool.net directories to skip even though they contain a known player's ID, because
+# another client shares it. Matched on the full directory name.
 BLOCKED_SCRAPE_DIRS: set[str] = {"akram_7E00462DFB0F", "DESKTOP-CQM9_7E00462DFB0F"}
 
 

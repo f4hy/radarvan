@@ -6,10 +6,8 @@ import Page from "./Page"
 import { DEFAULT_ROUTE } from "../routes"
 
 /**
- * A path the router doesn't know. The server hands any non-`/api` path to the
- * app shell (see `http_cache.CachedStaticFiles`), so this is what a mistyped or
- * retired URL reaches — previously the switch's `default` arm printed the raw
- * selection string into a bare `<div>`.
+ * Shown for a path the router doesn't know. The server sends every non-`/api`
+ * path here (`http_cache.CachedStaticFiles`).
  */
 export default function NotFound() {
   const { pathname } = useLocation()

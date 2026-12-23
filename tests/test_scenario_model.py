@@ -1,5 +1,4 @@
-"""Equal-skill scenario model: served tables match the training design, and the
-symmetry the product promises (team swap, slot order, mirror match) holds."""
+"""Scenario model: served tables match training, and its symmetries hold."""
 
 import numpy as np
 import pytest

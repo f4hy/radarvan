@@ -11,17 +11,8 @@ import { fadeInSx } from "../lib/motion"
 import Loading from "./Loading"
 
 /**
- * The three states of a read, in one place.
- *
- * Pages used to spell this as a convention — `data === null` meant loading —
- * which had no room for "failed" at all. A request that errored left the page
- * in its skeleton forever, and on four pages the early `return <Loading />` sat
- * *above* the JSX that mounted the error snackbar, so the failure was never
- * shown to anyone. Whether a page got that right was per-file.
- *
- * `QueryState` renders the error branch itself, so a call site can't skip it,
- * and hands `children` a non-nullable `data` so the success path doesn't carry
- * null checks that only ever existed to model loading.
+ * The three states of a read: pending, failed, loaded. It renders the error
+ * itself, so no page can skip it, and gives `children` non-null data.
  */
 
 export function ErrorState(props: {
@@ -56,10 +47,8 @@ export function ErrorState(props: {
 }
 
 /**
- * Content that is still showing the previous answer while a new one loads —
- * a query with `placeholderData: keepPreviousData` after a filter toggle.
- * Dimming it under a thin bar keeps the page's shape instead of swapping in
- * a skeleton and jumping the scroll position.
+ * Dims content that still shows the previous answer while a new one loads,
+ * instead of swapping in a skeleton and moving the scroll position.
  */
 export function Refreshing(props: {
   active: boolean
@@ -129,19 +118,9 @@ export default function QueryState<T>(props: {
 }
 
 /**
- * The early-return form, for a component whose hooks already depend on the
- * data (`useMemo` over the rows, an effect that seeds state from them).
- *
- * Those hooks have to sit above any conditional return, so the render-prop form
- * can't wrap them. Returns the pending/error element when there is one and null
- * when the data is ready, so a call site reads:
- *
- *     const fallback = queryFallback(query, "map stats")
- *     if (fallback) return fallback
- *     const mapStats = query.data as MapStats
- *
- * Prefer `QueryState` where the hooks don't need the data — it hands back a
- * non-nullable value instead of leaving the assertion to the caller.
+ * The early-return form, for a component whose hooks need the data: `const
+ * fallback = queryFallback(query, "map stats"); if (fallback) return fallback`.
+ * Prefer `QueryState` elsewhere, since here the caller has to cast the data.
  */
 export function queryFallback<T>(
   query: UseQueryResult<T, unknown>,

@@ -1,6 +1,4 @@
-"""SQLAlchemy ORM models - the database schema (``Match``, ``MatchPlayer``,
-``ReplayFile``, ``ParsedReplayJson``, ``MatchDetailsCache``, ``User``, ``MapData``, …)
-and the ``Base`` declarative class shared across the backend."""
+"""SQLAlchemy ORM models and their shared `Base`."""
 
 from __future__ import annotations
 
@@ -35,12 +33,7 @@ def sqlalchemy_url(url: str) -> str:
 
 
 def _utcnow() -> datetime:
-    """Replacement for the deprecated datetime.utcnow() used as a column default.
-
-    Returns an aware UTC datetime. SQLAlchemy will store it as-is on tz-aware
-    columns and silently strip the tzinfo on naive columns (preserving the
-    existing-stored-value semantics - i.e. wall-clock UTC).
-    """
+    """Aware UTC now, for column defaults; naive columns drop the tzinfo."""
     return datetime.now(UTC)
 
 
@@ -198,10 +191,8 @@ class Match(Base):
         )
 
 
-# Identity of a match_players row within its match, as written by
-# matches.replay_to_db_match: (player_name, color, team_id, general_id). Used
-# to line stored rows up against freshly parsed replay players without
-# depending on row order.
+# A row's identity within its match, for lining stored rows up with parsed players in
+# any order.
 PlayerKey = tuple[str, str, int, int]
 
 
@@ -271,21 +262,10 @@ class TournamentStat(Base):
 
 
 class Tournament(Base):
-    """A tournament that was (or will be) run - the durable identity every
-    tournament game hangs off.
+    """A tournament's durable identity, which every tournament game hangs off."""
 
-    Deliberately separate from ``BracketTournament``: that table is a
-    singleton whose reset deletes the row and cascades away its players,
-    match states and predictions, so nothing anchored there survives the next
-    bracket. This row does, which is what makes "every tournament game ever"
-    answerable. ``BracketTournament.tournament_id`` points here.
-
-    Structure lives elsewhere on purpose - the round-robin team list and
-    games-per-team stay in ``tournament.TOURNAMENTS`` (the report needs them
-    to enumerate *unplayed* pairings, which linked games can't tell you), and
-    the bracket topology stays in ``bracket.py``. This table owns identity;
-    ``TournamentGame`` owns membership.
-    """
+    # Separate from BracketTournament, whose reset deletes its row and everything under
+    # it.
 
     __tablename__ = "tournaments"
 
@@ -312,22 +292,12 @@ class Tournament(Base):
 
 
 class TournamentGame(Base):
-    """A played match that counted as part of a tournament.
+    """A played match that counted toward a tournament."""
 
-    ``match_id`` deliberately carries **no foreign key** to ``matches``:
-    ``MatchRepo.reset_match`` deletes the Match row and a reparse re-inserts
-    it under the same id, so ON DELETE CASCADE would silently destroy curated
-    links during an ops reparse and RESTRICT would break the reset outright.
-    Match ids are replay-derived and stable, so the plain indexed column is
-    safe; readers skip ids with no current match (same shape as
-    ``BracketPrediction.match_id``).
-
-    ``stage``/``round_name`` are the bracket topology id ("WB2-2") and its
-    human label, denormalized so they outlive a bracket reset; both are NULL
-    for round-robin games. ``series_index`` is the game's position within a
-    best-of series. ``source`` records how the link was made - a re-run of
-    the auto-detector must never overwrite a "manual" row.
-    """
+    # `match_id` has no foreign key on purpose: a reparse deletes and re-inserts the
+    # Match, which would cascade to curated links. Readers skip ids with no match.
+    # `stage` and `round_name` are copied so they outlive a bracket reset. The detector
+    # must never overwrite a "manual" `source`.
 
     __tablename__ = "tournament_games"
 
@@ -340,11 +310,8 @@ class TournamentGame(Base):
     round_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
     series_index: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     source: Mapped[str] = mapped_column(String(8), default="auto")
-    # A tombstone: "the detector will keep finding this match, and it still
-    # doesn't count" (warmups, a game replayed after a disconnect). Deleting
-    # the row can't express that - the next detector run would just recreate
-    # it - so an exclusion is a manual row that reads skip. This replaced a
-    # hard-coded match id in tournament.tournament_games().
+    # A tombstone for a match that doesn't count (a warmup, a replayed game). Deleting
+    # the row wouldn't do: the detector would recreate it.
     excluded: Mapped[bool] = mapped_column(
         default=False, server_default="false", nullable=False
     )
@@ -382,10 +349,7 @@ class ComputedStatistic(Base):
     date_computed: Mapped[date] = mapped_column(index=True)
 
 
-# NOTE: "compostion" is a misspelling baked into the table name from an early
-# migration. Renaming requires a Postgres ALTER TABLE + alembic revision; the
-# typo is intentionally preserved everywhere it appears (model, attrs, debug
-# payload keys) to avoid touching production. Do not "fix" without migrating.
+# The "compostion" typo is in the production table name; fixing it needs a migration.
 class MatchCompostion(Base):
     __tablename__ = "match_compostion"
 
@@ -408,21 +372,10 @@ class MatchCompostion(Base):
 
 
 class MatchDetailsCache(Base):
-    """Durable, versioned cache of the derived MatchDetails wire shape.
+    """Durable, versioned cache of the MatchDetails wire shape."""
 
-    The raw (multi-MB, cncstats-owned, format-volatile) parsed replay stays in
-    S3. This table stores only the small, *we-own-it* projection served by
-    `/api/details/{match_id}`, so the request path doesn't re-read and
-    re-validate the giant blob on every hit (and survives process restarts,
-    unlike the in-process LRU in `cache.py`).
-
-    `data` is the JSON-serialized MatchDetails (by_alias, so keys match the wire
-    shape). `version` is the `match_details.DETAILS_VERSION` that produced the
-    row; a read only trusts a row whose version equals the current version, so
-    bumping the derivation logic transparently invalidates every row. Rows are
-    refreshed lazily on read (and explicitly deleted on reparse, when the raw
-    replay changed but the version did not).
-    """
+    # A read trusts only rows at the current DETAILS_VERSION. A reparse must delete the
+    # row, since the version doesn't change.
 
     __tablename__ = "match_details_cache"
 
@@ -438,15 +391,9 @@ class MatchDetailsCache(Base):
 
 
 class PlayerProfileCache(Base):
-    """Durable, versioned per-player profile deep stats.
+    """Durable, versioned deep stats, one row per profiled player."""
 
-    One JSONB row per profiled player holding the serialized
-    PlayerProfileComputed (by_alias). `version` is the
-    `player_profile.PROFILE_VERSION` that produced the row; a read only trusts
-    a matching version, so bumping the derivation invalidates every row.
-    Profiles are always recomputed as a whole batch (percentiles are relative
-    to the profiled population), never per player.
-    """
+    # Always recomputed as a whole batch, because percentiles are relative to it.
 
     __tablename__ = "player_profiles"
 
@@ -462,16 +409,9 @@ class PlayerProfileCache(Base):
 
 
 class MatchupCommentaryCache(Base):
-    """Durable cache of AI-generated pre-game matchup commentary.
+    """AI pre-game commentary, keyed on (player1, player2, round_name)."""
 
-    Keyed on (player1, player2, round_name) - the exact identifiers a
-    matchup commentary request carries (see MatchupCommentaryRequest).
-    Generation is a real, billed LLM call (radarvan.commentary), so once a
-    row exists for a triple it's served on every later request instead of
-    regenerating. No version/invalidation scheme here unlike
-    MatchDetailsCache/PlayerProfileCache - if the prompt changes and old
-    commentary should be regenerated, delete the affected rows by hand.
-    """
+    # Each row is a billed call, so there is no version: delete rows to regenerate.
 
     __tablename__ = "matchup_commentary_cache"
 
@@ -492,21 +432,9 @@ class MatchupCommentaryCache(Base):
 
 
 class BracketSummaryCache(Base):
-    """Durable cache of the AI-generated post-game recap of one bracket set.
+    """AI recap of one bracket set, keyed on the durable (tournament_id, stage)."""
 
-    Keyed on (tournament_id, stage) - the *durable* Tournament the bracket
-    writes its game links to, plus the bracket match id ("WB1-1"). Not the
-    BracketTournament row: that one is deleted and recreated on every bracket
-    reset, which would throw away recaps of sets that were actually played.
-    The pair is also exactly the key TournamentGame links use, so a row and
-    the games it describes are identified the same way.
-
-    Generation is a real, billed LLM call (radarvan.commentary), so once a
-    row exists it's served on every later request. Same no-version policy as
-    MatchupCommentaryCache: if the prompt changes and old recaps should be
-    regenerated, delete the affected rows (or use the route's admin-only
-    force_refresh).
-    """
+    # Each row is a billed call, so there is no version: delete rows, or force_refresh.
 
     __tablename__ = "bracket_summary_cache"
 
@@ -528,13 +456,9 @@ class BracketSummaryCache(Base):
 
 
 class User(Base):
-    """A community member authenticated via Discord OAuth2.
+    """A community member logged in through Discord."""
 
-    `discord_id` is the stable Discord snowflake (the login identity).
-    `player_name` is the in-game name the user claims from
-    `player_ids.PLAYER_NAMES`; it is NULL until the user picks one on first
-    login, and is unique so two Discord accounts can't claim the same player.
-    """
+    # `player_name` is the in-game name they claim: NULL until picked, and unique.
 
     __tablename__ = "users"
 
@@ -558,13 +482,9 @@ class User(Base):
 
 
 class MapVote(Base):
-    """A logged-in user's vote or veto for a map, scoped to a player count.
+    """A user's vote or veto for one map at one player count; never both."""
 
-    Votes and vetoes are per (user, player_count): a user may cast up to a
-    fixed number of each (enforced in the repository, not the schema). A map can
-    be voted OR vetoed but not both - one row per (user, player_count, map_name),
-    with `choice` flipping between 'vote' and 'veto'.
-    """
+    # The limit on each is enforced in the repository.
 
     __tablename__ = "map_votes"
 
@@ -602,18 +522,14 @@ class MapData(Base):
 
     map_name: Mapped[str] = mapped_column(String, primary_key=True)
     data: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)
-    # Game map CRC as an uppercase hex string (e.g. "5BB89B36"), matching the
-    # replay header MapCRC. Used to register/look the map up on cncstats.
+    # Map CRC as uppercase hex ("5BB89B36"), matching the replay header's MapCRC.
     crc: Mapped[str | None] = mapped_column(String, nullable=True)
-    # When set, cncstats is known to have this map (we pushed it, or /map_exists
-    # confirmed it). Used to skip maps already registered on the next push run.
+    # When set, cncstats has this map, so the next push skips it.
     cncstats_synced_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    # SHA-256 of the local `mapparse` binary that produced `data`. NULL for rows
-    # from before this column existed. Compared against the current binary's hash
-    # (missing_maps.mapparse_bin_hash()) to find rows that predate a binary
-    # rebuild and need `POST /api/reparse_maps` - see missing_maps.reparse_stored_map.
+    # SHA-256 of the `mapparse` binary that produced `data`; NULL if unknown. A mismatch
+    # with the current binary means the row needs `POST /api/reparse_maps`.
     mapparse_bin_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -621,15 +537,9 @@ class MapData(Base):
 
 
 class BracketTournament(Base):
-    """Singleton row for the current 1v1 double-elimination bracket.
+    """The one current 1v1 bracket: seeding and results only."""
 
-    Only one row exists at a time - creating/resetting a bracket deletes the
-    existing row (BracketPlayer/BracketMatchState cascade with it) and
-    inserts a fresh one. See radarvan/bracket.py for the 9-16 entrant
-    topology (a fixed 16-slot bracket with byes for smaller fields); this
-    table (plus BracketPlayer/BracketMatchState) only stores the seeding and
-    per-match results, not the bracket shape itself.
-    """
+    # The shape lives in bracket.py. A reset deletes this row and cascades.
 
     __tablename__ = "bracket_tournaments"
 
@@ -637,18 +547,13 @@ class BracketTournament(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    # When the bracket becomes visible to non-admins (players/matchups shown;
-    # before this only the roster and blank bracket structure are visible).
-    # NULL = already revealed (no gate). Compared against the server clock in
-    # routes/bracket.py, never trusted from the client.
+    # When non-admins can see the players and matchups. NULL = already revealed.
+    # Compared against the server clock, never the client's.
     reveal_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    # The durable Tournament this bracket belongs to. Nullable because
-    # brackets created before the tournaments registry existed have none, and
-    # because the bracket stays usable without one. Nothing cascades from
-    # here - deleting/resetting the bracket must not take the tournament (or
-    # its TournamentGame links) with it; that's the whole point of the split.
+    # Nullable: the bracket works without one. Nothing cascades from here, because the
+    # tournament must outlive a bracket reset.
     tournament_id: Mapped[int | None] = mapped_column(
         ForeignKey("tournaments.id"), nullable=True
     )
@@ -686,12 +591,7 @@ class BracketPlayer(Base):
 
 
 class BracketMatchState(Base):
-    """Mutable per-match state (date/best-of/score) for a bracket match.
-
-    ``match_id`` is one of the static ids from radarvan/bracket.py's
-    TOPOLOGY (e.g. "WB1-1", "LB2a-1", "GF-2") - the bracket shape/routing
-    lives in code; this table only stores what an admin entered.
-    """
+    """What an admin entered for one bracket match (date, best-of, score)."""
 
     __tablename__ = "bracket_match_state"
 
@@ -708,21 +608,14 @@ class BracketMatchState(Base):
     best_of: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     score_a: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     score_b: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
-    # The Discord Guild Scheduled Event mirroring `scheduled_at`, so a
-    # reschedule PATCHes that event instead of creating a duplicate. NULL
-    # when discord_events isn't configured or the match isn't scheduled.
+    # The Discord event mirroring `scheduled_at`, so a reschedule updates it.
     discord_event_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     tournament: Mapped[BracketTournament] = relationship(back_populates="match_states")
 
 
 class BracketPrediction(Base):
-    """A logged-in user's "who wins this match" pick - a community hype
-    feature, not authoritative (``BracketMatchState.score_a/b`` via
-    ``resolve_bracket`` is the real result). One row per (tournament, match,
-    user); relies on the FK's ``ondelete="CASCADE"`` to clear out with the
-    tournament on reset, same as BracketPlayer/BracketMatchState.
-    """
+    """A user's guess at who wins a match; cascades away with the bracket."""
 
     __tablename__ = "bracket_predictions"
 
@@ -754,23 +647,10 @@ class BracketPrediction(Base):
 
 
 class GameNightSummaryCache(Base):
-    """Durable store of the once-a-night, LLM-written game-night recap.
+    """The nightly LLM recap, keyed on `utils.game_night_date` (5am ET rollover)."""
 
-    Keyed on the game-night date (``utils.game_night_date``, US Eastern with a
-    5am rollover) - not a calendar UTC date, so a row lines up with exactly the
-    set of matches the recap page shows for that night.
-
-    Unlike every other cache table here, this one is never populated to serve a
-    request. The nightly scheduler job writes at most one row per run, for the
-    most recently *closed* night, and the read path returns null on a miss (see
-    routes/game_night.py). That is what keeps the spend bounded and predictable:
-    a night that predates the feature has no row and never gets one, so browsing
-    back through the archive can't trigger generation.
-
-    ``match_count`` records how many matches the summary was written from, so a
-    row can be recognised as describing a night that has since gained games
-    (a late upload) without re-reading the text.
-    """
+    # Only the nightly job writes it; reads never generate. `match_count` shows whether
+    # the night has gained games since.
 
     __tablename__ = "game_night_summary_cache"
 

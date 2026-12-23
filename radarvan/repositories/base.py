@@ -1,15 +1,6 @@
-"""Common base class for per-entity repositories.
-
-A repo is a thin wrapper around a SQLAlchemy `Session` that exposes
-operations on a single entity (or a tightly coupled cluster of entities).
-
-Repos share:
-- `auto_commit`: when True (default), each mutating method commits on its own.
-  Callers can flip to False to batch many writes into one transaction; do not
-  forget to call `session.commit()` yourself in that mode.
-- `notify`: when True, write methods call out to the side-channel notifier
-  (a Discord webhook). Default False so background backfills stay silent.
-"""
+"""Common base class for per-entity repositories."""
+# `auto_commit`: each write commits itself; when False, the caller must commit.
+# `notify`: writes post to the Discord webhook. Off by default, so backfills are silent.
 
 from sqlalchemy.orm import Session
 

@@ -1,9 +1,5 @@
-"""Equal-skill composition/map model: encoding, fit, and the effect tables served.
-
-Torch-free: ``radarvan.scenario_inference`` imports this at serving time. See
-``ml/scenario_predictor_design.md``. Player strengths are fitted as a nuisance
-block and never leave training.
-"""
+"""Equal-skill composition/map model: encoding, fit, and served effect tables."""
+# Torch-free, as production imports it. Player strengths never leave training.
 
 from __future__ import annotations
 
@@ -155,12 +151,9 @@ def fit_logistic(
 
 @dataclass(frozen=True, slots=True)
 class EffectTables:
-    """Equal-skill model in served form; faction-level terms are folded in.
-
-    ``main[g]`` general strength, ``map_slope[g, k]`` its change per standardised
-    map feature, ``synergy[g, h]`` symmetric teammate effect, ``counter[g, h]``
-    skew-symmetric effect of ``g`` facing ``h``. All on the logit scale.
-    """
+    """The served equal-skill model, on the logit scale."""
+    # `main[g]`: strength. `map_slope[g, k]`: its change per map feature. `synergy[g,
+    # h]`: symmetric, teammates. `counter[g, h]`: skew-symmetric, g facing h.
 
     main: np.ndarray
     map_slope: np.ndarray
@@ -212,11 +205,8 @@ class EffectTables:
 
 
 class Contributions:
-    """Per-combination logit pieces for ``team_a`` vs ``team_b``, vectorised.
-
-    ``tables`` holds stacked replicate arrays (leading axis R); ``team_a``/``team_b``
-    are int arrays of shape (K, n). Every attribute has shape (R, K).
-    """
+    """Per-combination logit pieces for `team_a` vs `team_b`, vectorised."""
+    # Teams have shape (K, n), tables a leading replicate axis R, results (R, K).
 
     __slots__ = ("counter", "main", "map", "synergy")
 

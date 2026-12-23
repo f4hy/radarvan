@@ -1,12 +1,4 @@
-"""MatchDetailsCache repository.
-
-A durable, versioned cache of the derived MatchDetails wire shape. The raw
-cncstats JSON stays in S3; this stores only the small, owned projection so the
-request path doesn't re-read + re-validate the multi-MB blob on every hit, and
-the cache survives process restarts. Rows are stamped with the DETAILS_VERSION
-that produced them; a read only returns a row whose version matches the
-caller's current version, so bumping the derivation invalidates every row.
-"""
+"""Durable cache of derived MatchDetails, valid only at the caller's version."""
 
 import json
 from collections import defaultdict
@@ -100,11 +92,7 @@ class MatchDetailsRepo(BaseRepo):
     """Operations on MatchDetailsCache."""
 
     def get_cached_details(self, match_id: int, version: str) -> MatchDetails | None:
-        """Return cached MatchDetails iff a row exists and its version matches.
-
-        A version mismatch (stale derivation) is treated as a miss so the caller
-        recomputes and overwrites the row.
-        """
+        """Cached MatchDetails, or None if missing or at another version."""
         text = self.session.scalar(
             select(cast(MatchDetailsCache.data, Text)).where(
                 MatchDetailsCache.match_id == match_id,
@@ -116,10 +104,8 @@ class MatchDetailsRepo(BaseRepo):
     def get_cached_details_many(
         self, match_ids: list[int], version: str, *, without_series: bool = False
     ) -> dict[int, MatchDetails]:
-        """`get_cached_details` for many matches in one query; misses are omitted.
-
-        `without_series` leaves stats_data/income_by_source/map_events empty.
-        """
+        """`get_cached_details` for many matches in one query; misses are omitted."""
+        # `without_series` leaves stats_data, income_by_source and map_events empty.
         if not match_ids:
             return {}
         if without_series:
@@ -213,15 +199,8 @@ class MatchDetailsRepo(BaseRepo):
         }
 
     def count_cached_details(self, version: str) -> int:
-        """How many matches have a derived-details row at `version`.
-
-        A revision token for the durable projection, and the reason it exists:
-        a derivation over CORPUS alone re-runs when *matches* change, but a
-        cache warm changes what `match_details_cache` can answer without
-        touching a single match. Bumping DETAILS_VERSION starts that table
-        empty, so a corpus-keyed fold computed in the first minute after a
-        deploy would cache "no data" and hold it until the next game landed.
-        """
+        """How many matches have a derived-details row at `version`."""
+        # A cache key for folds over this table, which fills without moving CORPUS.
         return (
             self.session.execute(
                 select(func.count())
@@ -261,16 +240,8 @@ class MatchDetailsRepo(BaseRepo):
     def get_cached_powers_rows(
         self, match_ids: list[int], version: str
     ) -> dict[int, MatchPowers]:
-        """Return the `powers` projection for whichever of `match_ids` have a
-        cached row at `version`, in one query.
-
-        Same reasoning as `get_cached_kill_data_rows`: the powers page
-        aggregates over the *whole* corpus, and pulling the full `data` blob for
-        two thousand matches to read one small key out of each would move tens
-        of megabytes across a remote connection. Never falls back to S3 - a
-        match with no cached row is omitted rather than triggering a recompute
-        of every uncached match in the corpus at once.
-        """
+        """The `powers` projection for matches cached at `version`, in one query."""
+        # Omits uncached matches: recomputing them would hit S3 for the whole corpus.
         if not match_ids:
             return {}
         stmt = select(
@@ -289,12 +260,8 @@ class MatchDetailsRepo(BaseRepo):
     def get_cached_kill_totals(
         self, match_ids: list[int], version: str
     ) -> dict[int, KillTotals]:
-        """Kill value summed per (killer, victim) pair, plus income, for cached matches.
-
-        Postgres does the summing, so a corpus-wide caller moves a few rows per
-        match instead of every kill event. A match with no row at `version` is
-        omitted, never recomputed from S3.
-        """
+        """Kill value per (killer, victim) pair, plus income, for cached matches."""
+        # Summed in Postgres to move less data. Uncached matches are omitted.
         if not match_ids:
             return {}
         where = (
@@ -359,11 +326,8 @@ class MatchDetailsRepo(BaseRepo):
         self._commit_if_auto()
 
     def delete_cached_details(self, match_id: int) -> bool:
-        """Drop the cached row for a match. Returns True if a row was deleted.
-
-        Call after a reparse: the raw replay changed but DETAILS_VERSION did
-        not, so the version check alone wouldn't invalidate the stale row.
-        """
+        """Drop a match's cached row; returns whether there was one."""
+        # Call after a reparse, which doesn't change DETAILS_VERSION.
         result = self.session.execute(
             sa_delete(MatchDetailsCache).where(MatchDetailsCache.match_id == match_id)
         )
@@ -371,12 +335,7 @@ class MatchDetailsRepo(BaseRepo):
         return bool(result.rowcount)  # type: ignore[attr-defined]
 
     def delete_all_cached_details(self) -> int:
-        """Drop every row. Returns the number of rows deleted.
-
-        A debugging hatch: normal invalidation is per-match via
-        delete_cached_details (reparse) or implicit via the DETAILS_VERSION
-        check - derivation changes should bump the version, not call this.
-        """
+        """Drop every row and return how many. For debugging; else bump the version."""
         result = self.session.execute(sa_delete(MatchDetailsCache))
         self._commit_if_auto()
         return result.rowcount  # type: ignore[attr-defined, no-any-return]

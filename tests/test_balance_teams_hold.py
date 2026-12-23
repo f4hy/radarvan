@@ -1,21 +1,6 @@
-"""The six-hour hold on /api/balance_teams/.
-
-The numbers themselves come from `create_teams.balance_teams`, which is a
-derivation over CORPUS and so re-ranks the splits whenever a game lands. Some of
-the group want that; the rest want the teams they were handed at the start of the
-evening to still be the teams an hour later. The route resolves that by freezing
-its answer per roster, and this pins the promise it makes:
-
-* the same roster inside the window gets the same numbers back,
-* *even if the corpus moved underneath it* - which is the whole point, and the
-  one property a version-keyed cache cannot provide,
-* a different roster is a fresh computation.
-
-The hold is exercised with a counter standing in for the derivation rather than
-real ratings: `tests/corpus.py` has 15 games against `player_rating.MIN_GAMES`,
-so every real rating would be empty and "the two answers match" would be true for
-the wrong reason.
-"""
+"""The six-hour hold on /api/balance_teams/, even when new games land."""
+# Uses a counter, not real ratings: the small corpus's are empty, so answers would match
+# for the wrong reason.
 
 import pytest
 from fastapi import HTTPException
@@ -86,11 +71,7 @@ def test_the_same_roster_gets_the_same_numbers_back(scores: _Scores) -> None:
 def test_the_hold_survives_the_corpus_moving(
     scores: _Scores, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The reason this is a wall clock and not a version token.
-
-    A game landing mid-evening changes the ratings, and a derivation would
-    re-rank the splits. Here it must not.
-    """
+    """A game landing mid-evening must not re-rank the splits."""
     first = _call(ROSTER)
 
     # A game lands: the corpus the route would read is now a different one.
@@ -104,11 +85,7 @@ def test_the_hold_survives_the_corpus_moving(
 
 
 def test_an_alias_is_the_same_roster(scores: _Scores) -> None:
-    """Clients send in-game aliases; `skp` and `Skip` are one player.
-
-    The *scores* are shared; the labels are not, because each caller gets the
-    spellings they sent (see the next test).
-    """
+    """`skp` and `Skip` share scores, but each caller gets their own spelling back."""
     first = _call(["skp", "CoreDawg", "Syn", "Pancake"])
     second = _call(ROSTER)
     assert scores.calls == 1, "an alias spelling opened a second hold entry"

@@ -1,8 +1,4 @@
-"""Community "who wins this match" prediction repository.
-
-One row per (tournament, match, user) - a fun hype feature, not the
-authoritative result (see BracketRepo/BracketMatchState for that).
-"""
+"""Community "who wins this match" predictions, one per user and match."""
 
 from sqlalchemy import func, select
 
@@ -44,13 +40,8 @@ class BracketPredictionRepo(BaseRepo):
         return result
 
     def all_picks_with_names(self, tournament_id: int) -> list[tuple[str, str, str]]:
-        """(match_id, predicted_winner, display_name) for every prediction in
-        the tournament - display_name prefers the user's claimed in-game
-        player_name (what the rest of the site calls them) and falls back to
-        their Discord username for users who haven't claimed one yet.
-        Correctness against the resolved winner is computed by the caller
-        (bracket.py owns match resolution, not this repo).
-        """
+        """(match_id, predicted_winner, display_name) for every prediction."""
+        # The name is the claimed player name, else the Discord username.
         stmt = (
             select(
                 BracketPrediction.match_id,

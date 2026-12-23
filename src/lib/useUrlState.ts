@@ -2,18 +2,9 @@ import * as React from "react"
 import { useSearchParams } from "react-router"
 
 /**
- * The rule every hook here shares: **a value equal to the default is not
- * written**.
- *
- * Filters that serialised their defaults would leave every visitor's URL
- * carrying `?format=All&minGames=3&significant=false` the moment they touched
- * anything, and the link they then paste says nothing about what they were
- * actually looking at. Omitting the default keeps a shared URL to the parts
- * that differ from what the page shows on its own.
- *
- * The trade is that changing a default later re-points existing links, since
- * they never named the old one. That is the right way round: the alternative is
- * links that pin a value nobody chose.
+ * For every hook here, **a value equal to the default is not written**, so a
+ * shared URL holds only what differs. Changing a default later therefore
+ * changes what existing links show.
  */
 function withParam(
   params: URLSearchParams,
@@ -30,22 +21,9 @@ function withParam(
 }
 
 /**
- * A query parameter as state, with the URL as the only copy.
- *
- * Pages used to hold `useState(playerFromUrl)` and call a `setPlayerInUrl`
- * helper alongside every `setPlayer` — two copies of one fact, seeded from the
- * URL once at mount and never reconciled. That had a visible bug: clicking a
- * player chip while already on Player Profile pushed a new `?player=` and left
- * the component's state on the old name, so the page didn't change. Back and
- * forward had the same problem — the URL moved, the page didn't.
- *
- * Reading straight from `useSearchParams` removes the second copy, so a chip, a
- * pasted link, the picker and the Back button are all the same operation.
- *
- * Setting *pushes* by default: choosing a different player is a navigation, and
- * Back should return to the previous one. Pass `replace` for a control that
- * changes continuously (a slider, a search box) where one history entry per
- * keystroke would trap the visitor on the page.
+ * A query parameter as state, with the URL as the only copy, so a chip, a
+ * pasted link and Back all work alike. Setting pushes a history entry; pass
+ * `replace` for a control that changes continuously, like a search box.
  */
 export function useUrlParam(
   key: string,
@@ -66,15 +44,9 @@ export function useUrlParam(
 }
 
 /**
- * Read a parameter as one of a fixed set of choices.
- *
- * Anything unrecognised reads as `fallback` rather than reaching the page — a
- * pasted `?format=9v9` would otherwise become an API query parameter, or index
- * an options array and render `undefined`. A URL is attacker-controlled input
- * in the same way a request body is; this is the validation step.
- *
- * Matching is on the string form, so a numeric choice set (`[1, 2, 5]`) works
- * without a second hook and hands back the number, not `"2"`.
+ * A parameter that must be one of a fixed set; anything else reads as
+ * `fallback`, since a URL is untrusted input. Matches on the string form, so
+ * `[1, 2, 5]` works and gives back numbers.
  */
 export function useUrlChoice<T extends string | number>(
   key: string,
@@ -102,13 +74,8 @@ export function useUrlChoice<T extends string | number>(
 }
 
 /**
- * Read a parameter as a number, clamped into range.
- *
- * For the controls whose value is a point on a scale rather than one of a
- * listed few — a "minimum games" threshold, a regularisation weight. Clamping
- * rather than rejecting is deliberate: `?minGames=999` from an old link should
- * show the strictest view the control can express, not silently snap back to
- * the default and look like the link was ignored.
+ * A parameter as a number, clamped into range. Clamped, not rejected, so
+ * `?minGames=999` shows the strictest view instead of the default.
  */
 export function useUrlNumber(
   key: string,
@@ -136,14 +103,7 @@ export function useUrlNumber(
   return [value, setValue]
 }
 
-/**
- * Read a parameter as a checkbox.
- *
- * Present-and-not-`0`/`false` is on, which makes the bare `?significantOnly=1`
- * form work and keeps a hand-edited `?significantOnly=true` working too. The
- * default is `false` for every current caller, so an unchecked box writes
- * nothing at all.
- */
+/** A parameter as a checkbox: on when present and not `0` or `false`. */
 export function useUrlFlag(
   key: string,
   opts: { replace?: boolean } = {},
@@ -164,18 +124,9 @@ export function useUrlFlag(
 }
 
 /**
- * Set several parameters at once.
- *
- * Necessary, not a convenience: `setSearchParams` from react-router hands the
- * updater `new URLSearchParams(searchParams)` built from *this render's*
- * `location.search`, and `navigate()` doesn't change that within the tick. So
- * two single-key setters called together both start from the same snapshot and
- * the second silently drops the first — which is exactly what a filter bar
- * writing player, map and format together would do.
- *
- * A key mapped to `null` is removed, matching the single-key hooks. Callers
- * that omit a default still have to do that themselves; this only bundles the
- * writes.
+ * Set several parameters at once; `null` removes one. Needed because
+ * `setSearchParams` starts from this render's URL, so two single setters in one
+ * tick lose the first. Callers must leave out defaults themselves.
  */
 export function useUrlPatch(
   opts: { replace?: boolean } = {},
@@ -201,12 +152,8 @@ export function useUrlPatch(
 }
 
 /**
- * Read a parameter as a record id — a positive integer, or absent.
- *
- * The `null` here means "nothing selected", so unlike the hooks above there is
- * no default to omit: absent *is* the default. Anything that isn't a positive
- * integer reads as absent, which keeps `?match=' OR 1=1` from reaching a
- * `/api/details/{id}` path.
+ * A parameter as a record id. Anything but a positive integer reads as absent,
+ * so it never reaches an `/api/details/{id}` path.
  */
 export function useUrlId(
   key: string,

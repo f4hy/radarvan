@@ -1,27 +1,8 @@
-"""Detect which played matches belong to which tournament.
-
-The detection rules are pure functions over ``MatchInfo`` - no DB session, no
-writes - so they're unit-testable in isolation. What they return are
-*proposals*; the one persistence entry point at the bottom of this module
-(``sync_links``) applies them, and ``TournamentRepo.link_match`` never lets an
-``auto`` proposal overwrite an admin's ``manual`` link.
-
-Two strategies, one per tournament format:
-
-- **Round robin** reuses ``tournament.is_tournament_game`` unchanged - date
-  range plus an exact match of both teams against the configured team list.
-- **Bracket** matches a scheduled bracket slot against the 1v1s played on
-  that game night by exactly those two people - or, when that night has
-  none, on the nearest night within ``FALLBACK_NIGHTS`` that does.
-
-The bracket rule is the one that has to be careful about names. Bracket slots
-hold canonical names (``Gorn``, ``OneThree111``) while ``MatchInfo`` players
-hold raw in-game aliases (``Grn``, ``131``), so every comparison goes through
-``resolve_player_name``. It also compares against ``human_participants``
-rather than all players: a bracket entrant who sat one out as an observer
-(e.g. ``Gorn.v.131`` spectating match 1931734) must not make that match look
-like their game.
-"""
+"""Detect which played matches belong to which tournament."""
+# Detection only proposes; `sync_links` persists, and never overrides an admin's link.
+# A bracket slot matches 1v1s between exactly those two on its game night, else the
+# nearest within `FALLBACK_NIGHTS`. Compare names via `resolve_player_name` and
+# `human_participants`: replays hold aliases, and a spectating entrant isn't playing.
 
 from collections import defaultdict
 from collections.abc import Collection, Iterable
@@ -45,12 +26,7 @@ DOUBLE_ELIM = "1v1_double_elim"
 
 @dataclass(frozen=True, slots=True)
 class BracketStage:
-    """One scheduled bracket slot to look for played games against.
-
-    Built by the caller from ``BracketMatchState`` + the resolved bracket, so
-    this module never touches bracket topology or the DB. Only slots with a
-    ``scheduled_at`` and both players known can be matched at all.
-    """
+    """One scheduled bracket slot, with both players known, to find games for."""
 
     stage: str
     round_name: str
@@ -71,12 +47,7 @@ class ProposedLink:
 
 
 def _by_game_night(matches: Iterable[MatchInfo]) -> dict[date, list[MatchInfo]]:
-    """Index the 1v1s worth considering by the night they were played.
-
-    Every bracket slot only ever looks at one night, so indexing once turns a
-    per-stage scan of the whole match table (~30 stages x thousands of
-    matches) into a dict lookup over the ~20 games of that night.
-    """
+    """The 1v1s worth considering, by game night, so each slot is just a lookup."""
     index: defaultdict[date, list[MatchInfo]] = defaultdict(list)
     for m in matches:
         if not m.incomplete and m.composition is not None and m.composition.is_1v1:
@@ -89,17 +60,9 @@ def candidate_games(
     matches: Iterable[MatchInfo],
     taken: frozenset[int] = frozenset(),
 ) -> list[MatchInfo]:
-    """The 1v1s that look like games of this bracket match, oldest first.
-
-    Compared on ``MatchInfo.date`` (already the game-night date, Eastern with
-    the 5am rollover) against the game night of ``scheduled_at`` - never on
-    raw UTC calendar dates, which land a night early for anything after 8pm
-    Eastern. ``taken`` is games already belonging to other stages.
-
-    Incomplete games (disconnect/desync/too-short) are left out: they'd
-    inflate ``series_index`` for the real games of a best-of. An admin can
-    still link one by hand if it counted.
-    """
+    """The 1v1s that look like games of this bracket match, oldest first."""
+    # Compare game-night dates, never raw UTC. `taken` games belong to other stages.
+    # Incomplete games are left out; an admin can link one by hand.
     by_night = _by_game_night(matches)
     if _on_scheduled_night(stage, by_night, ()):
         return _on_scheduled_night(stage, by_night, taken)
@@ -157,13 +120,9 @@ def _on_nearest_night(
 def detect_bracket_links(
     slug: str, stages: list[BracketStage], matches: Iterable[MatchInfo]
 ) -> list[ProposedLink]:
-    """Proposed links for every scheduled slot of a bracket tournament.
-
-    Every stage's scheduled night is claimed before any stage falls back to a
-    nearby night, so a rematch between the same pair a few nights later keeps
-    its own games. A match is attributed to one stage only - double-linking
-    would violate the per-tournament unique index and silently reassign it.
-    """
+    """Proposed links for every scheduled slot of a bracket tournament."""
+    # Every slot claims its own night before any falls back to another. A match goes to
+    # one stage only.
     by_night = _by_game_night(matches)
     claimed: set[int] = set()
     found: dict[str, list[MatchInfo]] = {}
@@ -207,20 +166,12 @@ def detect_bracket_links(
 
 
 def detect_round_robin_links(matches: Iterable[MatchInfo]) -> list[ProposedLink]:
-    """Proposed links for the configured round-robin tournaments.
-
-    Membership is still ``tournament.is_tournament_game``; this only persists
-    what that rule already decides. ``stage``/``round_name`` stay None - a
-    round robin has no rounds, and ``series_index`` orders the whole
-    tournament's games by time so reports have a stable sequence.
-    """
+    """Proposed links for the configured round-robin tournaments."""
+    # There are no rounds, so `series_index` orders the whole tournament.
     by_slug: defaultdict[str, list[MatchInfo]] = defaultdict(list)
     for match in matches:
-        # Cheap date gate first: is_tournament_game builds a roster and
-        # resolves every name before it checks the window, so without this
-        # most of the match table pays for a lookup it can't pass. Must read
-        # the same date field is_tournament_game does (the game-night date, not
-        # the raw UTC one) or this gate rejects games that rule would accept.
+        # Cheap date gate, before is_tournament_game resolves every name. Must use the
+        # game-night date as it does.
         if not any(
             t.start_date <= match.date <= t.end_date for t in tournament.TOURNAMENTS
         ):
@@ -247,14 +198,7 @@ def bracket_stages(
     bracket_tournament: BracketTournament,
     raw_states: dict[str, BracketMatchState],
 ) -> list[BracketStage]:
-    """The bracket's scheduled, both-players-known slots.
-
-    Resolves the bracket the same way the read endpoints do (topology and
-    routing live in ``bracket.py`` and are derived fresh from seeds + scores
-    on every call - nothing about who plays whom is stored). Slots without a
-    ``scheduled_at`` are skipped: with no date there's no game night to look
-    for games on.
-    """
+    """The bracket's slots that have a schedule and both players known."""
     result = resolve_from_states(bracket_tournament, raw_states)
 
     stages = []
@@ -281,16 +225,8 @@ def sync_links(
     bracket_repo: BracketRepo,
     matches: list[MatchInfo],
 ) -> dict[str, int]:
-    """Register the known tournaments and persist every detected link.
-
-    Idempotent: re-running only adds links for games that have since been
-    played (and refreshes stage/series metadata on ``auto`` rows when a
-    bracket is rescheduled). Manual links are left alone entirely.
-
-    Callers must invalidate the match caches afterwards - ``MatchInfo`` is
-    keyed on the corpus probe, which doesn't move when a link is written
-    for a match that already existed.
-    """
+    """Register the known tournaments and persist every detected link. Safe to rerun."""
+    # Invalidate the match caches afterwards, since links don't move the corpus probe.
     proposals: list[ProposedLink] = []
     # Each upsert already returns the row, so keep it: looking the tournament
     # back up per proposal is one query per linked game.
@@ -353,16 +289,8 @@ def sync_links(
 def _mint_bracket_tournament(
     tournament_repo: TournamentRepo, active: BracketTournament
 ) -> Tournament:
-    """Create the registry row for a bracket nobody gave an identity.
-
-    The slug is made unique rather than reused: creating/resetting a bracket
-    leaves ``tournament_id`` NULL again, and reusing ``{year}_1v1_bracket``
-    would re-point the *new* bracket at the *old* bracket's tournament - both
-    brackets' games merging under one slug, with colliding stage ids. A
-    second bracket in the same year gets ``_2``, and the finished one keeps
-    its games. (Assigning identity at create time would be better still; see
-    ``CreateBracketRequest``.)
-    """
+    """Create the registry row for a bracket nobody gave an identity."""
+    # The slug must be new, or this bracket's games would merge with an earlier one's.
     year = active.created_at.year
     base = f"{year}_1v1_bracket"
     slug, suffix = base, 1
@@ -380,16 +308,8 @@ def _retract_stale_links(
     id_by_slug: dict[str, int],
     proposals: list[ProposedLink],
 ) -> int:
-    """Drop ``auto`` links the detector no longer proposes.
-
-    Without this a reschedule is additive: move a bracket match to another
-    night and the old night's games keep their stage rows alongside the new
-    ones, so the match appears to have been played twice. Only tournaments
-    synced in this run are touched - a finished bracket's tournament is never
-    revisited, which is what keeps its games after the next bracket replaces
-    it. ``manual`` links and tombstones are never retracted; an admin's
-    judgement outranks the rule.
-    """
+    """Drop `auto` links the detector no longer proposes, as after a reschedule."""
+    # Only for tournaments synced in this run, so finished brackets keep their games.
     proposed_by_tournament: defaultdict[int, set[int]] = defaultdict(set)
     for proposal in proposals:
         proposed_by_tournament[id_by_slug[proposal.tournament_slug]].add(
@@ -409,12 +329,7 @@ def _retract_stale_links(
 def _apply_known_exclusions(
     tournament_repo: TournamentRepo, id_by_slug: dict[str, int]
 ) -> int:
-    """Re-assert ``tournament.KNOWN_EXCLUSIONS`` as tombstones.
-
-    These are permanent editorial decisions that live in code so a rebuilt
-    database reaches the same answer; writing one by hand would only ever fix
-    the database it was typed into.
-    """
+    """Re-assert `tournament.KNOWN_EXCLUSIONS` as excluded links."""
     excluded = 0
     for slug, match_ids in tournament.KNOWN_EXCLUSIONS.items():
         tournament_id = id_by_slug.get(slug)

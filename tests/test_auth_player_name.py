@@ -1,9 +1,4 @@
-"""A claimed in-game name can't be taken by a second Discord account.
-
-Two layers protect this: the application check in routes.auth.select_player
-(returns 409), and the UNIQUE constraint on users.player_name as a backstop
-against a race that slips past the check.
-"""
+"""A claimed in-game name can't be taken by a second Discord account."""
 
 import pytest
 from fastapi import HTTPException

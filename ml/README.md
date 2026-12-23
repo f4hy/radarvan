@@ -103,7 +103,7 @@ uv run python -m ml.bootstrap_matrix ml/data/split-<date>-full/ --k 30
 #    the repo root) - re-run with --k 0 to promote without retraining.
 uv run python -m ml.bootstrap_matrix ml/data/split-<date>-full/ --k 0 --promote
 #   -> ml_ensemble/{model-000.onnx..model-NNN.onnx, vocab.json}
-# Commit ml_ensemble/ like any other deployed artifact (see repo root README.md).
+# Commit ml_ensemble/: production reads it from the repo.
 ```
 
 `model.onnx` takes the 12 tensors `ml.dataset.collate` produces (encode with the

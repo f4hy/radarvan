@@ -8,13 +8,9 @@ import * as React from "react"
 import { BRAND_COLOR } from "../lib/theme"
 
 /**
- * Rendering for the LLM-written blurbs (bracket hype, post-game recap, game
- * night recap) and the tournament rules list.
- *
- * The prompt guidelines all impose the same output shape — plain paragraphs
- * separated by blank lines, with inline `**bold**` and nothing else — so this
- * tiny renderer covers every one of them and no markdown dependency is needed.
- * Anything richer arriving from the model is a prompt bug, not a renderer gap.
+ * Renders LLM text and the tournament rules: paragraphs split by blank lines,
+ * with inline `**bold**`. The prompts allow nothing else, so fix richer output
+ * in the prompt.
  */
 
 // Splits on **bold** markers into <strong> spans.

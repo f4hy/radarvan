@@ -1,14 +1,6 @@
-"""DeepSets outcome model + Lightning wrapper.
-
-logit(A vs B) = [score(t_A) - score(t_B)]   # individual + player/general/map interactions
-              + [syn(A) - syn(B)]           # low-rank teammate synergy (symmetric)
-              + matchup(A, B)               # skew-symmetric general counter
-
-Each additive term is toggleable (``ModelConfig``) so we can ablate to a linear
-Bradley-Terry / openskill-equivalent floor. The head is structurally
-antisymmetric (difference of scores; skew-symmetric matchup), so team ordering
-can never bias the prediction. See ``ml/model_design.md``.
-"""
+"""DeepSets outcome model and its Lightning wrapper."""
+# logit = score(A) - score(B) + synergy(A) - synergy(B) + matchup(A, B). Each term can
+# be switched off. Antisymmetric, so team order can't bias it.
 
 from __future__ import annotations
 
@@ -103,10 +95,7 @@ class OutcomeModel(nn.Module):
         # Optional auxiliary duration head (regression on combined team rep).
         self.duration_head = nn.Linear(enc_out, 1)
 
-        # Global bias: captures the base-rate / team-id asymmetry (team_a is the
-        # lower team id, and empirically wins != 50%). This is the one term that
-        # is *not* antisymmetric under team swap. With it off the model is
-        # structurally order-invariant: P(A) + P(B after swap) == 1 exactly.
+        # The base rate of the lower team id. The one term that isn't antisymmetric.
         if cfg.use_global_bias:
             self.global_bias: nn.Parameter | None = nn.Parameter(torch.zeros(1))
         else:
@@ -118,12 +107,8 @@ class OutcomeModel(nn.Module):
         self._init_weights()
 
     def _init_weights(self) -> None:
-        """Near-zero init so the initial logit ~= 0 (loss ~= ln 2).
-
-        Default Embedding init (N(0,1)) made the quadratic synergy term produce
-        large logits at step 0, i.e. extreme overconfidence the model then had to
-        unlearn. Small embeddings + zero score head start calibrated.
-        """
+        """Near-zero init, so the logit starts near 0."""
+        # The default init makes the quadratic synergy term overconfident from step 0.
         embeds = [
             self.player_emb,
             self.general_emb,
@@ -144,11 +129,7 @@ class OutcomeModel(nn.Module):
             nn.init.zeros_(self.score_head.bias)
 
     def param_groups(self, weight_decay: float) -> list[dict[str, object]]:
-        """Weight-decay the matrices (embeddings/weights), never the 1-D params.
-
-        Decaying ``global_bias`` would fight the base rate it's meant to learn,
-        and decaying biases is standard practice to avoid.
-        """
+        """Weight-decay the matrices, never the 1-D params like biases."""
         decay, no_decay = [], []
         for p in self.parameters():
             if not p.requires_grad:
@@ -344,10 +325,8 @@ class OutcomeLitModule(L.LightningModule):
 
     def _loss(self, batch: Batch) -> tuple[torch.Tensor, torch.Tensor]:
         logit = self.model(batch)
-        # batch.weight is all-ones unless recency weighting is on, and is
-        # normalised to mean 1.0 by ml.dataset.recency_weighted, so the loss keeps
-        # its scale either way (BCE's `weight` scales per-sample terms before the
-        # mean, it does not divide by the weight sum).
+        # Weights average 1.0, so the loss keeps its scale with or without recency
+        # weighting.
         loss = F.binary_cross_entropy_with_logits(
             logit, batch.label, weight=batch.weight
         )

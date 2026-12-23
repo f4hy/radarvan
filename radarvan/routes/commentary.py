@@ -1,19 +1,6 @@
-"""The two LLM-generated blurbs about a bracket set: the pre-game hype and,
-once it's been played, the post-game recap.
-
-Both are persisted (``repositories.commentary``): a cache hit returns the
-stored text with no LLM call; a miss generates and writes the result before
-returning it. The generator modules themselves stay unaware caching exists -
-they always regenerate when called. Keys differ because the two are about
-different things: hype is keyed on (player1, player2, round_name), which is
-all a matchup is before it's played, while the recap is keyed on the durable
-tournament plus bracket stage, which is what identifies the games it
-describes.
-
-``bypass_cache``/``force_refresh`` skip the cache read and force a fresh LLM
-call; ``force_refresh`` then overwrites the cached row, ``bypass_cache``
-leaves it untouched. Both are admin-tier-only - see the route docstrings.
-"""
+"""The two LLM blurbs about a bracket set: pre-game hype and post-game recap."""
+# A cache miss bills a real call, so keys must be enumerable. `force_refresh` overwrites
+# the cached row, `bypass_cache` leaves it; both need an admin key.
 
 import threading
 import time
@@ -119,13 +106,9 @@ def _start_generation(
     *,
     retry_failed: bool,
 ) -> str | None:
-    """Start generating ``key`` unless it already is; raises 502 if it just failed.
-
-    Returns the cached text if another request's run saved it between this
-    request's cache miss and its claim. The prompt is built here, on the
-    request's session, so the background thread holds no DB connection while
-    it waits minutes on the provider.
-    """
+    """Start generating `key` unless it already is; 502 if it just failed."""
+    # Returns the text if another request saved it meanwhile. The prompt is built here
+    # so the background thread holds no DB connection.
     claim = _claim(key, retry_failed=retry_failed)
     if claim == "failed":
         raise HTTPException(status_code=502, detail="generation failed")
@@ -154,28 +137,10 @@ def get_matchup_commentary(
     admin_access: bool = Depends(has_admin_access),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> MatchupCommentaryResponse:
-    """Generate (or return the cached) pre-game hype commentary for a 1v1
-    matchup.
-
-    A GET so the normal-tier API key the browser ships with can reach it - the
-    bracket UI needs to show this to everyone, and a cache hit is free and
-    instant. A cache *miss* still triggers a real, billed LLM call, so the
-    two things that would make that spend unbounded are fenced off:
-
-    - ``round_name`` must be one a bracket actually produces
-      (``bracket.known_round_names()``); the cache key is
-      (player1, player2, round_name) and all three must be enumerable, or a
-      caller could mint fresh keys forever. Player names are already bounded
-      by ``PlayerName``'s alias resolution.
-    - ``bypass_cache``/``force_refresh`` both skip the cache read and always
-      call the LLM, so they require the admin-tier key. They differ in
-      whether the result is then persisted: ``force_refresh`` overwrites the
-      cached row, ``bypass_cache`` does not touch it. If both are set,
-      ``bypass_cache`` wins (no write).
-
-    A miss answers ``pending`` and generates in the background. Only
-    ``bypass_cache`` generates inline, since it has nowhere to put the result.
-    """
+    """Pre-game hype for a 1v1 matchup. A cache miss bills an LLM call."""
+    # A miss answers `pending` and generates in the background. `round_name` must be a
+    # real one, or callers could mint billable keys. `bypass_cache` generates inline and
+    # wins over `force_refresh`.
     skip_cache_read = bypass_cache or force_refresh
     if skip_cache_read and not admin_access:
         raise HTTPException(
@@ -244,13 +209,7 @@ def get_matchup_commentary_prompt_preview(
     round_name: str,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> MatchupCommentaryPromptPreview:
-    """Dev-only: assemble the exact system + user content that would be sent
-    to the active LLM provider for this matchup, without calling the API -
-    for inspecting and trimming payload size/cost. E.g.:
-
-        curl -s "http://localhost:8000/api/matchup_commentary/prompt_preview?player1=X&player2=Y&round_name=Test" \\
-          | jq -r .userMessage > /tmp/prompt.json
-    """
+    """Dev-only: the exact prompt for this matchup, without calling the API."""
     prompt = matchup_commentary.build_prompt(
         replay_manager, player1, player2, round_name
     )
@@ -263,8 +222,7 @@ def get_matchup_commentary_prompt_preview(
 
 
 class RecappableSet(NamedTuple):
-    """A completed bracket set whose games are all on record, plus the key
-    its recap is cached under."""
+    """A completed set with all its games on record, and its recap's cache key."""
 
     match: BracketMatchOutput
     tournament_id: int
@@ -277,19 +235,9 @@ def _recappable_set(
     tournament_repo: TournamentRepo,
     replay_manager: ReplayManager,
 ) -> RecappableSet | None:
-    """The set behind ``match_id`` if it can be recapped, else None.
-
-    Recappable means: the bracket is revealed, the set is completed with both
-    players known, its games are linked to a durable tournament, and there
-    are at least as many linked games as the score says were played. That
-    last check is the point of the whole gate - a recap written off three of
-    a five-game set would describe a sweep that never happened.
-
-    Both reads go through ``queries.bracket``, which owns the pre-reveal
-    redaction and which games count. ``allow_preview=False`` is deliberate -
-    one cached recap is served to everyone, so it must only ever be built
-    from what everyone can already see.
-    """
+    """The set behind `match_id` if it can be recapped, else None."""
+    # It needs as many linked games as the score says, or the recap would describe a
+    # sweep that never happened. No preview: one cached recap serves everyone.
     try:
         loaded = query_bracket.load_match(repo, match_id)
     except query_bracket.BracketMatchNotFound as e:
@@ -327,27 +275,9 @@ def get_bracket_summary(
     summary_repo: BracketSummaryRepo = Depends(get_bracket_summary_repo),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> BracketSummaryResponse:
-    """Generate (or return the cached) post-game recap of one bracket set.
-
-    A GET, for the same reason the pre-game commentary route is one: the
-    bracket UI shows this to everyone and a cache hit is free. A cache *miss*
-    still triggers a real, billed LLM call, so the same two fences apply:
-
-    - The key is (tournament, bracket stage), both of which the server
-      resolves itself from ``match_id`` - a caller can't mint fresh keys, and
-      ``_recappable_set`` refuses everything that isn't a finished set with
-      all of its games on record. ``ready=false`` is the "nothing to say yet"
-      answer, and costs nothing.
-    - ``bypass_cache``/``force_refresh`` always call the LLM, so they need
-      the admin-tier key. They differ in whether the result is then
-      persisted: ``force_refresh`` overwrites the cached row, ``bypass_cache``
-      does not touch it. If both are set, ``bypass_cache`` wins (no write).
-      ``force_refresh`` is the answer to a recap whose games an admin
-      relinked afterwards.
-
-    A miss answers ``pending`` and generates in the background, as the
-    pre-game route does.
-    """
+    """Post-game recap of one bracket set. A cache miss bills an LLM call."""
+    # A miss answers `pending`; `ready=false` means some games aren't linked yet, and is
+    # free. Use `force_refresh` after relinking games.
     skip_cache_read = bypass_cache or force_refresh
     if skip_cache_read and not admin_access:
         raise HTTPException(
@@ -425,14 +355,7 @@ def get_bracket_summary_prompt_preview(
     tournament_repo: TournamentRepo = Depends(get_tournament_repo),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> MatchupCommentaryPromptPreview:
-    """Dev-only: assemble the exact system + user content that would be sent
-    to the active LLM provider for this set's recap, without calling the API.
-
-    A distinct top-level path rather than a sibling of
-    ``/api/bracket_summary/{match_id}`` - the OpenAPI generator merges a
-    static route with a parameterized sibling sharing its prefix (see
-    CLAUDE.md).
-    """
+    """Dev-only: the exact prompt for this set's recap, without calling the API."""
     recappable = _recappable_set(match_id, repo, tournament_repo, replay_manager)
     if recappable is None:
         raise HTTPException(

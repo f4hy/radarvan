@@ -1,16 +1,5 @@
-"""Spectators must not change what a match *is*.
-
-Adding or removing an observer changes nothing about who played, so it must
-change nothing about categorization, ratability, or any per-player stat. This
-had regressed in two places at once: `filter_for_rating` read every slot, so a
-caster account named for the matchup ("Gorn.v.131" - nobody in `player_ids`)
-made the whole game unratable, and the win-streak pass counted a spectator's
-`won=False` slot as a loss.
-
-The invariance is stated as "same answer with and without the observer" rather
-than as a fixed expected value on purpose: it holds no matter what the rule
-underneath decides.
-"""
+"""Spectators must not change what a match is, or anyone's stats."""
+# Asserted as "same with and without the observer", so it holds whatever the rule is.
 
 from datetime import date, datetime
 
@@ -173,12 +162,7 @@ def _1v1_on(mid: int, day: int, winner: str, loser: str, *extra: Player) -> Matc
 
 
 def test_watching_does_not_break_a_win_streak() -> None:
-    """Spectating is not losing.
-
-    Skip wins two 1v1s; between them he sits out a third and watches. Nobody
-    else wins twice, so the longest streak is his and his alone - which is what
-    makes this fail when the observed game counts as a loss.
-    """
+    """Skip wins two games and watches one between them; the streak must hold."""
     played = [_1v1_on(1, 1, "Skip", "Neo"), _1v1_on(3, 3, "Skip", "Pancake")]
     watched = _1v1_on(2, 2, "Syn", "Neo", _observer("Skip"))
 
@@ -191,12 +175,7 @@ def test_watching_does_not_break_a_win_streak() -> None:
 
 
 def test_watching_does_not_dent_a_30_day_record() -> None:
-    """The same bug lived twice in superlatives.py, 700 lines apart.
-
-    `get_monthly_stats` also read every slot, so casting a game booked a loss
-    on the 30-day record. Skip goes 5-0 over the window and must still show as
-    the best record with a game he only watched in the list.
-    """
+    """Skip goes 5-0 and watches one game; his record must stay the best."""
     played = [_1v1_on(i, i, "Skip", "Neo") for i in range(1, 6)]
     watched = _1v1_on(9, 9, "Syn", "Neo", _observer("Skip"))
 

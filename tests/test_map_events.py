@@ -1,8 +1,4 @@
-"""Map-positioned replay-playback events (`MatchDetails.map_events`).
-
-Exercises `match_details_from_replay` against the real cncstats fixture
-`references/example_cncstats_output.json` when present; skipped otherwise.
-"""
+"""`MatchDetails.map_events`, on the real cncstats fixture when present."""
 
 import json
 from pathlib import Path

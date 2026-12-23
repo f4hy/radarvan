@@ -1,23 +1,8 @@
-"""Rolling-origin evaluation for the win-probability curve, and paired comparisons.
-
-A single temporal split leaves ~180 games to score, and which fortnight the cut
-lands on moves the number more than most modelling changes do. This walks the
-cut across the snapshot (same cuts as ``ml.rolling_eval``), trains a seed bag at
-each, scores the block after it, and pools every block. The baselines are scored
-on exactly the same windows, and every prediction is saved so two runs - e.g. a
-feature group dropped - can be compared match-paired afterwards.
-
-Usage::
-
-    .venv-ml/bin/python -m ml_win_prediction_over_time.rolling_eval run \\
-        data/snapshot-YYYYMMDD.jsonl.gz --name full [--drop income alive] \\
-        [--late-weight 3] [--seeds 11 22 33]
-    .venv-ml/bin/python -m ml_win_prediction_over_time.rolling_eval compare \\
-        data/rolling-full:gru data/rolling-no-income:gru
-
-Writes ``data/rolling-<name>/{results.json,predictions.json.gz}`` plus each
-cut's split and runs (git-ignored).
-"""
+"""Rolling-origin evaluation of the win curve, and paired comparisons of runs."""
+# Usage: .venv-ml/bin/python -m ml_win_prediction_over_time.rolling_eval run <snapshot>
+# --name full [--drop income alive] [--late-weight 3] [--seeds 11 22 33]
+# Usage: .venv-ml/bin/python -m ml_win_prediction_over_time.rolling_eval compare
+# data/rolling-full:gru data/rolling-no-income:gru
 
 from __future__ import annotations
 

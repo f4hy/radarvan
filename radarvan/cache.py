@@ -1,17 +1,6 @@
-"""Match-derived values, cache warming, and invalidation.
-
-The derivations here are declared with `radarvan.derived.derived`, which supplies
-the bound and the lock and folds the dependency's version token into every key -
-so there's no lock or `LRUCache` in this file, and `invalidate_match_caches()`
-names no single cache: it bumps two version tokens, and every derivation over
-them (here and in seven other modules) stops being addressable. See
-`radarvan/derived/__init__.py`.
-
-Cache-warming runs on a single long-lived background thread driven by a
-threading.Event - a fresh worker per invalidation would waste the dyno's one
-core recomputing the same thing on a burst. (Not for thread safety: the
-decorator already locks every cache and single-flights concurrent misses.)
-"""
+"""Match-derived values, cache warming, and invalidation."""
+# Warming runs on one long-lived thread, so a burst of invalidations can't stack workers
+# on the dyno's one core.
 
 import hashlib
 import structlog
@@ -34,27 +23,14 @@ tracer = trace.get_tracer(__name__)
 
 @derived(on=MAPS, maxsize=1)
 def maps_by_player_count(replay_manager: ReplayManager) -> dict[int, list[str]]:
-    """Maps grouped by start-position count.
-
-    Map geometry changes rarely, but the underlying query loads every MapData row
-    plus its JSON blob, so caching keeps the voting endpoints from re-scanning the
-    table on every request. Keyed on MAPS, whose probe is a single aggregate over
-    `map_data.updated_at` - so a re-parsed or newly fetched map surfaces without
-    the 10-minute TTL this used to carry.
-    """
+    """Maps grouped by start-position count."""
     return replay_manager.list_maps_by_player_count()
 
 
 @derived(on=MAPS, maxsize=1)
 def map_name_index(replay_manager: ReplayManager) -> dict[str, str]:
-    """{normalized map name -> canonical MapData.map_name}, loaded once and cached.
-
-    Every played map has (at most) one MapData row, and `map_name` is stored with
-    the exact case/punctuation of the S3-hosted asset - resolving through this
-    index is how map-image serving (routes/maps.py) finds the right S3 object
-    without guessing at case variants. Loading the full (small) table once beats a
-    per-request query.
-    """
+    """{normalized map name -> canonical MapData.map_name}."""
+    # `map_name` has the S3 asset's exact case, which is how map images are found.
     return {normalize_map_name(name): name for name in replay_manager.list_map_names()}
 
 
@@ -74,11 +50,9 @@ class MapImageNotFound(LookupError):
 
 @derived(on=MAPS, maxsize=128)
 def map_image(replay_manager: ReplayManager, map_name: str) -> MapImage:
-    """A map's WebP bytes. Most are ~2 KB, the largest ~100 KB.
-
-    Raises rather than returning None so a miss isn't cached: a map can get its
-    image uploaded without its MapData row (and so the MAPS token) moving.
-    """
+    """A map's WebP bytes (~2 KB, at most ~100 KB)."""
+    # Raises on a miss so it isn't cached: an image can arrive without moving the MAPS
+    # token.
     canonical = resolve_map_name_cached(replay_manager, map_name) or map_name
     s3_uri = missing_maps.find_s3_webp(canonical)
     if s3_uri is None:
@@ -117,22 +91,9 @@ def competitive_matches(replay_manager: ReplayManager) -> dict[int, MatchInfo]:
 def details_from_id(
     match_id: int, replay_manager: ReplayManager
 ) -> MatchDetails | None:
-    """Resolve MatchDetails through a two-tier cache.
-
-    This in-process LRU fronts the durable, versioned DB cache implemented in
-    `match_details.load_match_details` (`MatchDetailsCache`): a DB hit at the
-    current DETAILS_VERSION skips re-reading + re-validating the multi-MB raw
-    replay from S3; a miss recomputes and writes the small derived projection
-    back. The same loader backs the superlatives / bulk paths, so every caller
-    shares one warm cache.
-
-    The two tiers invalidate on different things and both are needed. This tier is
-    keyed on CORPUS, so a reparse or override makes the old entry unreachable
-    without anyone clearing it. The durable tier is keyed on DETAILS_VERSION,
-    which survives restarts and covers a derivation-logic change; a reparse
-    additionally deletes its row explicitly, because the raw replay changed while
-    the version did not.
-    """
+    """MatchDetails through this LRU, then the durable DB cache."""
+    # The LRU is keyed on CORPUS, so a reparse or override moves on by itself. The DB
+    # row is keyed on DETAILS_VERSION, so a reparse must also delete it.
     return match_details.load_match_details(match_id, replay_manager)
 
 
@@ -188,20 +149,8 @@ def warm_caches() -> None:
 
 
 def invalidate_match_caches() -> None:
-    """Mark the match corpus and map registry as changed; request a re-warm.
-
-    No cache is named. Bumping the two version tokens moves the key of every
-    derivation over them - including the ones in player_rating, player_synergy,
-    player_skill, create_teams, missing_maps and routes/votes, none of which the
-    old hand-maintained clear list reached. (`routes/predict._faction_grid` is on
-    MODEL and is deliberately *not* reached: new games must not evict it.) The
-    registry additionally empties what it just superseded, so a stale generation
-    does not sit in memory waiting to be evicted.
-
-    Both tokens are bumped together because the operations that call this - a
-    scrape, a register, a reparse, an override - land matches and fetch the maps
-    they were played on in the same pass.
-    """
+    """Mark the match corpus and map registry as changed, and request a re-warm."""
+    # Both tokens move together: the callers land matches and their maps in one pass.
     invalidate(CORPUS, MAPS)
     _ensure_warm_thread()
     _warm_event.set()

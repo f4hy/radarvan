@@ -16,12 +16,7 @@ tracer = trace.get_tracer(__name__)
 def log_time(
     message: str, logger: BoundLogger | None = None, **kwargs: Any
 ) -> Generator[None]:
-    """
-    Context manager that logs an event and the elapsed time.
-
-    Extra kwargs are bound onto the log line, e.g.
-    ``log_time("reading json", logger, path=json_path)``.
-    """
+    """Log an event with its elapsed time; extra kwargs are bound onto the line."""
     if logger is None:
         logger = structlog.get_logger()
     start_time = time.perf_counter()

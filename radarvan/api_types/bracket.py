@@ -16,13 +16,7 @@ from .matches import MatchInfo
 
 
 class BracketMatchGames(BaseModel):
-    """The games played for one bracket match, plus what else it could be.
-
-    ``linked`` is what's persisted. ``candidates`` is what the detector would
-    propose but nobody has confirmed - shown to tournament admins so they can
-    link a game the automatic rule missed (a mismatched alias, a game played
-    on a different night than scheduled).
-    """
+    """A bracket match's linked games, plus unconfirmed ones for admins to link."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -86,14 +80,10 @@ class BracketMatchPrediction(BaseModel):
     tally: dict[str, int] = Field(default_factory=dict)
     # The logged-in viewer's own pick (None if unset or logged out).
     my_pick: str | None = None
-    # False once the match started (scheduled_at passed) or was scored -
-    # predictions lock so nobody can "predict" after already knowing the
-    # outcome.
+    # False once the match starts or is scored.
     open: bool = True
-    # Display names of users who predicted the actual winner - populated
-    # only once the match is completed (None beforehand, so the frontend
-    # can't accidentally leak a live result). Empty list means nobody called
-    # it, not "not completed yet".
+    # Users who predicted the winner. None until the match completes; empty means nobody
+    # did.
     correct_picks: list[str] | None = None
 
 
@@ -152,11 +142,8 @@ class BracketMatchOutput(BaseModel):
 
 
 class BracketTournamentOutput(BaseModel):
-    # Alphabetical roster (names only, no seeding) - always populated,
-    # regardless of `revealed`. Knowing who's *in* the tournament isn't a
-    # spoiler; the bracket placement (`players`, `matches[*].player_a/b`,
-    # `bye_advances`, `champion`/`runner_up`) is, so those are withheld
-    # (empty list / null) until `revealed` is true.
+    # Roster names, always populated. Placement (players, byes, champion) is a spoiler,
+    # so it is withheld until `revealed`.
     participant_names: list[str]
     players: list[BracketPlayerEntry]
     matches: list[BracketMatchOutput]
@@ -164,20 +151,15 @@ class BracketTournamentOutput(BaseModel):
     champion: str | None = None
     runner_up: str | None = None
     needs_reset: bool
-    # Server-computed (never trust a client clock for this): true once
-    # `reveal_at` has passed, or immediately if `reveal_at` is unset.
+    # Server-computed from `reveal_at`; true when that is unset.
     revealed: bool
     reveal_at: datetime | None = None
 
 
 class BracketSummaryResponse(BaseModel):
-    """The AI-generated post-game recap of one completed bracket set.
+    """The AI recap of a completed set, or why there isn't one."""
 
-    ``summary`` is null while the set isn't recappable yet - not finished, or
-    finished but with fewer replays linked than games played. ``ready`` says
-    which of those it is, so the UI can promise a recap that's coming instead
-    of showing nothing. ``pending`` means it is being written; poll until it clears.
-    """
+    # `ready` false: games are still missing. `pending`: being written, so poll.
 
     model_config = ConfigDict(populate_by_name=True)
 

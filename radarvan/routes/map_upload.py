@@ -1,8 +1,4 @@
-"""User map upload: preview (convert) then commit (save) maps.
-
-Cookie/login-gated like the other community routes (not behind the API key);
-requires a logged-in user to upload.
-"""
+"""User map upload: preview, then commit. Requires a login, not an API key."""
 
 import structlog
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -28,11 +24,7 @@ def upload_maps(
     user: User = Depends(require_current_user),
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> MapUploadResponse:
-    """Preview (commit=false) or save (commit=true) uploaded maps.
-
-    Provide either a `.tga` + `.map` pair, or a `.zip` of folders that each hold
-    a `.map` and a `.tga` (any other files in a folder are ignored).
-    """
+    """Preview or commit maps: a `.tga` + `.map` pair, or a `.zip` of folders."""
     if zip_file is not None:
         uploads = map_upload_module.maps_from_zip(zip_file.file.read())
     elif tga is not None and map_file is not None:

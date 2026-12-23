@@ -55,10 +55,8 @@ JOBS: dict[str, list[Step]] = {
 }
 
 
-# A wedged job holds its dyno until Scheduler's next run of it replaces the
-# dyno, a day later, with no notice and no spans. An await-level timeout can't
-# interrupt a step blocked in a worker thread, so a timer thread ends the
-# process instead.
+# A wedged job would hold its dyno for a day, unnoticed. An await timeout can't
+# interrupt a blocked worker thread, so a timer thread ends the process.
 JOB_TIME_LIMIT_S: Final = 60 * 60
 
 

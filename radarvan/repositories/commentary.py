@@ -1,15 +1,4 @@
-"""Repositories for the two durable caches of AI-generated text.
-
-``MatchupCommentaryRepo`` holds the pre-game matchup commentary, keyed on
-(player1, player2, round_name); ``BracketSummaryRepo`` holds the post-game
-recap of a completed bracket set, keyed on (tournament_id, stage);
-``GameNightSummaryRepo`` holds the once-a-night game-night recap, keyed on
-the game-night date; ``MatchBlurbRepo`` holds the blurb for one interesting
-match, keyed on the match id.
-Generation is a real, billed LLM call either way (see radarvan.commentary) -
-once written, a row is served on every subsequent request for the same key
-instead of regenerating.
-"""
+"""Durable caches of AI-generated text. Each row is a billed call, so keep it."""
 
 from collections.abc import Iterable
 from datetime import UTC, date, datetime
@@ -85,12 +74,7 @@ class BracketSummaryRepo(BaseRepo):
 
 
 class GameNightSummaryRepo(BaseRepo):
-    """Operations on GameNightSummaryCache.
-
-    Read-mostly: the only writer is the nightly scheduler job (and the ops
-    endpoint that triggers the same code by hand). See the table's docstring
-    for why this cache is never filled on the read path.
-    """
+    """The nightly recaps. Only the nightly job and its ops endpoint write."""
 
     def get_night_summary(self, night_date: date) -> GameNightSummaryCache | None:
         """Return the stored row for a game night, or None if none was written."""

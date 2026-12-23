@@ -52,8 +52,7 @@ class HeadToHeadMapRecord(BaseModel):
 
 
 class HeadToHeadDetail(BaseModel):
-    """Detailed head-to-head record between two players in opposite-team games,
-    plus how often they've been teammates instead."""
+    """Two players' record against each other, plus how often they were teammates."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -67,9 +66,6 @@ class HeadToHeadDetail(BaseModel):
     by_map: list[HeadToHeadMapRecord] = Field(alias="byMap")
     player1_value_destroyed: int = Field(default=0, alias="player1ValueDestroyed")
     player2_value_destroyed: int = Field(default=0, alias="player2ValueDestroyed")
-    # Same-team games between these two, over the same `games` pool - a
-    # symmetric, always-available count unlike PlayerProfile.favorite_teammate
-    # (which is synergy-ranked and one-directional: it only surfaces a pair
-    # when one player happens to be the *other's* top-synergy partner).
+    # Same-team games between these two, over the same `games` pool.
     teammate_games: int = Field(alias="teammateGames")
     teammate_wins: int = Field(alias="teammateWins")

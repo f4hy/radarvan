@@ -360,11 +360,8 @@ const MapCard = React.memo(function MapCard(props: {
   )
 })
 
-// The backend already drops maps under 5 games (map_stats.MIN_GAMES), which
-// still leaves eighty of them, half sitting on a handful of games where every
-// win rate is noise. This is the reader's own floor on top of that: a browsing
-// aid, so it never applies to a search - if you typed a map's name you want
-// that map, however little we have on it.
+// A browsing aid on top of the backend's own floor (map_stats.MIN_GAMES). It
+// never applies to a search: if you typed a map's name, you want that map.
 const MIN_GAMES_OPTIONS = [5, 10, 20] as const
 type MinGames = (typeof MIN_GAMES_OPTIONS)[number]
 const DEFAULT_MIN_GAMES: MinGames = 10

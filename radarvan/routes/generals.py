@@ -20,13 +20,8 @@ def get_generals_stats(
     game_list: WindowedCompetitiveGames,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> GeneralStats:
-    """Get generals stats.
-
-    Still takes a `ReplayManager` alongside the corpus: the value-destroyed
-    totals are read from the `Statistic` rows the nightly superlatives recompute
-    persists, which is a stored projection rather than something derived from
-    the match list.
-    """
+    """Win/loss and value-destroyed totals per general."""
+    # Value destroyed comes from rows the nightly recompute stores.
     logger.info("getting generals stats")
     value_stats = general_stats.value_stats_from_computed(
         replay_manager.get_computed_stats()
@@ -36,12 +31,6 @@ def get_generals_stats(
 
 @router.get("/api/generalstats/matchups", dependencies=[Depends(cache_short)])
 def get_general_matchups(game_list: WindowedCompetitiveGames) -> GeneralMatchups:
-    """Actual win/loss for every pair of generals that has faced off.
-
-    Same `gameFormat`/`monthsBack`-filtered corpus as `/api/generalstats`, so
-    picking 1v1 up there narrows this to genuine one-on-one results; "All"
-    pools every team size together (see `general_stats.get_general_matchups`
-    for how a team game turns into pairwise samples).
-    """
+    """Actual win/loss for every pair of generals that has faced off."""
     logger.info("getting general matchups")
     return general_stats.get_general_matchups(game_list)

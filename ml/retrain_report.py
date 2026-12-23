@@ -1,14 +1,5 @@
-"""Old-vs-new comparison of every served model after a retrain (torch-free).
-
-Usage::
-
-    uv run python -m ml.retrain_report --old ml/data/retrain-<date>/old \\
-        --pregame-split ml/data/split-<date>-temporal \\
-        [--pregame-served-split ml/data/split-<date>-full] \\
-        [--eval-ensemble <dir> --old-eval-ensemble <dir>] \\
-        --winprob-snapshot ml_win_prediction_over_time/data/snapshot-<date>.jsonl.gz \\
-        [--prev-pregame-split ...] [--prev-winprob-snapshot ...] --out ml/data/retrain-<date>
-"""
+"""Compare every served model before and after a retrain."""
+# The retrain-models skill has the full command.
 
 from __future__ import annotations
 
@@ -82,9 +73,8 @@ def pregame(
     eval_ensemble: Path | None = None,
     old_eval_ensemble: Path | None = None,
 ) -> dict[str, Any]:
-    # The served ensemble trains on every game, dev included, so it can't be scored here.
-    # The holdout fits are the same pipeline trained without dev; they default to the
-    # served dirs for reports from before the two were separate.
+    # The served ensemble trains on dev too, so it can't be scored here. These are the
+    # same pipeline trained without dev.
     served_split = served_split or split
     eval_ensemble = eval_ensemble or REPO_ROOT / ENSEMBLE
     old_eval_ensemble = old_eval_ensemble or old_root / ENSEMBLE

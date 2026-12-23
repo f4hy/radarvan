@@ -1,11 +1,4 @@
-"""PlayerProfileCache repository.
-
-A durable, versioned store of the per-player profile deep stats
-(PlayerProfileComputed). Rows are stamped with the PROFILE_VERSION that
-produced them; a read only returns a row whose version matches the caller's
-current version. Profiles are always saved as a whole batch - percentiles are
-relative to the profiled population, so per-player writes would skew them.
-"""
+"""Durable store of deep profile stats, valid only at the caller's version."""
 
 from datetime import UTC, datetime
 
@@ -27,11 +20,7 @@ class ProfileRepo(BaseRepo):
     def get_player_profile(
         self, player: str, version: str
     ) -> PlayerProfileComputed | None:
-        """Return the persisted deep stats iff a row exists at this version.
-
-        A version mismatch (stale derivation) is treated as a miss; the row
-        stays until the next batch recompute overwrites it.
-        """
+        """The persisted deep stats, or None if missing or at another version."""
         row = self.session.get(PlayerProfileCache, player)
         if row is None or row.version != version:
             return None
@@ -40,11 +29,7 @@ class ProfileRepo(BaseRepo):
     def save_player_profiles(
         self, profiles: dict[str, PlayerProfileComputed], version: str
     ) -> None:
-        """Replace all persisted profiles with this batch at the given version.
-
-        Rows for players no longer in the batch are deleted so a player who
-        drops below the games threshold doesn't keep serving stale stats.
-        """
+        """Replace all profiles with this batch; players not in it are deleted."""
         self.session.execute(
             sa_delete(PlayerProfileCache).where(
                 PlayerProfileCache.player.notin_(profiles.keys())
@@ -65,14 +50,7 @@ class ProfileRepo(BaseRepo):
         self._commit_if_auto()
 
     def list_profiled_players(self, version: str) -> list[str]:
-        """Names of players with a persisted profile at this version.
-
-        This is exactly the "active player" population the batch recompute
-        used as peer baselines - and the version check means it reflects the
-        most recent recompute, not a stale one from before the last logic
-        change. Used to populate the profile page's player picker so it only
-        offers players deep stats actually exist for.
-        """
+        """Players with a profile at this version, for the profile page's picker."""
         stmt = (
             select(PlayerProfileCache.player)
             .where(PlayerProfileCache.version == version)

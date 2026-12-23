@@ -34,15 +34,9 @@ _report_semaphore = asyncio.Semaphore(value=1)
 
 
 def _require_round_robin(name: str) -> None:
-    """404 unless this slug is a configured round-robin tournament.
-
-    ``tournament_games`` now yields bracket slugs too (it reads the persisted
-    links), and ``/api/tournaments`` advertises them - but the report builder
-    derives team records from ``tournament.TOURNAMENT_MAP`` and raises a
-    KeyError for anything else. Every report route checks, not just the read
-    one: `generate_tournament_report` fails inside a BackgroundTask, so
-    without this the caller gets "OK" and never learns it broke.
-    """
+    """404 unless this slug is a configured round-robin tournament."""
+    # Reports need `TOURNAMENT_MAP`. Check in every report route, since generating fails
+    # in the background, where the caller can't see it.
     if name not in tournament.TOURNAMENT_MAP:
         raise HTTPException(status_code=404, detail=f"No round-robin report for {name}")
 
@@ -52,11 +46,7 @@ def is_tournament_game(
     match_id: int,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> str | None:
-    """The slug of the tournament this match counted toward, or None.
-
-    Reads the persisted link rather than re-deriving membership, so an
-    admin's manual link (or exclusion) is reflected here too.
-    """
+    """The slug of the tournament this match counted toward, or None."""
     match_info = sorted_deduped_matches(replay_manager).get(match_id)
     if match_info is None or match_info.tournament is None:
         return None
@@ -67,11 +57,7 @@ def is_tournament_game(
 def list_tournaments(
     tournament_repo: TournamentRepo = Depends(get_tournament_repo),
 ) -> list[TournamentInfo]:
-    """Every tournament ever run, newest first, with its linked game count.
-
-    Counts come from an aggregate over the link table, so this page doesn't
-    depend on the match cache being warm.
-    """
+    """Every tournament ever run, newest first, with its linked game count."""
     counts = tournament_repo.link_counts_by_slug()
     return [
         TournamentInfo(
@@ -93,11 +79,7 @@ def tournament_games_for(
     replay_manager: ReplayManager = Depends(get_replay_manager),
     tournament_repo: TournamentRepo = Depends(get_tournament_repo),
 ) -> Matches:
-    """The matches linked to one tournament, newest first.
-
-    Driven off the persisted links, so this answers "every game of this
-    tournament" for a finished bracket whose live state has since been reset.
-    """
+    """The matches linked to one tournament, newest first."""
     row = tournament_repo.get_tournament_by_slug(slug)
     if row is None:
         raise HTTPException(status_code=404, detail=f"Unknown tournament {slug}")
@@ -117,13 +99,8 @@ def get_tournament_results(
 
 
 async def save_report(name: str, save: bool = True) -> TournamentReport:
-    """Build (and optionally persist) a tournament report.
-
-    Opens its own DB sessions: this runs as a background task (after the
-    request-scoped session is torn down), and the per-match detail loads run
-    in worker threads that must not share one session -
-    ``load_many_match_details`` gives each thread its own.
-    """
+    """Build (and optionally persist) a tournament report."""
+    # Opens its own DB sessions, since it runs after the request's is closed.
     async with _report_semaphore:
         with db_manager.get_replay_manager() as rm:
             # Blocking DB work on a cache miss (the whole match listing) - keep

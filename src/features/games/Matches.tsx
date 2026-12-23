@@ -59,11 +59,10 @@ function hasActiveFilters(filters: MatchFilters): boolean {
   )
 }
 
-/** The filters as query params, with "not filtering on this" left off entirely.
- *
- * Both endpoints below take the same three, which is the point: the night list
- * and the matches inside a night are filtered by the same server-side rule, so
- * a night's headline count always equals what it expands to. */
+/**
+ * The filters as query params, without unused ones. Both endpoints below take
+ * the same three, so a night's count always equals what it expands to.
+ */
 function filterParams(filters: MatchFilters) {
   return {
     player: filters.player ?? undefined,
@@ -158,12 +157,8 @@ function MatchDateSummary(props: {
         >
           {props.count} {props.count === 1 ? "game" : "games"}
         </Typography>
-        {/* Straight to that night's recap page. A real link rather than a
-            navigate() callback so it is copyable and opens in a new tab -
-            sharing one night in chat is what the recap page is for. Routed
-            through RouterLink so it doesn't reload the app on a normal click.
-            Clicks are stopped from reaching the AccordionSummary, which would
-            otherwise toggle the row open on the way out. */}
+        {/* A real link to that night's recap page. Clicks don't reach the
+            AccordionSummary, which would toggle the row. */}
         <Link
           component={RouterLink}
           to={gameNightHref(props.date)}
@@ -223,9 +218,8 @@ function DisplayMatchesForDate(props: {
   // exactly what new Date("YYYY-MM-DD") produces. Display uses the raw string.
   const apiDate = React.useMemo(() => new Date(props.dateStr), [props.dateStr])
 
-  // The query key carries every param, filters included, which is what makes
-  // an already-expanded row refetch instead of showing what it loaded under
-  // the old filter. `enabled` keeps a collapsed night silent.
+  // The filters are in the key, so an open row refetches when they change.
+  // `enabled` keeps a closed night silent.
   const matchesQuery = useQuery({
     ...getMatchesByDateApiMatchesByDateDateGetOptions({
       path: { date: apiDate },
@@ -279,12 +273,9 @@ function DisplayMatchesForDate(props: {
   )
 }
 
-/** Player, map and format, as one row of controls.
- *
- * Players come from the colors already loaded at app startup rather than a
- * request of their own; maps from the match-count endpoint, so the list is
- * ordered by how often we actually play them and the value sent back is the
- * stored map string the backend matches on, not a prettied-up display name.
+/**
+ * Player, map and format. Maps are ordered by how often we play them, and send
+ * back the stored map string, not the display name.
  */
 function MatchFilterBar(props: {
   filters: MatchFilters
@@ -379,8 +370,7 @@ export default function DisplayMatches() {
 
   const dates = datesQuery.data ?? null
 
-  // Changing the filter set starts the list over: page 3 of the old filter is
-  // not page 3 of the new one.
+  // New filters start again from page 1.
   React.useEffect(() => {
     setVisibleNights(NIGHTS_PER_PAGE)
   }, [filters])
@@ -397,9 +387,8 @@ export default function DisplayMatches() {
   const shown = nights.slice(0, visibleNights)
   const totalGames = nights.reduce((sum, [, count]) => sum + count, 0)
   const filtered = hasActiveFilters(filters)
-  // Remounts every night's row when the filters move, so a night that was
-  // already expanded refetches under the new filter instead of showing the
-  // matches it loaded under the old one.
+  // Remounts each night's row when the filters change, so an open one
+  // refetches.
   const filterKey = `${filters.player ?? ""}|${filters.mapName ?? ""}|${filters.format}`
 
   return (

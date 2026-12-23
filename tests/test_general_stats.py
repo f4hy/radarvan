@@ -1,10 +1,4 @@
-"""`general_stats` - per-general win/loss records and the value-destroyed join.
-
-Three functions with no direct coverage before this. The one that most needed it
-is the pair `general_value_stats` / `value_stats_from_computed`: they are an
-encoder and a decoder for the `__general_value_*` rows the nightly recompute
-persists, written in different modules, and nothing checked that they agree.
-"""
+"""Per-general records, and the value-destroyed rows' round trip."""
 
 from datetime import date
 
@@ -186,8 +180,7 @@ def test_details_for_an_unknown_match_are_ignored() -> None:
 
 
 def test_an_ai_slot_contributes_no_value() -> None:
-    """`general_by_match` is built from roster().humans, so an AI simply is not
-    in it - this pins that, since the module relies on it instead of a CPU check."""
+    """The module has no CPU check; it relies on roster().humans."""
     game = _match_with_generals(
         9401, day=6, extra_players=(cpu(name="TacticalAI", team=Team.THREE),)
     )
@@ -200,10 +193,7 @@ def test_an_ai_slot_contributes_no_value() -> None:
 
 
 def test_persisted_rows_decode_back_to_what_was_encoded() -> None:
-    """The encoder lives in routes/superlatives, the decoder in general_stats.
-
-    They are the same data crossing a table, so a round trip has to be identity.
-    """
+    """Encoder and decoder live in different modules but must agree."""
     original = {General.USA: (100, 10), General.CHINA: (250, 25)}
     computed = date(2026, 1, 28)
     rows = [
@@ -305,11 +295,7 @@ def test_mirror_matches_are_skipped() -> None:
 
 
 def test_team_games_cross_every_winner_general_with_every_loser_general() -> None:
-    """A 2v2 contributes one sample per winner/loser general pair, not one per
-    game: team one (USA, CHINA) beat team two (GLA, USA) here, so that's
-    USA-vs-GLA, CHINA-vs-GLA and CHINA-vs-USA - three pairs, not one. The
-    USA-vs-USA mirror (team one's pilot against team two's) contributes
-    nothing."""
+    """A 2v2 gives one sample per winner/loser pair of generals, minus mirrors."""
     game = _match_with_generals(9504, day=5)
     cells = {
         (c.general_a, c.general_b): (c.a_wins, c.b_wins)
@@ -336,9 +322,7 @@ def test_a_game_with_more_than_one_cpu_is_excluded_from_matchups() -> None:
 
 
 def test_a_filler_cpu_does_not_itself_appear_in_matchups() -> None:
-    """One CPU filling an empty slot is allowed (same rule as
-    `get_generals_stats`), but the AI's own general must not show up crossed
-    against the human pairs - it pilots USA in the fixture."""
+    """One filler CPU is allowed, but its general must not be counted."""
     game = _match_with_generals(
         9506, day=5, extra_players=(cpu(name="TacticalAI", team=Team.THREE),)
     )

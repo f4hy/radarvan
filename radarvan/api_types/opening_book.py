@@ -27,8 +27,7 @@ class GeneralOpeningBook(BaseModel):
     general: General
     total_games: int = Field(alias="totalGames")
     openings: list[Opening]
-    # Games whose opening was too rare to name on its own (below min_games),
-    # rolled up here rather than shown as dozens of one-off rows.
+    # Games whose opening was below min_games, rolled up.
     other_game_count: int = Field(alias="otherGameCount")
     other_win_count: int = Field(alias="otherWinCount")
 

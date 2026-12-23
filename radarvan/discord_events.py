@@ -1,16 +1,6 @@
-"""Syncs bracket match scheduling to Discord Guild Scheduled Events.
-
-Requires a bot (not the OAuth login app in ``oauth.py``, nor the send-only
-``notify.py`` webhook - neither can manage guild events) invited to the
-target server with the "Manage Events" permission. Configured via
-``DISCORD_BOT_TOKEN`` / ``DISCORD_GUILD_ID`` / ``DISCORD_VOICE_CHANNEL_ID``;
-``is_configured()`` is false (and ``sync_match_event`` a no-op) until all
-three are set.
-
-Best-effort, same contract as ``notify.py``: a Discord outage must never
-break saving a match's schedule - failures are logged and the caller keeps
-whatever event id it already had.
-"""
+"""Mirrors bracket match schedules to Discord Guild Scheduled Events."""
+# Needs a bot with "Manage Events"; a no-op until its three env vars are set.
+# Best-effort: a Discord outage must never stop a schedule being saved.
 
 import os
 from datetime import datetime, timedelta
@@ -49,11 +39,8 @@ def sync_match_event(
     scheduled_at: datetime | None,
     name: str,
 ) -> str | None:
-    """Create, reschedule, or cancel the Discord event for one bracket match
-    so it mirrors ``scheduled_at``. Returns the event id to persist (None
-    once cleared). No-op (returns ``existing_event_id`` unchanged) when not
-    configured, or when a Discord call fails.
-    """
+    """Create, move or cancel a match's Discord event; returns the id to persist."""
+    # Returns `existing_event_id` unchanged when unconfigured or when Discord fails.
     if not is_configured():
         return existing_event_id
 

@@ -1,31 +1,8 @@
-"""Rolling-origin evaluation: train up to a cut, score the next block, repeat.
-
-A single temporal split spends 85% of the corpus on training and leaves ~180
-games to measure with, which is not enough to tell this model from a coin flip:
-the bootstrap CI on that slice's AUC spans 0.470-0.637. Worse, it is *one* slice
-- per-block AUC ranges from 0.53 to 0.80 across the corpus, so which fortnight
-the cut lands on moves the headline number more than any modelling change does.
-
-This walks the cut point across the snapshot instead, trains a fresh model at
-each cut (vocab frozen from that cut's train block, as in ml.split), predicts
-the block immediately after it, and pools every block's predictions into one
-scored set. Same corpus, ~2.4x the evaluation data, and no single fortnight can
-dominate. Baselines (coin flip, base rate, openskill, and the 17-parameter
-Bradley-Terry logistic in ``ml.baselines``) are scored on exactly the pooled
-games so the comparison is paired.
-
-Each cut trains ``--seeds`` models; both the mean single-model score and the
-seed-bagged ensemble are reported, since production serves an ensemble.
-
-Usage::
-
-    uv run --group ml --python 3.13 python -m ml.rolling_eval \\
-        ml/data/snapshot-YYYYMMDD.jsonl.gz [--seeds 3] [--no-recency] \\
-        [--months-back 24]
-
-Writes ``ml/data/rolling-<stamp>/results.json`` plus each cut's split and run
-bundles (git-ignored, safe to delete).
-"""
+"""Rolling-origin evaluation: train up to a cut, score the next block, repeat."""
+# Usage: uv run --group ml --python 3.13 python -m ml.rolling_eval <snapshot> [--seeds
+# 3] [--no-recency] [--months-back 24]
+# One temporal split scores too few games to tell the model from a coin flip, and
+# depends on where the cut lands. Baselines are scored on the same pooled games.
 
 from __future__ import annotations
 
@@ -53,10 +30,8 @@ from .train import train
 
 logger = structlog.get_logger(__name__)
 
-# Where the cut points sit, as fractions of the (time-ordered) corpus. The first
-# is late enough that the train block is a usable model, the last leaves a full
-# block after it. Each block is BLOCK_FRAC of the corpus, taken immediately after
-# its cut - blocks do not overlap at these spacings.
+# Cut points, as fractions of the time-ordered corpus. Blocks don't overlap at this
+# spacing.
 DEFAULT_CUTS = (0.55, 0.65, 0.75, 0.85, 0.93)
 DEFAULT_BLOCK_FRAC = 0.07
 

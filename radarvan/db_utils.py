@@ -1,11 +1,4 @@
-"""Database manager and the ReplayManager facade.
-
-ReplayManager is a multiple-inheritance composition of the per-entity
-repositories in `radarvan.repositories`. New code should prefer instantiating
-the specific repo it needs (e.g. `MatchRepo(session)`) over taking a fat
-ReplayManager dependency. ReplayManager remains for backwards compatibility
-with the many existing callers.
-"""
+"""Database manager and the ReplayManager facade."""
 
 from __future__ import annotations
 
@@ -47,12 +40,8 @@ __all__ = [
 
 class DatabaseManager:
     def __init__(self, connection_string: str):
-        """Initialize a process-wide database engine + sessionmaker.
-
-        Example: DatabaseManager('postgresql://user:password@localhost:5432/cnc_stats')
-        """
-        # Prod connections get dropped server-side (SSL SYSCALL EOF); ping on checkout
-        # so the pool discards the dead one instead of failing the request.
+        """A process-wide engine and sessionmaker."""
+        # Prod connections get dropped server-side; ping so the pool discards dead ones.
         self.engine = create_engine(
             sqlalchemy_url(connection_string), echo=False, pool_pre_ping=True
         )
@@ -87,9 +76,4 @@ class ReplayManager(
     ProfileRepo,
     MatchupCommentaryRepo,
 ):
-    """Facade over every per-entity repository.
-
-    Method resolution: each method lives on exactly one parent repo, so there
-    are no MRO ambiguities. The facade adds no new behavior - it exists so
-    legacy callers can keep using a single object that does everything.
-    """
+    """Every per-entity repository in one object, for legacy callers."""

@@ -1,19 +1,9 @@
-"""Whole-History Rating (Coulom, 2008) for player skill estimation.
-
-Each player's skill is modeled as a step function of time - one rating per date the
-player participated in a game - with a Gaussian random-walk prior on changes:
-    r_p(t_{k+1}) - r_p(t_k) ~ N(0, w² · (t_{k+1} - t_k))
-
-Game outcomes follow the team Bradley-Terry likelihood:
-    P(team A wins) = sigmoid(Σ_{i∈A} r_i(t_g) - Σ_{i∈B} r_i(t_g))
-
-Fit by alternating per-player Newton updates: with all other players' trajectories
-held fixed, each player's full trajectory is solved jointly via a tridiagonal Newton
-system (the Hessian is tridiagonal because the prior couples only consecutive dates).
-
-Subsumes both OpenSkill (time-evolution) and batch BT (likelihood) in one principled
-model. Output is each player's skill at their most recent game.
-"""
+"""Whole-History Rating (Coulom, 2008) for player skill."""
+# One rating per date played, with a random-walk prior: r(t2) - r(t1) ~ N(0, w^2 * (t2 -
+# t1)).
+# Team Bradley-Terry likelihood: P(A wins) = sigmoid(sum of A's ratings - sum of B's).
+# Fitted by alternating Newton updates, one player's whole trajectory at a time. The
+# Hessian is tridiagonal because the prior links only consecutive dates.
 
 import structlog
 from collections import defaultdict
@@ -122,20 +112,8 @@ def _sigmoid(x: np.ndarray) -> np.ndarray:
 def _solve_symmetric_tridiagonal(
     diag: np.ndarray, off: np.ndarray, rhs: np.ndarray
 ) -> np.ndarray:
-    """Solve ``T x = rhs`` for symmetric tridiagonal ``T`` (Thomas algorithm).
-
-    ``diag`` is T's main diagonal (length n), ``off`` both off-diagonals
-    (length n-1). O(n) time and memory - the whole point of the tridiagonal
-    Hessian this module's docstring describes. Materializing T as a dense
-    ``np.diag(...)`` and calling ``np.linalg.solve`` instead costs three
-    n x n allocations and an O(n^3) factorization, per inner Newton step, per
-    player, per outer iteration - and n is a player's number of distinct game
-    dates, which grows without bound as the history does.
-
-    No pivoting: T is the Hessian of a convex objective with strictly positive
-    diagonal contributions (the ridge term alone guarantees it), so it is
-    symmetric positive definite and diagonally dominant, where Thomas is stable.
-    """
+    """Solve `T x = rhs` for symmetric tridiagonal `T` in O(n) (Thomas algorithm)."""
+    # `diag` has length n, `off` n-1. Needs no pivoting: T is positive definite.
     n = diag.size
     if n == 1:
         return np.asarray(rhs / diag)
@@ -159,12 +137,7 @@ def _solve_symmetric_tridiagonal(
 def _update_player(
     p: int, prep: _Prepared, w2: float, l2: float, max_inner: int, tol: float
 ) -> float:
-    """Inner Newton on player p's trajectory until converged or max_inner reached.
-
-    All other players held fixed. Per-game teammate sums are cached across inner iters
-    since only p's own skills change: diff_g = const_g + sign_g · skills_p[k].
-    Returns the final inner step's max |Δ|.
-    """
+    """Newton on player p's trajectory, all others fixed; returns the last max step."""
     skills_p = prep.skills[p]
     dates_p = prep.player_dates[p]
     n = len(skills_p)
@@ -228,8 +201,7 @@ def _fit(
     inner_iters: int = 5,
     tol: float = 1e-3,
 ) -> None:
-    """Alternating per-player Newton. Per-player problem is convex, so the inner Newton
-    converges quadratically - info propagates much faster than one-step-per-outer-iter."""
+    """Alternate per-player Newton updates until they converge."""
     for it in range(max_iters):
         max_change = max(
             _update_player(p, prep, w2, l2, inner_iters, tol)

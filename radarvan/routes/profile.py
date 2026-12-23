@@ -1,11 +1,4 @@
-"""Per-player profile endpoints.
-
-GET assembles the cheap live parts (W/L, generals, maps, people, tempo) from
-the in-process competitive-match cache on every request, and attaches the
-persisted deep stats (favorites, aversions, percentiles) computed by the
-batch job in radarvan.player_profile. The deep stats are never computed
-in-request - a full pass loads thousands of MatchDetails.
-"""
+"""Per-player profiles: live parts per request, deep stats from the batch job."""
 
 import asyncio
 
@@ -38,8 +31,7 @@ _recompute_lock = asyncio.Lock()
 def get_eligible_players(
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> list[str]:
-    """Players with a full profile: enough games for favorites/badges to mean
-    anything. Populates the profile page's player picker."""
+    """Players with enough games for a full profile, for the page's picker."""
     return replay_manager.list_profiled_players(player_profile.PROFILE_VERSION)
 
 
@@ -48,8 +40,7 @@ def get_player_profile(
     player: PlayerName,
     replay_manager: ReplayManager = Depends(get_replay_manager),
 ) -> PlayerProfile:
-    """Full profile for one player; ``computed`` is None until the batch
-    recompute has run at the current PROFILE_VERSION."""
+    """One player's profile; `computed` is None until the batch has run."""
     return query_players.player_profile_payload(replay_manager, player)
 
 
