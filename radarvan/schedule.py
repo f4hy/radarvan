@@ -17,7 +17,7 @@ from .netstats_sync import sync_netstats as _sync_netstats
 from .repositories import NetstatsRepo
 from . import player_profile as player_profile_module
 import structlog
-from .notify import notify_async
+from .notify import announce_async, notify_async
 from .utils import GAME_NIGHT_TZ
 
 logger = structlog.get_logger(__name__)
@@ -207,4 +207,4 @@ async def remind_map_votes(db_manager: DatabaseManager) -> None:
     with db_manager.get_replay_manager() as replay_manager:
         last_votes = MapVoteRepo(replay_manager.session).last_votes()
     if last_votes:
-        await notify_async(vote_reminder.reminder_message(last_votes, now))
+        await announce_async(vote_reminder.reminder_message(last_votes, now))

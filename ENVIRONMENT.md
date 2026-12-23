@@ -9,7 +9,8 @@
 | `SESSION_SECRET` | Signs the session cookie (random per-process fallback in dev) |
 | `DISCORD_CLIENT_ID/SECRET`, `DISCORD_REDIRECT_URI` | Discord OAuth login (see `auth.md`) |
 | `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_VOICE_CHANNEL_ID` | Bot creds for syncing bracket match schedules to Discord Guild Scheduled Events (`discord_events.py`); all three required or it's a no-op |
-| `NOTIFY_WEB_HOOK` | Discord webhook for `notify()` |
+| `NOTIFY_WEB_HOOK` | Discord webhook for `notify()`: job results, errors and other messages for whoever runs the site |
+| `ANNOUNCE_WEB_HOOK` | Discord webhook for `announce()`: messages for the players (map-vote reminders, teams posted from Tonight). Falls back to `NOTIFY_WEB_HOOK` |
 | `CNCSTATS_APIKEY` | Bearer token for cncstats **replay parsing** (`POST /replay`) |
 | `CNCSTATS_API_KEY` | X-API-Key for the cncstats **map registry** (`/add_map`) — distinct from the above, do not conflate |
 | `POTATO_*` / `CONNECTION_*` (`_MIN_MS`, `_MIN_MS_PER_MIN`, `_MIN_SHARE`, `_MIN_LEAD`) | Thresholds for the match-card 🥔 (short stalls) and poor-connection (long freezes) flags; defaults in `lag_flags.POTATO_DEFAULTS` / `CONNECTION_DEFAULTS`. Read at startup |

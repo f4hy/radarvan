@@ -111,9 +111,9 @@ def test_job_posts_only_on_reminder_days(
     def get_replay_manager() -> Iterator[SimpleNamespace]:
         yield SimpleNamespace(session=session)
 
-    notify = AsyncMock()
-    monkeypatch.setattr(schedule, "notify_async", notify)
+    announce = AsyncMock()
+    monkeypatch.setattr(schedule, "announce_async", announce)
     monkeypatch.setattr(vote_reminder, "is_reminder_day", lambda _day: reminder_day)
     manager = SimpleNamespace(get_replay_manager=get_replay_manager)
     asyncio.run(schedule.remind_map_votes(manager))  # type: ignore[arg-type]
-    assert notify.await_count == int(reminder_day)
+    assert announce.await_count == int(reminder_day)
