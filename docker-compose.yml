@@ -110,9 +110,11 @@ services:
       DATABASE_URL: postgresql://radarvan:radarvan@db:5432/radarvan
       # No scheduler, ops routes in the OpenAPI spec.
       DEV: "1"
-      # Empty by default so local runs can't post to the real Discord webhook.
+      # Empty by default so local runs can't post to the real Discord webhooks.
       # Set LOCAL_NOTIFY_WEB_HOOK in .env if you're specifically testing notify().
       NOTIFY_WEB_HOOK: "${LOCAL_NOTIFY_WEB_HOOK-}"
+      # Always empty: announce() then falls back to the line above.
+      ANNOUNCE_WEB_HOOK: ""
     command:
       ["fastapi", "dev", "radarvan/main.py", "--host", "0.0.0.0", "--port", "8000"]
     ports:

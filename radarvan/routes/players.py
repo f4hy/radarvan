@@ -45,7 +45,7 @@ from ..queries import (
 )
 from ..db_utils import ReplayManager
 from ..dependencies import cache_short, get_replay_manager, get_user_repo
-from ..notify import notify
+from ..notify import announce
 from ..rate_limit import InMemoryRateLimitStore
 from ..repositories import UserRepo
 
@@ -342,4 +342,4 @@ def announce_teams(
     favored, other = (team1, team2) if tuple(team1) in scores else (team2, team1)
     key = f"{favored} vs {other}"
     if _announced.check(key, 1, _BALANCE_HOLD.total_seconds()).allowed:
-        notify(_split_notice(favored, other, scores[tuple(favored)]))
+        announce(_split_notice(favored, other, scores[tuple(favored)]))
