@@ -1,4 +1,4 @@
-"""Player stats, ratings, skills, balance, partitioning endpoints."""
+"""Player stats, ratings, skills and team balance endpoints."""
 
 import threading
 from collections import defaultdict
@@ -59,10 +59,6 @@ _TEAM_FORMATS = {"2v2", "3v3", "4v4"}
 PlayerEnum = Enum(  # type: ignore[misc]
     "PlayerEnum", {v.upper(): v for v in sorted(player_ids.PLAYER_NAMES)}, type=str
 )
-
-
-class SelectedPlayers(BaseModel):
-    players: list[PlayerEnum] = []
 
 
 @router.get("/api/v1/players/by_discord_id/{discord_id}")
@@ -347,16 +343,3 @@ def announce_teams(
     key = f"{favored} vs {other}"
     if _announced.check(key, 1, _BALANCE_HOLD.total_seconds()).allowed:
         notify(_split_notice(favored, other, scores[tuple(favored)]))
-
-
-@router.get("/api/partition_teams/{team_size}")
-def partition_teams(
-    games: UnfilteredCompetitiveGames,
-    team_size: int = 2,
-    players: SelectedPlayers = Query(
-        default_factory=lambda: SelectedPlayers(players=[])
-    ),
-) -> list[list[str]]:
-    return create_teams.create_balanced_teams(
-        games, player_list={str(p.value) for p in players.players}, team_size=team_size
-    )

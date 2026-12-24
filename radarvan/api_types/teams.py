@@ -49,9 +49,10 @@ class SplitRecord(BaseModel):
 
 
 class RosterHistory(BaseModel):
-    # Teammate pairs within the roster, most games first.
+    # Teammate pairs within the roster over the last `pair_months`, most games first.
+    pair_months: int
     pairs: list[TeamRecord]
-    # Every way exactly this roster has been split into two teams.
+    # Every way exactly this roster has ever been split into two teams.
     splits: list[SplitRecord]
 
 

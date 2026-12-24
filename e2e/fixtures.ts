@@ -101,6 +101,7 @@ export const TEAM_BALANCE = {
 }
 
 export const ROSTER_HISTORY = wire<RosterHistory>({
+  pair_months: 12,
   pairs: [{ players: ["Neo", "Skip"], wins: 30, losses: 12 }],
   splits: [
     {

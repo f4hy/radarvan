@@ -1,44 +1,15 @@
-"""`create_teams`: enumerating splits, scoring balance, and the fudge table."""
+"""`create_teams`: scoring every split, and the fudge table."""
 # Uses `rated_corpus()`, since the default corpus has no ratings.
 
-import pytest
+from itertools import combinations
 
-from openskill.models import PlackettLuceRating
+import pytest
 
 from radarvan import create_teams, player_rating
 
 from corpus import rated_corpus
 
 FOUR = frozenset({"Skip", "CoreDawg", "Syn", "Pancake"})
-
-
-# --- partition_into_teams (pure) -------------------------------------------
-
-
-def test_every_partition_is_generated_exactly_once() -> None:
-    """4 players into pairs is 3 distinct splits, not 6."""
-    parts = list(create_teams.partition_into_teams(["a", "b", "c", "d"], 2))
-    assert len(parts) == 3
-    normalized = {tuple(sorted(tuple(sorted(t)) for t in p)) for p in parts}
-    assert len(normalized) == 3, f"duplicate partitions: {parts}"
-
-
-def test_every_player_appears_once_per_partition() -> None:
-    players = ["a", "b", "c", "d", "e", "f"]
-    for part in create_teams.partition_into_teams(players, 3):
-        flat = [p for team in part for p in team]
-        assert sorted(flat) == sorted(players)
-        assert len(part) == 2
-
-
-def test_six_players_into_pairs() -> None:
-    parts = list(create_teams.partition_into_teams(["a", "b", "c", "d", "e", "f"], 2))
-    assert len(parts) == 15
-
-
-def test_an_indivisible_roster_is_rejected() -> None:
-    with pytest.raises(ValueError, match="Cannot divide 5 players into teams of 2"):
-        list(create_teams.partition_into_teams(["a", "b", "c", "d", "e"], 2))
 
 
 # --- the same-team fudge (pure) --------------------------------------------
@@ -72,40 +43,6 @@ def test_a_split_pair_is_untouched() -> None:
     pair = next(iter(create_teams.SAME_TEAM_FUDGE))
     a, b = tuple(pair)
     assert create_teams._apply_fudge(0.60, [a, "Syn"], [b, "Pancake"]) == 0.60
-
-
-# --- rate_team_partition ----------------------------------------------------
-
-
-def _rated(**mus: float) -> dict[str, PlackettLuceRating]:
-    model = player_rating.get_model()
-    return {name: model.rating(name=name, mu=mu, sigma=1.0) for name, mu in mus.items()}
-
-
-def test_a_lopsided_split_scores_worse_than_an_even_one() -> None:
-    """The score is a loss: squared distance from a coin flip, lower is better."""
-    rated = _rated(strong1=40.0, strong2=40.0, weak1=10.0, weak2=10.0)
-    even = create_teams.rate_team_partition(
-        [["strong1", "weak1"], ["strong2", "weak2"]], rated
-    )
-    lopsided = create_teams.rate_team_partition(
-        [["strong1", "strong2"], ["weak1", "weak2"]], rated
-    )
-    assert even < lopsided
-    assert even == pytest.approx(0.0, abs=1e-9), (
-        "an identical split should be a coin flip"
-    )
-
-
-def test_every_player_on_a_team_is_counted() -> None:
-    """Dropping a player would score an even 2v2 as a 1v2 rout."""
-    rated = _rated(known1=25.0, known2=25.0, known3=25.0, newcomer=25.0)
-    even = create_teams.rate_team_partition(
-        [["known1", "newcomer"], ["known2", "known3"]], rated
-    )
-    assert even == pytest.approx(0.0, abs=1e-9), (
-        "the newcomer was not counted: this side was scored as a 1v2"
-    )
 
 
 def test_rate_roster_gives_an_unknown_name_the_newcomer_prior() -> None:
@@ -156,11 +93,7 @@ def test_balance_teams_covers_every_distinct_split(rated_games) -> None:
     """Four players make three distinct 2v2 splits; each must be represented."""
     scores = create_teams.balance_teams(rated_games, player_list=FOUR)
     splits = {frozenset(team) for team in scores}
-    all_splits = {
-        frozenset(t)
-        for part in create_teams.partition_into_teams(sorted(FOUR), 2)
-        for t in part
-    }
+    all_splits = {frozenset(side) for side in combinations(FOUR, 2)}
     assert splits <= all_splits, (
         f"a stored team is not one side of a real split: {splits - all_splits}"
     )
@@ -190,21 +123,6 @@ def test_balance_teams_resolves_aliases(rated_games) -> None:
     assert normalized(frozenset({"skp", "CoreDawg", "Syn", "Pancake"})) == normalized(
         FOUR
     )
-
-
-def test_create_balanced_teams_picks_the_evenest_split(rated_games) -> None:
-    teams = create_teams.create_balanced_teams(rated_games, set(FOUR), team_size=2)
-    assert sorted(p for t in teams for p in t) == sorted(FOUR)
-    assert [len(t) for t in teams] == [2, 2]
-
-    rated = create_teams.rate_roster(
-        sorted(FOUR), player_rating.compute_player_ratings(rated_games)
-    )
-    best = create_teams.rate_team_partition(teams, rated)
-    for candidate in create_teams.partition_into_teams(sorted(FOUR), 2):
-        assert best <= create_teams.rate_team_partition(candidate, rated) + 1e-12, (
-            f"{teams} was chosen over the more even {candidate}"
-        )
 
 
 def test_every_split_is_scored_even_with_strangers_on_the_roster(rated_games) -> None:
