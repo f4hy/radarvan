@@ -1,18 +1,5 @@
-import BatteryAlertIcon from "@mui/icons-material/BatteryAlert"
-import BoltIcon from "@mui/icons-material/Bolt"
-import CancelIcon from "@mui/icons-material/Cancel"
-import ConstructionIcon from "@mui/icons-material/Construction"
-import CrisisAlertIcon from "@mui/icons-material/CrisisAlert"
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore"
-import FlagIcon from "@mui/icons-material/Flag"
-import GpsFixedIcon from "@mui/icons-material/GpsFixed"
-import MovieIcon from "@mui/icons-material/Movie"
-import RadarIcon from "@mui/icons-material/Radar"
-import ShieldIcon from "@mui/icons-material/Shield"
-import StarIcon from "@mui/icons-material/Star"
-import UpgradeIcon from "@mui/icons-material/Upgrade"
-import WhatshotIcon from "@mui/icons-material/Whatshot"
-import { Alert, Tooltip as MuiTooltip, Stack } from "@mui/material"
+import Stack from "@mui/material/Stack"
 import Accordion from "@mui/material/Accordion"
 import AccordionDetails from "@mui/material/AccordionDetails"
 import AccordionSummary from "@mui/material/AccordionSummary"
@@ -56,27 +43,24 @@ import type {
   APM,
   BuildOrder,
   BuildOrderEntry,
-  FirstBlood,
   KillEventOutput,
   MatchDetails,
   PlayerSummary,
-  TimelineEvent,
 } from "../../api/types.gen"
 import GameMap, { useMapSupplyTotal } from "../../components/Map"
-import MatchNarrative from "../../components/MatchNarrative"
-import MomentumSparkline, {
-  winnerProbSeries,
-} from "../../components/MomentumSparkline"
 import { queryFallback } from "../../components/QueryState"
+import { usePlayerColors } from "../../lib/PlayerColorsContext"
 import { BRAND_COLOR } from "../../lib/theme"
 import {
   buildPlayerColorMap,
+  fillMissingColors,
   formatCash,
+  formatClock,
   formatCompact,
   getColorHex,
 } from "../../lib/utils"
 import AIPredictions from "./AIPredictions"
-import ReplayPlayback from "./ReplayPlayback"
+import MatchTimeline from "./MatchTimeline"
 import ShowPlayerSummaries from "./Summary"
 
 // recharts' "value" sync needs an exact label match, but the timelines sample
@@ -235,271 +219,6 @@ function MoneyChart(props: {
   }
 }
 
-type TimelineEventType = TimelineEvent["eventType"]
-
-// `satisfies Record` makes a type added to the backend's TimelineEventType a
-// tsc error here until it has a label, lane and icon. Key order is the legend
-// order and, through `row`, the per-player lane order.
-const EVENT_TYPE_BY_KEY = {
-  upgrade: { label: "Upgrade", row: "upgrades", icon: UpgradeIcon },
-  rank_up: { label: "Rank Up", row: "rank ups", icon: StarIcon },
-  generals_power: { label: "Generals Power", row: "powers", icon: BoltIcon },
-  superweapon_built: {
-    label: "Superweapon Built",
-    row: "superweapon",
-    icon: ConstructionIcon,
-  },
-  superweapon_activated: {
-    label: "Superweapon Activated",
-    row: "superweapon",
-    icon: WhatshotIcon,
-  },
-  search_and_destroy: {
-    label: "Search & Destroy",
-    row: "battle plans",
-    icon: GpsFixedIcon,
-  },
-  low_power: { label: "Low Power", row: "energy", icon: BatteryAlertIcon },
-  first_radar: { label: "First Radar", row: "scouting", icon: RadarIcon },
-  tech_capture: { label: "Tech Capture", row: "captures", icon: FlagIcon },
-  hunted: { label: "Hunted", row: "hunted", icon: CrisisAlertIcon },
-  unhunted: { label: "No Longer Hunted", row: "hunted", icon: ShieldIcon },
-  player_eliminated: {
-    label: "Eliminated",
-    row: "eliminations",
-    icon: CancelIcon,
-  },
-} as const satisfies Record<
-  TimelineEventType,
-  { label: string; row: string; icon: React.ElementType }
->
-
-const EVENT_TYPES = (Object.keys(EVENT_TYPE_BY_KEY) as TimelineEventType[]).map(
-  (type) => ({ type, ...EVENT_TYPE_BY_KEY[type] }),
-)
-
-const ROW_ORDER = [...new Set(EVENT_TYPES.map((m) => m.row))]
-
-function EventChart(props: {
-  timelineEvents: TimelineEvent[]
-  playerSummaries: PlayerSummary[]
-}) {
-  // The backend (timeline_events.py) owns the event_type vocabulary; drop any
-  // type this bundle doesn't know yet so a newer backend (or stale bundle)
-  // can't crash the chart on EVENT_TYPE_BY_KEY[unknown].
-  const events = React.useMemo(
-    () => props.timelineEvents.filter((e) => e.eventType in EVENT_TYPE_BY_KEY),
-    [props.timelineEvents],
-  )
-  const colors = buildPlayerColorMap(props.playerSummaries, getColorHex)
-  const max = Math.max(0, ...events.map((e) => e.atMinute))
-  const grouped = React.useMemo(() => {
-    const players = Array.from(new Set(events.map((e) => e.playerName))).sort(
-      (a, b) => a.localeCompare(b),
-    )
-    const byPlayerThenRow = new Map<string, Map<string, TimelineEvent[]>>()
-    for (const e of events) {
-      const row = EVENT_TYPE_BY_KEY[e.eventType].row
-      const rows =
-        byPlayerThenRow.get(e.playerName) ?? new Map<string, TimelineEvent[]>()
-      const bucket = rows.get(row) ?? []
-      bucket.push(e)
-      rows.set(row, bucket)
-      byPlayerThenRow.set(e.playerName, rows)
-    }
-    return players.map((player) => {
-      const rowMap = byPlayerThenRow.get(player) ?? new Map()
-      const lanes = ROW_ORDER.filter(
-        (r) => (rowMap.get(r) ?? []).length > 0,
-      ).map((r) => ({
-        row: r,
-        events: (rowMap.get(r) as TimelineEvent[]) ?? [],
-      }))
-      return { player, lanes }
-    })
-  }, [events])
-  if (events.length === 0) {
-    return null
-  }
-  const tickInterval = max > 30 ? 10 : max > 15 ? 5 : max > 5 ? 2 : 1
-  const ticks: number[] = []
-  for (let t = 0; t <= max; t += tickInterval) ticks.push(t)
-  const LABEL_WIDTH = { xs: 72, sm: 200 }
-  const pct = (m: number) => (max > 0 ? (m / max) * 100 : 0)
-  return (
-    <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
-      <Typography variant="h5" sx={{ mb: 1 }}>
-        Event Timeline
-      </Typography>
-      <Box sx={{ display: "flex", alignItems: "flex-end", mb: 0.5 }}>
-        <Box sx={{ width: LABEL_WIDTH, flexShrink: 0 }} />
-        <Box
-          sx={{
-            flex: 1,
-            position: "relative",
-            height: 20,
-            borderBottom: 1,
-            borderColor: "divider",
-          }}
-        >
-          {ticks.map((t) => (
-            <Box
-              key={t}
-              sx={{
-                position: "absolute",
-                left: `${pct(t)}%`,
-                transform: "translateX(-50%)",
-                bottom: 0,
-              }}
-            >
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "text.secondary",
-                }}
-              >
-                {t}m
-              </Typography>
-            </Box>
-          ))}
-        </Box>
-      </Box>
-      <Stack divider={<Divider sx={{ my: 0.5 }} />}>
-        {grouped.map(({ player, lanes }) => {
-          const playerColor = colors[player] ?? "#888"
-          return (
-            <Box key={player} sx={{ py: 0.5 }}>
-              <Stack
-                direction="row"
-                spacing={0.75}
-                sx={{
-                  alignItems: "center",
-                  mb: 0.5,
-                }}
-              >
-                <Box
-                  sx={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: "50%",
-                    bgcolor: playerColor,
-                  }}
-                />
-                <Typography variant="subtitle2">{player}</Typography>
-              </Stack>
-              <Stack spacing={0.5}>
-                {lanes.map(({ row, events: laneEvents }) => (
-                  <Box
-                    key={row}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      minHeight: 24,
-                    }}
-                  >
-                    <Box sx={{ width: LABEL_WIDTH, flexShrink: 0, pr: 1 }}>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          color: "text.secondary",
-                        }}
-                      >
-                        {row}
-                      </Typography>
-                    </Box>
-                    <Box
-                      sx={{
-                        flex: 1,
-                        position: "relative",
-                        height: 24,
-                        borderRadius: 0.5,
-                        bgcolor: "action.hover",
-                      }}
-                    >
-                      {laneEvents.map((e, i) => {
-                        const meta = EVENT_TYPE_BY_KEY[e.eventType]
-                        const Icon = meta.icon
-                        const title = `${e.eventName} · ${meta.label} · ${e.atMinute.toFixed(2)}m${e.cost ? ` · $${e.cost}` : ""}`
-                        return (
-                          // biome-ignore lint/suspicious/noArrayIndexKey: events are positioned along a fixed timeline and the list is rebuilt whole.
-                          <MuiTooltip key={i} title={title} arrow>
-                            <Box
-                              sx={{
-                                position: "absolute",
-                                left: `${pct(e.atMinute)}%`,
-                                top: "50%",
-                                transform: "translate(-50%, -50%)",
-                                cursor: "pointer",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                width: 22,
-                                height: 22,
-                                borderRadius: "50%",
-                                bgcolor: playerColor,
-                                color: "white",
-                                boxShadow: 1,
-                                "&:hover": {
-                                  transform: "translate(-50%, -50%) scale(1.2)",
-                                },
-                                transition: "transform 0.1s",
-                              }}
-                            >
-                              <Icon sx={{ fontSize: 14 }} />
-                            </Box>
-                          </MuiTooltip>
-                        )
-                      })}
-                    </Box>
-                  </Box>
-                ))}
-              </Stack>
-            </Box>
-          )
-        })}
-      </Stack>
-      <Stack
-        direction="row"
-        spacing={2}
-        sx={{
-          alignItems: "center",
-          mt: 1.5,
-          flexWrap: "wrap",
-        }}
-      >
-        {EVENT_TYPES.map(({ type, label, icon: Icon }) => {
-          return (
-            <Stack
-              key={type}
-              direction="row"
-              spacing={0.5}
-              sx={{
-                alignItems: "center",
-              }}
-            >
-              <Box
-                sx={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: "50%",
-                  bgcolor: "grey.600",
-                  color: "white",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon sx={{ fontSize: 12 }} />
-              </Box>
-              <Typography variant="caption">{label}</Typography>
-            </Stack>
-          )
-        })}
-      </Stack>
-    </Paper>
-  )
-}
-
 function ApmChart(props: {
   apmOverTime: { [key: string]: { [key: string]: number } }
   apms: APM[]
@@ -603,39 +322,6 @@ function ApmChart(props: {
         </LineChart>
       </ResponsiveContainer>
     </>
-  )
-}
-
-function DisplayFirstBlood(props: {
-  first_blood?: FirstBlood
-  building_first_blood?: FirstBlood
-}) {
-  if (props.first_blood === undefined) {
-    return null
-  }
-  const msgs = [
-    `${props.first_blood.attacker} drew first blood on ${props.first_blood.victim} at ${props.first_blood.atMinute.toFixed(2)} minutes`,
-  ]
-  if (props.building_first_blood) {
-    msgs.push(
-      `${props.building_first_blood.attacker} drew first building blood on ${props.building_first_blood.victim} at ${props.building_first_blood.atMinute.toFixed(2)} minutes`,
-    )
-  }
-  return (
-    <Stack
-      direction={{ xs: "column", md: "row" }}
-      spacing={0}
-      sx={{
-        justifyContent: "space-between",
-        alignItems: "stretch",
-      }}
-    >
-      {msgs.map((m) => (
-        <Alert key={m} severity="warning" sx={{ width: "100%" }}>
-          {m}
-        </Alert>
-      ))}
-    </Stack>
   )
 }
 
@@ -1183,13 +869,6 @@ function AcademyTable(props: { playerSummaries: PlayerSummary[] }) {
   )
 }
 
-function fmtMinSec(min: number): string {
-  const totalSec = Math.max(0, Math.round(min * 60))
-  const m = Math.floor(totalSec / 60)
-  const s = totalSec % 60
-  return `${m}:${s.toString().padStart(2, "0")}`
-}
-
 function BuildOrderColumn(props: {
   title: string
   entries: BuildOrderEntry[]
@@ -1218,8 +897,8 @@ function BuildOrderColumn(props: {
             const isRun = count > 1 && e.endMinute != null
             // Collapsed run → show the span (start–end); single build → one time.
             const when = isRun
-              ? `${fmtMinSec(e.atMinute)}–${fmtMinSec(e.endMinute as number)}`
-              : fmtMinSec(e.atMinute)
+              ? `${formatClock(e.atMinute)}–${formatClock(e.endMinute as number)}`
+              : formatClock(e.atMinute)
             // Economy/non-combat builds (workers, dozers, supply) are dimmed.
             const dim = e.isEconomy ? 0.5 : 1
             return (
@@ -1721,12 +1400,10 @@ function EconTab(props: { details: MatchDetails }) {
 
 type Displays =
   | "Player Unit and spending breakdown"
-  | "Event Chart"
   | "Detailed Graphs"
   | "Income by Source"
   | "Econ"
   | "Kill Map"
-  | "Replay"
   | "AI"
   | "Academy"
   | "Build Order"
@@ -1736,30 +1413,9 @@ type Displays =
 // ten and "Player Unit and spending breakdown" is a sentence.
 const DISPLAY_LABELS: Partial<Record<Displays, React.ReactNode>> = {
   "Player Unit and spending breakdown": "Units & Spending",
-  AI: "🤖 AI",
-  Replay: (
-    <Stack
-      direction="row"
-      spacing={0.5}
-      sx={{
-        alignItems: "center",
-      }}
-    >
-      <MovieIcon fontSize="small" />
-      <span>Replay</span>
-    </Stack>
-  ),
+  AI: "🤖 Pre-game odds",
 }
 
-/**
- * The detail views, as a tab strip with the first one already open.
- *
- * This was ten unselected toggle buttons over an empty panel: expanding a match
- * showed a wall of options and nothing to read, so the reader had to guess
- * which button held what they came for. A tab strip says the same thing but
- * arrives already showing something, and scrolls rather than wrapping to three
- * ragged rows on a narrow window.
- */
 function DetailViewSelector(props: {
   selectedDisplay: Displays
   choices: Displays[]
@@ -1790,12 +1446,6 @@ function DetailViewSelector(props: {
           killEvents={props.details.killEvents ?? []}
         />
       )}
-      {props.selectedDisplay === "Event Chart" && (
-        <EventChart
-          timelineEvents={props.details.timelineEvents ?? []}
-          playerSummaries={props.details.player_summary}
-        />
-      )}
       {props.selectedDisplay === "Detailed Graphs" && (
         <DetailedGraphs details={props.details} />
       )}
@@ -1810,19 +1460,8 @@ function DetailViewSelector(props: {
           mapName={props.details.mapName ?? ""}
         />
       )}
-      {props.selectedDisplay === "Replay" && (
-        <ReplayPlayback
-          mapName={props.details.mapName ?? ""}
-          mapEvents={props.details.mapEvents ?? []}
-          killEvents={props.details.killEvents ?? []}
-          playerSummaries={props.details.player_summary}
-        />
-      )}
       {props.selectedDisplay === "AI" && (
-        <AIPredictions
-          matchId={props.details.matchId}
-          winProbOverTime={props.details.winProbOverTime}
-        />
+        <AIPredictions matchId={props.details.matchId} />
       )}
       {props.selectedDisplay === "Academy" && (
         <AcademyTable playerSummaries={props.details.player_summary} />
@@ -1838,8 +1477,6 @@ function DetailViewSelector(props: {
 }
 
 export default function ShowMatchDetails(props: { id: number }) {
-  // Not `null`: a tab strip is always on something, and the panel that opens
-  // with the match is the one most people are here for.
   const [selectedDisplay, setSelectedDisplay] = React.useState<Displays>(
     "Player Unit and spending breakdown",
   )
@@ -1852,64 +1489,49 @@ export default function ShowMatchDetails(props: { id: number }) {
     }),
   )
 
+  const usualColors = usePlayerColors()
+
   const fallback = queryFallback(query, `match #${props.id}`)
   if (fallback) return fallback
-  const details = query.data as MatchDetails
+  const recorded = query.data as MatchDetails
+  const details = {
+    ...recorded,
+    player_summary: fillMissingColors(recorded.player_summary, usualColors),
+  }
   const choices: Displays[] = [
     "Player Unit and spending breakdown",
-    "Event Chart",
     "Detailed Graphs",
     ...(hasIncomeBySourceData(details)
       ? (["Income by Source", "Econ"] as const)
       : []),
     "Kill Map",
-    "Replay",
     "AI",
     "Academy",
     "Build Order",
   ]
-  const momentum = details.winProbOverTime
-    ? winnerProbSeries(details.winProbOverTime)
-    : null
-
   return (
     <Paper>
       <Divider />
-      {/* The deterministic retelling of the match (radarvan/match_narrative.py):
-          every beat is a fact from the parsed replay, no model call involved.
-          Collapsible because it repeats a few things the charts below also
-          show, open by default because it is the fastest way to find out what
-          actually happened in a game. */}
-      <Accordion defaultExpanded disableGutters elevation={0}>
+      <MatchTimeline details={details} />
+      <GameDetailsTable matchDetails={details} />
+      <Accordion
+        disableGutters
+        elevation={0}
+        // The charts are heavy, so they mount only once asked for.
+        slotProps={{ transition: { unmountOnExit: true } }}
+      >
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              width: "100%",
-              mr: 1,
-            }}
-          >
-            <Typography sx={{ fontWeight: 600 }}>What happened</Typography>
-            {momentum && <MomentumSparkline points={momentum} />}
-          </Box>
+          <Typography sx={{ fontWeight: 600 }}>More stats</Typography>
         </AccordionSummary>
-        <AccordionDetails>
-          <MatchNarrative matchId={props.id} showHeadline={false} />
+        <AccordionDetails sx={{ p: 0 }}>
+          <DetailViewSelector
+            selectedDisplay={selectedDisplay}
+            choices={choices}
+            onChange={setSelectedDisplay}
+            details={details}
+          />
         </AccordionDetails>
       </Accordion>
-      <DisplayFirstBlood
-        first_blood={details.first_blood ?? undefined}
-        building_first_blood={details.building_first_blood ?? undefined}
-      />
-      <GameDetailsTable matchDetails={details} />
-      <DetailViewSelector
-        selectedDisplay={selectedDisplay}
-        choices={choices}
-        onChange={setSelectedDisplay}
-        details={details}
-      />
     </Paper>
   )
 }
