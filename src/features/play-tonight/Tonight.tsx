@@ -43,7 +43,7 @@ function CopyLinkButton() {
   )
 }
 
-/** Roster first; teams, map, positions and history all follow from it. The URL
+/** Roster first; teams, history, map and positions all follow from it. The URL
  * is the only copy of the setup, so a pasted link opens the same one. */
 export default function Tonight() {
   const [params] = useSearchParams()
@@ -62,6 +62,7 @@ export default function Tonight() {
     [patch],
   )
   const ready = roster.length >= 2
+  const oneGame = roster.length <= MAX_IN_GAME
 
   return (
     <Page
@@ -84,30 +85,29 @@ export default function Tonight() {
             })
           }}
         />
-        {ready && (
+        {ready && !oneGame && (
+          <Alert severity="info">
+            A game holds {MAX_IN_GAME} players at most. Trim the list to one
+            game's players to sort out teams, a map and positions.
+          </Alert>
+        )}
+        {ready && oneGame && (
+          <TeamsSection
+            roster={roster}
+            teams={teams}
+            onChange={(next) => patch({ teams: formatTeams(next) })}
+          />
+        )}
+        {ready && <TogetherSection roster={roster} />}
+        {ready && oneGame && (
           <>
-            <TeamsSection
+            <MapSection roster={roster} map={map} onChange={setMap} />
+            <DraftSection
+              key={`${rosterParam}|${teamsParam}|${map}`}
               roster={roster}
               teams={teams}
-              onChange={(next) => patch({ teams: formatTeams(next) })}
+              map={map}
             />
-            {roster.length <= MAX_IN_GAME ? (
-              <>
-                <MapSection roster={roster} map={map} onChange={setMap} />
-                <DraftSection
-                  key={`${rosterParam}|${teamsParam}|${map}`}
-                  roster={roster}
-                  teams={teams}
-                  map={map}
-                />
-              </>
-            ) : (
-              <Alert severity="info">
-                A game holds {MAX_IN_GAME} players at most. Trim the list to one
-                game's players to choose a map and positions.
-              </Alert>
-            )}
-            <TogetherSection roster={roster} />
           </>
         )}
       </Stack>

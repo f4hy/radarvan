@@ -105,22 +105,32 @@ for (const slug of ["balance-teams", "choose-map", "draft"]) {
   })
 }
 
-test("more players than one game holds gets tournament teams, not a map", async ({
+test("eight players get two teams, with their history above the map", async ({
   page,
 }) => {
-  await mockApi(page, {
-    "/api/partition_teams/": [
-      ["Skip", "Neo", "Syn"],
-      ["Gorn", "Modus", "Pancake"],
-      ["WildCard", "Tytan", "CoreDawg"],
-    ],
-  })
+  await mockApi(page)
+  await page.goto(
+    "/tonight?players=Skip.Neo.Syn.Gorn.Modus.Pancake.WildCard.Tytan",
+  )
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    /^Who's playing/,
+    "Teams",
+    "Together so far",
+    "Map",
+    "Positions and generals",
+  ])
+  await expect(page.getByText(/teams of/)).toHaveCount(0)
+  await expect(page.getByText(/in the last 12 months/)).toBeVisible()
+})
+
+test("more players than one game holds are asked to trim the list", async ({
+  page,
+}) => {
+  await mockApi(page)
   await page.goto(
     "/tonight?players=Skip.Neo.Syn.Gorn.Modus.Pancake.WildCard.Tytan.CoreDawg",
   )
-  await expect(
-    page.getByRole("button", { name: "Pick these teams" }),
-  ).toBeVisible()
   await expect(page.getByText(/holds 8 players at most/)).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Teams" })).toHaveCount(0)
   await expect(page.getByRole("heading", { name: "Map" })).toHaveCount(0)
 })

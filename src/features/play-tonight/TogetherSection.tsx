@@ -79,25 +79,32 @@ export default function TogetherSection(props: { roster: PlayerEnum[] }) {
       {queryFallback(query, "this group's history") ??
         (pairs.length === 0 ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            No two of these players have been teammates {MIN_PAIR_GAMES} times.
+            No two of these players have been teammates {MIN_PAIR_GAMES} times
+            in the last {query.data?.pair_months} months.
           </Typography>
         ) : (
-          <Stack
-            direction="row"
-            useFlexGap
-            spacing={4}
-            sx={{ flexWrap: "wrap" }}
-          >
-            {best.length > 0 && (
-              <PairList title="Best records as teammates" pairs={best} />
-            )}
-            {toughest.length > 0 && (
-              <PairList
-                title="Toughest records as teammates"
-                pairs={toughest}
-              />
-            )}
-          </Stack>
+          <>
+            <Stack
+              direction="row"
+              useFlexGap
+              spacing={4}
+              sx={{ flexWrap: "wrap" }}
+            >
+              {best.length > 0 && (
+                <PairList title="Best records as teammates" pairs={best} />
+              )}
+              {toughest.length > 0 && (
+                <PairList
+                  title="Toughest records as teammates"
+                  pairs={toughest}
+                />
+              )}
+            </Stack>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Pairs with at least {MIN_PAIR_GAMES} games on the same team in the
+              last {query.data?.pair_months} months.
+            </Typography>
+          </>
         ))}
     </Section>
   )

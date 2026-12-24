@@ -1,7 +1,7 @@
 import { PlayerEnum } from "../../api/types.gen"
 import type { SplitRecord } from "../../api/types.gen"
 
-export type Teams = PlayerEnum[][]
+export type Teams = [PlayerEnum[], PlayerEnum[]]
 
 /** The most players one game holds. */
 export const MAX_IN_GAME = 8
@@ -27,27 +27,23 @@ export function formatRoster(roster: readonly string[]): string | null {
 
 /** Skip's team is always team 1, as in the draft's own numbering (draft.py). */
 function skipFirst(teams: Teams): Teams {
-  const at = teams.findIndex((team) => team.includes(PlayerEnum.SKIP))
-  if (at <= 0) return teams
-  return teams.map((team, i) =>
-    i === 0 ? teams[at] : i === at ? teams[0] : team,
-  )
+  const [first, second] = teams
+  return second.includes(PlayerEnum.SKIP) ? [second, first] : teams
 }
 
-/** Teams from the URL, or null unless they place everyone on the roster exactly once. */
+/** Both teams from the URL, or null unless they place everyone on the roster exactly once. */
 export function parseTeams(
   param: string | null,
   roster: readonly PlayerEnum[],
 ): Teams | null {
   if (!param) return null
-  const teams = param.split(TEAM_SEPARATOR).map(parseRoster)
-  const placed = teams.flat()
+  const [first, second, ...extra] = param.split(TEAM_SEPARATOR).map(parseRoster)
+  if (!first?.length || !second?.length || extra.length > 0) return null
+  const placed = [...first, ...second]
   const complete =
-    teams.length >= 2 &&
-    teams.every((team) => team.length > 0) &&
     placed.length === roster.length &&
     roster.every((name) => placed.includes(name))
-  return complete ? skipFirst(teams) : null
+  return complete ? skipFirst([first, second]) : null
 }
 
 export function formatTeams(teams: Teams | null): string | null {
@@ -56,18 +52,17 @@ export function formatTeams(teams: Teams | null): string | null {
   )
 }
 
-/** Move a player to the next team round; the last player on a team stays put. */
+/** Move a player to the other team; the last player on a team stays put. */
 export function movePlayer(teams: Teams, name: PlayerEnum): Teams {
-  const from = teams.findIndex((team) => team.includes(name))
-  if (from === -1 || teams[from].length === 1) return teams
-  const to = (from + 1) % teams.length
-  return teams.map((team, i) =>
-    i === from
-      ? team.filter((n) => n !== name)
-      : i === to
-        ? [...team, name]
-        : team,
-  )
+  const [first, second] = teams
+  const without = (team: PlayerEnum[]) => team.filter((n) => n !== name)
+  if (first.includes(name) && first.length > 1) {
+    return [without(first), [...second, name]]
+  }
+  if (second.includes(name) && second.length > 1) {
+    return [[...first, name], without(second)]
+  }
+  return teams
 }
 
 const sideKey = (side: readonly string[]) => [...side].sort().join()
@@ -79,7 +74,7 @@ export function sameTeams(a: Teams | null, b: Teams | null): boolean {
 }
 
 export interface Split {
-  teams: [PlayerEnum[], PlayerEnum[]]
+  teams: Teams
   /** Chance the first team wins; it is always the favourite. */
   odds: number
 }
@@ -113,7 +108,6 @@ export function pastResults(
   records: readonly SplitRecord[],
   teams: Teams,
 ): [number, number] | null {
-  if (teams.length !== 2) return null
   const [first, second] = teams.map(sideKey)
   for (const r of records) {
     const [one, two] = [sideKey(r.team1), sideKey(r.team2)]
@@ -121,9 +115,4 @@ export function pastResults(
     if (one === second && two === first) return [r.team2_wins, r.team1_wins]
   }
   return null
-}
-
-/** Team sizes (2 to 4) that divide this many players into three or more teams. */
-export function tournamentSizes(count: number): number[] {
-  return [2, 3, 4].filter((size) => count % size === 0 && count / size >= 3)
 }

@@ -1,11 +1,15 @@
 """`roster_history`: who has teamed up, and how each split of a roster has gone."""
 
+from datetime import date
+
 from radarvan.api_types import Team
 from radarvan.roster_history import roster_history
 
 from corpus import TEAM_ONE, TEAM_TWO, cpu, match
 
 ROSTER = frozenset(TEAM_ONE + TEAM_TWO)
+# The corpus is played in January 2026.
+TODAY = date(2026, 1, 31)
 
 
 def test_pairs_count_every_shared_game_even_with_others_around() -> None:
@@ -16,7 +20,7 @@ def test_pairs_count_every_shared_game_even_with_others_around() -> None:
     ]
     pairs = {
         tuple(p.players): (p.wins, p.losses)
-        for p in roster_history(games, ROSTER).pairs
+        for p in roster_history(games, ROSTER, TODAY).pairs
     }
     assert pairs == {tuple(sorted(TEAM_ONE)): (2, 1), tuple(sorted(TEAM_TWO)): (1, 1)}
 
@@ -42,7 +46,7 @@ def test_splits_count_only_games_between_exactly_this_roster() -> None:
 
 
 def test_undecided_games_do_not_count() -> None:
-    history = roster_history([match(1, day=5, winner=Team.NONE)], ROSTER)
+    history = roster_history([match(1, day=5, winner=Team.NONE)], ROSTER, TODAY)
     assert history.pairs == [] and history.splits == []
 
 
@@ -51,3 +55,11 @@ def test_an_ai_filler_is_part_of_the_roster() -> None:
     names = frozenset({*TEAM_ONE, "Syn", "HardArmy"})
     assert len(roster_history([game], names).splits) == 1
     assert roster_history([game], names - {"HardArmy"}).splits == []
+
+
+def test_old_games_count_for_splits_but_not_pairs() -> None:
+    games = [match(1, day=5), match(2, day=20)]
+    history = roster_history(games, ROSTER, today=date(2027, 1, 10))
+    assert {p.wins + p.losses for p in history.pairs} == {1}
+    [split] = history.splits
+    assert split.team1_wins + split.team2_wins == 2
