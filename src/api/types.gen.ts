@@ -4727,6 +4727,10 @@ export type ReplayWithoutPlayerStats = {
  */
 export type RosterHistory = {
     /**
+     * Pair Months
+     */
+    pair_months: number;
+    /**
      * Pairs
      */
     pairs: Array<TeamRecord>;
@@ -7083,43 +7087,6 @@ export type announceTeamsApiBalanceTeamsAnnouncePostResponses = {
 };
 
 export type announceTeamsApiBalanceTeamsAnnouncePostResponse = announceTeamsApiBalanceTeamsAnnouncePostResponses[keyof announceTeamsApiBalanceTeamsAnnouncePostResponses];
-
-export type partitionTeamsApiPartitionTeamsTeamSizeGetData = {
-    body?: never;
-    path: {
-        /**
-         * Team Size
-         */
-        team_size: number;
-    };
-    query?: {
-        /**
-         * Players
-         */
-        players?: Array<PlayerEnum>;
-    };
-    url: '/api/partition_teams/{team_size}';
-};
-
-export type partitionTeamsApiPartitionTeamsTeamSizeGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type partitionTeamsApiPartitionTeamsTeamSizeGetError = partitionTeamsApiPartitionTeamsTeamSizeGetErrors[keyof partitionTeamsApiPartitionTeamsTeamSizeGetErrors];
-
-export type partitionTeamsApiPartitionTeamsTeamSizeGetResponses = {
-    /**
-     * Response Partition Teams Api Partition Teams  Team Size  Get
-     *
-     * Successful Response
-     */
-    200: Array<Array<string>>;
-};
-
-export type partitionTeamsApiPartitionTeamsTeamSizeGetResponse = partitionTeamsApiPartitionTeamsTeamSizeGetResponses[keyof partitionTeamsApiPartitionTeamsTeamSizeGetResponses];
 
 export type getEligiblePlayersApiPlayerProfileEligiblePlayersGetData = {
     body?: never;

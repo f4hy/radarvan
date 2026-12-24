@@ -9,7 +9,7 @@ import {
   pastResults,
   sameTeams,
   shownSplits,
-  tournamentSizes,
+  type Teams,
 } from "./roster"
 
 const { SKIP, NEO, SYN, GORN } = PlayerEnum
@@ -37,7 +37,7 @@ describe("the roster in the URL", () => {
 
 describe("teams in the URL", () => {
   it("round-trip", () => {
-    const teams = [
+    const teams: Teams = [
       [SKIP, NEO],
       [SYN, GORN],
     ]
@@ -55,6 +55,7 @@ describe("teams in the URL", () => {
     ["Skip.Neo_Syn", "someone is missing"],
     ["Skip.Neo_Syn.Gorn.Skip", "someone is on both sides"],
     ["Skip.Neo.Syn.Gorn", "there is only one team"],
+    ["Skip_Neo_Syn.Gorn", "there are three teams"],
     ["Skip.Neo.Syn.Gorn_", "a team is empty"],
     ["Skip.Neo_Syn.Tytan", "a player left the roster"],
   ])("%s is ignored: %s", (param) => {
@@ -63,7 +64,7 @@ describe("teams in the URL", () => {
 })
 
 describe("moving a player", () => {
-  it("sends them to the next team, wrapping round", () => {
+  it("sends them to the other team, and back", () => {
     const moved = movePlayer(
       [
         [SKIP, NEO],
@@ -79,7 +80,7 @@ describe("moving a player", () => {
   })
 
   it("never empties a team", () => {
-    const teams = [[SKIP], [NEO, SYN]]
+    const teams: Teams = [[SKIP], [NEO, SYN]]
     expect(movePlayer(teams, SKIP)).toBe(teams)
   })
 })
@@ -155,14 +156,4 @@ it("past results follow the order the teams are shown in", () => {
       [NEO, GORN],
     ]),
   ).toBeNull()
-})
-
-it.each([
-  [4, []],
-  [6, [2]],
-  [8, [2]],
-  [9, [3]],
-  [12, [2, 3, 4]],
-])("%i players make tournament teams of %j", (count, sizes) => {
-  expect(tournamentSizes(count)).toEqual(sizes)
 })

@@ -5,15 +5,12 @@ import Chip from "@mui/material/Chip"
 import Link from "@mui/material/Link"
 import Paper from "@mui/material/Paper"
 import Stack from "@mui/material/Stack"
-import ToggleButton from "@mui/material/ToggleButton"
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup"
 import Typography from "@mui/material/Typography"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import * as React from "react"
 import {
   balanceTeamsApiBalanceTeamsGetOptions,
   getRosterHistoryApiRosterHistoryGetOptions,
-  partitionTeamsApiPartitionTeamsTeamSizeGetOptions,
 } from "../../api/@tanstack/react-query.gen"
 import { announceTeamsApiBalanceTeamsAnnouncePost } from "../../api/sdk.gen"
 import type { PlayerEnum, SplitRecord } from "../../api/types.gen"
@@ -23,15 +20,12 @@ import { useIsAdmin } from "../../lib/AuthContext"
 import { usePlayerPalette } from "../../lib/PlayerColorsContext"
 import { useErrorSnackbar } from "../../lib/useErrorSnackbar"
 import {
-  isKnownPlayer,
-  MAX_IN_GAME,
   movePlayer,
   pastResults,
   sameTeams,
   shownSplits,
   type Split,
   type Teams,
-  tournamentSizes,
 } from "./roster"
 import Section from "./Section"
 
@@ -140,9 +134,7 @@ function PickedTeams(props: {
   const { teams, onChange } = props
   const { showError, errorSnackbar } = useErrorSnackbar()
   const announceable =
-    teams.length === 2 &&
-    teams[0].length === teams[1].length &&
-    teams[0].length >= 2
+    teams[0].length === teams[1].length && teams[0].length >= 2
   return (
     <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: "action.hover" }}>
       <Stack
@@ -192,8 +184,7 @@ function PickedTeams(props: {
           Clear teams
         </Button>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          Click a name to move them to the {teams.length > 2 ? "next" : "other"}{" "}
-          team.
+          Click a name to move them to the other team.
         </Typography>
       </Stack>
       {errorSnackbar}
@@ -243,41 +234,6 @@ function TwoTeams(props: {
   )
 }
 
-function TournamentTeams(props: {
-  roster: PlayerEnum[]
-  size: number
-  teams: Teams | null
-  onChange: (teams: Teams) => void
-}) {
-  const query = useQuery(
-    partitionTeamsApiPartitionTeamsTeamSizeGetOptions({
-      path: { team_size: props.size },
-      query: { players: [...props.roster].sort() },
-    }),
-  )
-  const teams = (query.data ?? []).map((team) =>
-    team.filter((p) => p != null).filter(isKnownPlayer),
-  )
-  const selected = sameTeams(teams, props.teams)
-  return (
-    queryFallback(query, "the tournament teams") ?? (
-      <Stack spacing={1} sx={{ alignItems: "flex-start" }}>
-        {teams.map((team) => (
-          <Side key={team.join()} players={team} />
-        ))}
-        <Button
-          size="small"
-          variant={selected ? "contained" : "outlined"}
-          aria-pressed={selected}
-          onClick={() => props.onChange(teams)}
-        >
-          {selected ? "Picked" : "Pick these teams"}
-        </Button>
-      </Stack>
-    )
-  )
-}
-
 export default function TeamsSection(props: {
   roster: PlayerEnum[]
   teams: Teams | null
@@ -285,15 +241,6 @@ export default function TeamsSection(props: {
 }) {
   const { roster, teams, onChange } = props
   const count = roster.length
-  const sizes = tournamentSizes(count)
-  const [size, setSize] = React.useState<number | null>(null)
-  const oneGame = count <= MAX_IN_GAME
-  const tournamentSize =
-    size !== null && sizes.includes(size)
-      ? size
-      : oneGame
-        ? null
-        : (sizes[0] ?? null)
   const { data: history } = useQuery(
     getRosterHistoryApiRosterHistoryGetOptions({
       query: { players: [...roster].sort() },
@@ -305,10 +252,8 @@ export default function TeamsSection(props: {
       title="Teams"
       hint={
         <>
-          {tournamentSize === null
-            ? "The closest ways to split this group, with each side's chance of winning."
-            : "The most even tournament teams."}{" "}
-          Based on{" "}
+          The closest ways to split this group, with each side's chance of
+          winning. Based on{" "}
           <Link href="https://jmlr.org/papers/volume12/weng11a/weng11a.pdf">
             everyone's results so far
           </Link>
@@ -317,39 +262,10 @@ export default function TeamsSection(props: {
       }
     >
       {teams && <PickedTeams teams={teams} onChange={onChange} />}
-      {sizes.length > 0 && (
-        <ToggleButtonGroup
-          size="small"
-          exclusive
-          value={tournamentSize ?? "two"}
-          onChange={(_e, value) => {
-            if (value !== null) setSize(value === "two" ? null : value)
-          }}
-        >
-          {oneGame && <ToggleButton value="two">Two teams</ToggleButton>}
-          {sizes.map((s) => (
-            <ToggleButton key={s} value={s}>
-              {count / s} teams of {s}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
-      )}
-      {tournamentSize !== null ? (
-        <TournamentTeams
-          roster={roster}
-          size={tournamentSize}
-          teams={teams}
-          onChange={onChange}
-        />
-      ) : count === 2 ? (
+      {count === 2 ? (
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           One on one, so there are no teams to balance.
         </Typography>
-      ) : !oneGame ? (
-        <Alert severity="info">
-          {count} players don't divide into equal tournament teams. Add or drop
-          someone.
-        </Alert>
       ) : count % 2 !== 0 ? (
         <Alert severity="info">
           {count} players don't make even teams. Add or drop someone, add an AI,

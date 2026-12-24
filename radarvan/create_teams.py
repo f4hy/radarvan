@@ -1,6 +1,6 @@
-"""Balanced teams: enumerate the splits and find the most even by player rating."""
+"""Balanced teams: the win odds of every way to split a roster in two."""
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable
 from itertools import combinations
 from . import player_ids
 from openskill.models import PlackettLuceRating
@@ -82,70 +82,3 @@ def balance_teams(
             team_win_pct[tuple(team2)] = win2_prop
     logger.debug("team win probs", count=len(team_win_pct))
     return dict(sorted(team_win_pct.items(), key=lambda x: x[1]))
-
-
-def partition_into_teams(
-    players: list[str], team_size: int
-) -> Iterator[list[list[str]]]:
-    """Every way to partition players into teams of `team_size`."""
-    n = len(players)
-    num_teams = n // team_size
-
-    if n % team_size != 0:
-        raise ValueError(f"Cannot divide {n} players into teams of {team_size}")
-
-    def partition_recursive(
-        remaining: list[str], current_partition: list[list[str]], teams_formed: int
-    ) -> Iterator[list[list[str]]]:
-        if teams_formed == num_teams:
-            yield current_partition
-            return
-
-        # We need to form teams_left teams from players_left players
-        # To avoid duplicates, only consider combinations where the first
-        # remaining player is in the team
-        first_player = remaining[0]
-
-        # Choose team_size-1 more players from the rest
-        for team_members in combinations(remaining[1:], team_size - 1):
-            team = [first_player, *list(team_members)]
-            new_remaining = [p for p in remaining if p not in team]
-
-            yield from partition_recursive(
-                new_remaining, [*current_partition, team], teams_formed + 1
-            )
-
-    yield from partition_recursive(players, [], 0)
-
-
-def create_balanced_teams(
-    games: list[MatchInfo], player_list: set[str], team_size: int = 2
-) -> list[list[str]]:
-    resolved_players = [player_ids.resolve_player_name(n) for n in player_list]
-    rated = rate_roster(resolved_players, compute_player_ratings(games))
-    team_configs = dict(enumerate(partition_into_teams(resolved_players, team_size)))
-
-    config_rating = {
-        config_id: rate_team_partition(team_config, rated)
-        for config_id, team_config in team_configs.items()
-    }
-
-    best, _score = min(config_rating.items(), key=lambda x: x[1])
-
-    return team_configs[best]
-
-
-def rate_team_partition(
-    teams: list[list[str]], rated: Mapping[str, PlackettLuceRating]
-) -> float:
-    """How unbalanced this partition is; 0.0 is perfectly even."""
-    # `rated` must cover every name in `teams`; use `rate_roster`.
-    loss = 0.0
-    for matchup in combinations(teams, 2):
-        team1, team2 = matchup
-        ratings1 = [rated[p] for p in team1]
-        ratings2 = [rated[p] for p in team2]
-        win1_prob, _win2_prob = displayed_win_probs([ratings1, ratings2])
-        win1_prob = _apply_fudge(win1_prob, team1, team2)
-        loss += (0.5 - win1_prob) ** 2
-    return loss
