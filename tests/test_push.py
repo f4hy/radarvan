@@ -150,9 +150,39 @@ def test_nothing_is_sent_without_a_key(
     db: _Db, monkeypatch: pytest.MonkeyPatch, requests: list[httpx2.Request]
 ) -> None:
     monkeypatch.setattr(push, "VAPID_PRIVATE_KEY", None)
+    monkeypatch.setattr(push, "SESSION_SECRET", None)
     db.save(_target("phone"))
     push.broadcast(db, MESSAGE)  # type: ignore[arg-type]
     assert requests == []
+
+
+def test_the_key_defaults_to_one_derived_from_the_session_secret(
+    db: _Db, monkeypatch: pytest.MonkeyPatch, requests: list[httpx2.Request]
+) -> None:
+    monkeypatch.setattr(push, "VAPID_PRIVATE_KEY", None)
+    monkeypatch.setattr(push, "SESSION_SECRET", "secret")
+    # Pinned: a different key here cuts off every device already subscribed.
+    assert (
+        push.public_key()
+        == "BM9v97f4zrFSHekvfVYKPRggK82enPM6sbd226tttGm_MH0q5taxRuE_II9Bet3PrivnZDSeu-mNT5cbGP9OWP4"
+    )
+    db.save(_target("phone"))
+    push.broadcast(db, MESSAGE)  # type: ignore[arg-type]
+    assert Vapid02.verify(requests[0].headers["Authorization"])
+
+    monkeypatch.setattr(push, "SESSION_SECRET", "another")
+    assert (
+        push.public_key()
+        != "BM9v97f4zrFSHekvfVYKPRggK82enPM6sbd226tttGm_MH0q5taxRuE_II9Bet3PrivnZDSeu-mNT5cbGP9OWP4"
+    )
+
+
+def test_an_explicit_key_wins_over_the_derived_one(
+    vapid: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    explicit = push.public_key()
+    monkeypatch.setattr(push, "SESSION_SECRET", "secret")
+    assert push.public_key() == explicit
 
 
 def test_a_database_outage_does_not_reach_the_caller(vapid: None) -> None:
@@ -214,6 +244,7 @@ def test_without_a_key_browsers_are_told_push_is_off(
     client: TestClient, db: _Db, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(push, "VAPID_PRIVATE_KEY", None)
+    monkeypatch.setattr(push, "SESSION_SECRET", None)
     assert client.get("/api/push/config").json() == {"public_key": None}
     body = _target("phone")._asdict()
     assert client.post("/api/push/subscribe", json=body).status_code == 503

@@ -41,9 +41,9 @@ write to `s3://generals-stats/radarvan/dev/`.
 so local runs can't post to the team's Discord. Set `LOCAL_NOTIFY_WEB_HOOK` in
 `.env` if you're specifically testing `notify()` or `announce()`.
 
-Push notifications are off until `.env` has a `VAPID_PRIVATE_KEY`. Make your own
-with `uv run python scripts/new_vapid_key.py`; never copy production's, or
-announcing teams against a restored snapshot would reach players' phones.
+Push notifications work locally, signed with a key derived from `SESSION_SECRET`.
+Snapshots leave out the subscribed devices, so only a browser you turned them on in
+yourself gets one. Use your own `SESSION_SECRET`, never production's.
 
 ## Everyday commands
 

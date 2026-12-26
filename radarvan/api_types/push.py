@@ -44,7 +44,7 @@ def _auth_secret(value: str) -> str:
 
 
 class PushConfig(BaseModel):
-    # None when the server has no VAPID key, so nothing can be sent.
+    # None when the server has no key to sign with, so nothing can be sent.
     public_key: str | None
 
 
