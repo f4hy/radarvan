@@ -10,6 +10,7 @@ import type {
   PlayerGameCount,
   PlayerStats,
   PowerStats,
+  PushConfig,
   WrappedStatus,
 } from "../src/api/types.gen"
 import * as fx from "./fixtures"
@@ -46,6 +47,7 @@ const ROUTES: [pattern: string, body: Body][] = [
   ["/api/map_vote/player_counts", [4, 6, 8]],
   ["/api/map_vote/players", ["Skip", "CoreDawg"]],
   ["/api/map_vote/", fx.MAP_VOTE_PAGE.body],
+  ["/api/push/config", wire<PushConfig>({ public_key: "BPushKey" }).body],
   ["/api/player_colors/", { Skip: "red", CoreDawg: "blue" }],
   ["/api/player_profile/eligible_players", ["Skip", "CoreDawg"]],
   ["/api/player_game_counts/team/", []],

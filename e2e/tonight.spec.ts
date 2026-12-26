@@ -86,7 +86,7 @@ test("changing how many are playing drops the teams and the map", async ({
   const map = `map=${encodeURIComponent(MAP)}`
   await page.goto(`/tonight?${ROSTER}&teams=Skip.Neo_CoreDawg.Syn&${map}`)
   await expect(
-    page.getByRole("button", { name: "Post to Discord" }),
+    page.getByRole("button", { name: "Announce teams" }),
   ).toBeVisible()
 
   await page.getByRole("button", { name: "Skip", exact: true }).first().click()

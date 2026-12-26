@@ -10,7 +10,8 @@
 | `DISCORD_CLIENT_ID/SECRET`, `DISCORD_REDIRECT_URI` | Discord OAuth login (see `auth.md`) |
 | `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_VOICE_CHANNEL_ID` | Bot creds for syncing bracket match schedules to Discord Guild Scheduled Events (`discord_events.py`); all three required or it's a no-op |
 | `NOTIFY_WEB_HOOK` | Discord webhook for `notify()`: job results, errors and other messages for whoever runs the site |
-| `ANNOUNCE_WEB_HOOK` | Discord webhook for `announce()`: messages for the players (map-vote reminders, teams posted from Tonight). Falls back to `NOTIFY_WEB_HOOK` |
+| `ANNOUNCE_WEB_HOOK` | Discord webhook for `announce()`: messages for the players (map-vote reminders, teams announced from Tonight). Falls back to `NOTIFY_WEB_HOOK` |
+| `VAPID_PRIVATE_KEY` | Signs the push notifications `announce()` also sends (`push.py`); unset = push is off. Make one with `uv run python scripts/new_vapid_key.py`. **Changing it silently cuts off every subscribed device**, so set it once. Use a different one locally: then a restored production snapshot can't push to real phones |
 | `CNCSTATS_APIKEY` | Bearer token for cncstats **replay parsing** (`POST /replay`) |
 | `CNCSTATS_API_KEY` | X-API-Key for the cncstats **map registry** (`/add_map`) — distinct from the above, do not conflate |
 | `POTATO_*` / `CONNECTION_*` (`_MIN_MS`, `_MIN_MS_PER_MIN`, `_MIN_SHARE`, `_MIN_LEAD`) | Thresholds for the match-card 🥔 (short stalls) and poor-connection (long freezes) flags; defaults in `lag_flags.POTATO_DEFAULTS` / `CONNECTION_DEFAULTS`. Read at startup |

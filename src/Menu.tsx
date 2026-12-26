@@ -23,6 +23,7 @@ import * as React from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
 import ErrorBoundary from "./components/ErrorBoundary"
 import Loading from "./components/Loading"
+import NotificationsButton from "./components/NotificationsButton"
 import SiteSearch from "./components/SiteSearch"
 import ZuluDownloadButton from "./components/ZuluDownloadButton"
 import radarvanLogo from "./img/radarvan_logo.webp"
@@ -176,6 +177,7 @@ export default function Menu() {
           <ZuluDownloadButton />
           <SiteSearch groups={groups} />
           <ColorModeToggle />
+          <NotificationsButton />
           {/* Icon-only on phones: a long player name here squeezed the page
               title down to a few characters. */}
           {status?.logged_in ? (

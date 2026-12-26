@@ -264,6 +264,7 @@ from .profiles import (
     TeammateProfileStat,
     UnitDamageStat,
 )
+from .push import PushConfig, PushSubscribeRequest, PushUnsubscribeRequest
 from .ratings import (
     PlayerRatingDailyChange,
     PlayerRatingData,
@@ -498,8 +499,11 @@ __all__ = [
     "PredictPlayer",
     "PredictRequest",
     "ProfileBadge",
+    "PushConfig",
     "PushMapResult",
     "PushMapsResponse",
+    "PushSubscribeRequest",
+    "PushUnsubscribeRequest",
     "Rate",
     "RatingUpset",
     "ReparseMapResult",

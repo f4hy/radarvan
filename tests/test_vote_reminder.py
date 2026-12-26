@@ -3,10 +3,10 @@
 import asyncio
 import os
 from collections.abc import Iterator
+from concurrent.futures import Future
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import create_engine
@@ -17,6 +17,7 @@ os.environ.setdefault(
 )
 
 from radarvan import schedule, vote_reminder
+from radarvan.announcements import Announcement
 from radarvan.db import MapVote, User
 from radarvan.repositories.votes import LastVote, MapVoteRepo
 
@@ -71,7 +72,7 @@ def test_flipping_a_vote_to_a_veto_counts_as_voting_again(session: Session) -> N
 
 
 def test_message_lists_never_voted_then_stalest_first() -> None:
-    message = vote_reminder.reminder_message(
+    message = vote_reminder._discord_message(
         [
             LastVote("Syn", "3", NEW),
             LastVote("Skip", "1", OLD),
@@ -91,8 +92,8 @@ def test_message_lists_never_voted_then_stalest_first() -> None:
 def test_only_votes_older_than_the_limit_are_tagged() -> None:
     votes = [LastVote("Skip", "1", OLD)]
     limit = OLD + vote_reminder.TAG_AFTER
-    assert "<@1>" not in vote_reminder.reminder_message(votes, limit)
-    assert "<@1>" in vote_reminder.reminder_message(votes, limit + timedelta(days=1))
+    assert "<@1>" not in vote_reminder._discord_message(votes, limit)
+    assert "<@1>" in vote_reminder._discord_message(votes, limit + timedelta(days=1))
 
 
 def test_reminder_days_are_wednesday_and_saturday() -> None:
@@ -111,9 +112,16 @@ def test_job_posts_only_on_reminder_days(
     def get_replay_manager() -> Iterator[SimpleNamespace]:
         yield SimpleNamespace(session=session)
 
-    announce = AsyncMock()
-    monkeypatch.setattr(schedule, "announce_async", announce)
+    sent: list[Announcement] = []
+
+    def announce(_db: object, announcement: Announcement) -> Future[None]:
+        sent.append(announcement)
+        done: Future[None] = Future()
+        done.set_result(None)
+        return done
+
+    monkeypatch.setattr(schedule, "announce", announce)
     monkeypatch.setattr(vote_reminder, "is_reminder_day", lambda _day: reminder_day)
     manager = SimpleNamespace(get_replay_manager=get_replay_manager)
     asyncio.run(schedule.remind_map_votes(manager))  # type: ignore[arg-type]
-    assert announce.await_count == int(reminder_day)
+    assert len(sent) == int(reminder_day)

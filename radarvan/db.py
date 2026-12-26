@@ -481,6 +481,20 @@ class User(Base):
         )
 
 
+class PushSubscription(Base):
+    """A browser that gets announcements as push notifications; tied to no account."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    endpoint: Mapped[str] = mapped_column(String, unique=True)
+    p256dh: Mapped[str] = mapped_column(String)
+    auth: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class MapVote(Base):
     """A user's vote or veto for one map at one player count; never both."""
 

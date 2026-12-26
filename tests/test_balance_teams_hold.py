@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from radarvan.announcements import Announcement
 from radarvan.rate_limit import InMemoryRateLimitStore
 from radarvan.routes import players
 
@@ -54,9 +55,9 @@ def _announce(team1: list[str], team2: list[str]) -> None:
 
 
 @pytest.fixture
-def sent(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    messages: list[str] = []
-    monkeypatch.setattr(players, "announce", messages.append)
+def sent(monkeypatch: pytest.MonkeyPatch) -> list[Announcement]:
+    messages: list[Announcement] = []
+    monkeypatch.setattr(players, "announce", lambda _db, a: messages.append(a))
     monkeypatch.setattr(players, "_announced", InMemoryRateLimitStore())
     return messages
 
@@ -116,24 +117,30 @@ def test_the_window_is_six_hours() -> None:
     assert players._balance_cache.ttl == 6 * 60 * 60
 
 
-def test_looking_at_splits_posts_nothing(scores: _Scores, sent: list[str]) -> None:
+def test_looking_at_splits_posts_nothing(
+    scores: _Scores, sent: list[Announcement]
+) -> None:
     """Ticking boxes re-asks for every roster on the way to the real one."""
     _call(ROSTER)
     assert sent == []
 
 
-def test_announcing_posts_the_held_odds_once(scores: _Scores, sent: list[str]) -> None:
+def test_announcing_posts_the_held_odds_once(
+    scores: _Scores, sent: list[Announcement]
+) -> None:
     _call(ROSTER)
     _announce(["Pancake", "Syn"], ["Skip", "CoreDawg"])
     _announce(["CoreDawg", "Skip"], ["Syn", "Pancake"])
     assert scores.calls == 1, "the announcement was not the split people looked at"
     assert len(sent) == 1, "the same split was posted twice"
-    assert "CoreDawg, Skip vs Pancake, Syn" in sent[0]
-    assert "Advantage: CoreDawg, Skip (75.0%)" in sent[0]
+    for text in (sent[0].discord, sent[0].push.body):
+        assert "CoreDawg, Skip vs Pancake, Syn" in text
+        assert "Advantage: CoreDawg, Skip (75.0%)" in text
 
 
 def test_a_dead_even_split_says_so() -> None:
-    assert "dead even" in players._split_notice(["A", "B"], ["C", "D"], 0.5)
+    notice = players._split_notice(["A", "B"], ["C", "D"], 0.5)
+    assert "dead even" in notice.discord
 
 
 @pytest.mark.parametrize(

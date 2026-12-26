@@ -17,7 +17,8 @@ from .netstats_sync import sync_netstats as _sync_netstats
 from .repositories import NetstatsRepo
 from . import player_profile as player_profile_module
 import structlog
-from .notify import announce_async, notify_async
+from .announcements import announce
+from .notify import notify_async
 from .utils import GAME_NIGHT_TZ
 
 logger = structlog.get_logger(__name__)
@@ -199,7 +200,7 @@ async def compute_match_blurbs(db_manager: DatabaseManager) -> None:
 
 
 async def remind_map_votes(db_manager: DatabaseManager) -> None:
-    """Post how stale each player's map votes are, on reminder days only."""
+    """Remind players to update their map votes, on reminder days only."""
     now = datetime.now(GAME_NIGHT_TZ)
     if not vote_reminder.is_reminder_day(now.date()):
         logger.info("not a map vote reminder day")
@@ -207,4 +208,6 @@ async def remind_map_votes(db_manager: DatabaseManager) -> None:
     with db_manager.get_replay_manager() as replay_manager:
         last_votes = MapVoteRepo(replay_manager.session).last_votes()
     if last_votes:
-        await announce_async(vote_reminder.reminder_message(last_votes, now))
+        await asyncio.wrap_future(
+            announce(db_manager, vote_reminder.reminder(last_votes, now))
+        )
