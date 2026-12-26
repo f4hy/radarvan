@@ -13,9 +13,13 @@ dependencies = [
     "beautifulsoup4>=4.15.0",
     "boto3>=1.43.123",
     "cachetools>=8.0.0",
+    # Imported only by push.py; google-genai pulls it in anyway.
+    "cryptography>=51.0.1",
     # 0.168 is the first to accept a @contextmanager in Depends (get_db_session).
     "fastapi[standard]>=0.168.0",
     "google-genai>=3.6.1,<4",
+    # With py-vapid, web push without pywebpush, which would add aiohttp.
+    "http-ece>=1.2.3",
     # Pydantic's maintained fork of httpx. Plain httpx is NOT a direct
     # dependency: nothing of ours imports it, but fastapi[standard] still
     # pulls it in.
@@ -33,6 +37,7 @@ dependencies = [
     "pillow>=12.3.0",
     "plotsimplify>=0.3.0",
     "psycopg2-binary>=2.9.13",
+    "py-vapid>=1.9.6",
     "pydantic>=2.14.1",
     "sqlalchemy>=2.1.4",
     "structlog>=26.1.0",
@@ -212,6 +217,8 @@ pretty = true
 # No type stubs or py.typed marker
 module = [
     "onnxruntime.*",
+    "http_ece.*",
+    "py_vapid.*",
 ]
 ignore_missing_imports = true
 

@@ -41,6 +41,10 @@ write to `s3://generals-stats/radarvan/dev/`.
 so local runs can't post to the team's Discord. Set `LOCAL_NOTIFY_WEB_HOOK` in
 `.env` if you're specifically testing `notify()` or `announce()`.
 
+Push notifications work locally, signed with a key derived from `SESSION_SECRET`.
+Snapshots leave out the subscribed devices, so only a browser you turned them on in
+yourself gets one. Use your own `SESSION_SECRET`, never production's.
+
 ## Everyday commands
 
 ```bash

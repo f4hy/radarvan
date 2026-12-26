@@ -4511,6 +4511,16 @@ export type ProfileBadge = {
 };
 
 /**
+ * PushConfig
+ */
+export type PushConfig = {
+    /**
+     * Public Key
+     */
+    public_key: string | null;
+};
+
+/**
  * PushMapResult
  */
 export type PushMapResult = {
@@ -4556,6 +4566,36 @@ export type PushMapsResponse = {
      * Results
      */
     results?: Array<PushMapResult>;
+};
+
+/**
+ * PushSubscribeRequest
+ *
+ * A browser's `PushSubscription`.
+ */
+export type PushSubscribeRequest = {
+    /**
+     * Endpoint
+     */
+    endpoint: string;
+    /**
+     * P256Dh
+     */
+    p256dh: string;
+    /**
+     * Auth
+     */
+    auth: string;
+};
+
+/**
+ * PushUnsubscribeRequest
+ */
+export type PushUnsubscribeRequest = {
+    /**
+     * Endpoint
+     */
+    endpoint: string;
 };
 
 /**
@@ -8369,6 +8409,72 @@ export type getGameNightSummaryStatusApiGameNightStatusNightGetResponses = {
 };
 
 export type getGameNightSummaryStatusApiGameNightStatusNightGetResponse = getGameNightSummaryStatusApiGameNightStatusNightGetResponses[keyof getGameNightSummaryStatusApiGameNightStatusNightGetResponses];
+
+export type pushConfigApiPushConfigGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/push/config';
+};
+
+export type pushConfigApiPushConfigGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PushConfig;
+};
+
+export type pushConfigApiPushConfigGetResponse = pushConfigApiPushConfigGetResponses[keyof pushConfigApiPushConfigGetResponses];
+
+export type subscribeApiPushSubscribePostData = {
+    body: PushSubscribeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/push/subscribe';
+};
+
+export type subscribeApiPushSubscribePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type subscribeApiPushSubscribePostError = subscribeApiPushSubscribePostErrors[keyof subscribeApiPushSubscribePostErrors];
+
+export type subscribeApiPushSubscribePostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type subscribeApiPushSubscribePostResponse = subscribeApiPushSubscribePostResponses[keyof subscribeApiPushSubscribePostResponses];
+
+export type unsubscribeApiPushUnsubscribePostData = {
+    body: PushUnsubscribeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/push/unsubscribe';
+};
+
+export type unsubscribeApiPushUnsubscribePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type unsubscribeApiPushUnsubscribePostError = unsubscribeApiPushUnsubscribePostErrors[keyof unsubscribeApiPushUnsubscribePostErrors];
+
+export type unsubscribeApiPushUnsubscribePostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type unsubscribeApiPushUnsubscribePostResponse = unsubscribeApiPushUnsubscribePostResponses[keyof unsubscribeApiPushUnsubscribePostResponses];
 
 export type getMapImageApiMapImageMapNameGetData = {
     body?: never;

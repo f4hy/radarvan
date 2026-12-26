@@ -122,7 +122,7 @@ function AnnounceButton(props: {
       onClick={() => announce.mutate()}
       disabled={announce.isPending || announce.isSuccess}
     >
-      {announce.isSuccess ? "Posted" : "Post to Discord"}
+      {announce.isSuccess ? "Announced" : "Announce teams"}
     </Button>
   )
 }

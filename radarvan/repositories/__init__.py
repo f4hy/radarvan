@@ -14,6 +14,7 @@ from .maps import MapRepo
 from .netstats import NetstatsRepo
 from .matches import MatchDebugData, MatchRepo
 from .profiles import ProfileRepo
+from .push_subscriptions import PushSubscriptionRepo, PushTarget
 from .replays import AllFilesForId, FileListing, ReplayRepo, ReplayToProcess
 from .stats import StatsRepo
 from .tournaments import TournamentRepo
@@ -37,6 +38,8 @@ __all__ = [
     "MatchupCommentaryRepo",
     "NetstatsRepo",
     "ProfileRepo",
+    "PushSubscriptionRepo",
+    "PushTarget",
     "ReplayRepo",
     "ReplayToProcess",
     "StatsRepo",

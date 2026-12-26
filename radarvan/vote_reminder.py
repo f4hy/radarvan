@@ -1,10 +1,12 @@
-"""The Discord message nudging players to refresh their map votes."""
+"""The announcement nudging players to refresh their map votes."""
 
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from typing import Final
 
+from .announcements import Announcement
+from .push import PushMessage
 from .repositories.votes import LastVote
 from .seo import SITE_URL
 
@@ -25,7 +27,18 @@ def _line(last: LastVote, now: datetime) -> str:
     return f"- **{last.player_name}**{tag}: <t:{stamp}:D> (<t:{stamp}:R>)"
 
 
-def reminder_message(last_votes: list[LastVote], now: datetime) -> str:
+_PUSH: Final = PushMessage(
+    title="🗺️ Are your map votes up to date?",
+    body="Tap to check your votes and vetoes.",
+    path="/map-voting",
+)
+
+
+def reminder(last_votes: list[LastVote], now: datetime) -> Announcement:
+    return Announcement(discord=_discord_message(last_votes, now), push=_PUSH)
+
+
+def _discord_message(last_votes: list[LastVote], now: datetime) -> str:
     """Stalest first, no votes at the top; votes older than TAG_AFTER ping the player."""
     ordered = sorted(
         last_votes,

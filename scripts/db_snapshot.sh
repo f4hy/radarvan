@@ -71,9 +71,11 @@ fi
 # match_details_cache is ~80% of the database and is pure derived data --
 # radarvan rebuilds any row on demand (see match_details.DETAILS_VERSION), so
 # excluding its rows keeps snapshots small. The table itself is still created.
-EXCLUDE=()
+# push_subscriptions is left out even with --full: announcing teams locally must
+# never reach players' phones.
+EXCLUDE=(--exclude-table-data=public.push_subscriptions)
 if [[ $FULL -eq 0 ]]; then
-  EXCLUDE=(--exclude-table-data=public.match_details_cache)
+  EXCLUDE+=(--exclude-table-data=public.match_details_cache)
 fi
 
 echo "==> dumping $HOST -> $OUT"

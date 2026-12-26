@@ -44,8 +44,9 @@ from ..queries import (
     WindowedCompetitiveGames,
 )
 from ..db_utils import ReplayManager
-from ..dependencies import cache_short, get_replay_manager, get_user_repo
-from ..notify import announce
+from ..announcements import Announcement, announce
+from ..dependencies import cache_short, db_manager, get_replay_manager, get_user_repo
+from ..push import PushMessage
 from ..rate_limit import InMemoryRateLimitStore
 from ..repositories import UserRepo
 
@@ -317,21 +318,30 @@ class TeamSplit(BaseModel):
 _announced = InMemoryRateLimitStore()
 
 
-def _split_notice(favored: list[str], other: list[str], win_prob: float) -> str:
+def _split_notice(
+    favored: list[str], other: list[str], win_prob: float
+) -> Announcement:
     teams = f"{', '.join(favored)} vs {', '.join(other)}"
     advantage = (
         "none, dead even"
         if abs(win_prob - 0.5) < 0.0005
         else f"{', '.join(favored)} ({win_prob:.1%})"
     )
-    return f"⚖️ Teams for tonight: {teams}\nAdvantage: {advantage}"
+    return Announcement(
+        discord=f"⚖️ Teams for tonight: {teams}\nAdvantage: {advantage}",
+        push=PushMessage(
+            title="⚖️ Teams for tonight",
+            body=f"{teams}\nAdvantage: {advantage}",
+            path="/tonight",
+        ),
+    )
 
 
 @router.post("/api/balance_teams/announce", status_code=204)
 def announce_teams(
     split: TeamSplit, replay_manager: ReplayManager = Depends(get_replay_manager)
 ) -> None:
-    """Post one split, with the odds `/api/balance_teams/` gave it, to the webhook."""
+    """Post one split, with the odds `/api/balance_teams/` gave it, to the players."""
     team1 = sorted({p.value for p in split.team1})
     team2 = sorted({p.value for p in split.team2})
     if not team1 or len(team1) != len(team2) or set(team1) & set(team2):
@@ -342,4 +352,4 @@ def announce_teams(
     favored, other = (team1, team2) if tuple(team1) in scores else (team2, team1)
     key = f"{favored} vs {other}"
     if _announced.check(key, 1, _BALANCE_HOLD.total_seconds()).allowed:
-        announce(_split_notice(favored, other, scores[tuple(favored)]))
+        announce(db_manager, _split_notice(favored, other, scores[tuple(favored)]))

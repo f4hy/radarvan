@@ -23,6 +23,7 @@ from .repositories import (
     MatchBlurbRepo,
     MapVoteRepo,
     NetstatsRepo,
+    PushSubscriptionRepo,
     TournamentRepo,
     UserRepo,
 )
@@ -176,6 +177,12 @@ async def get_user_repo(session: Session = Depends(get_db_session)) -> UserRepo:
 async def get_map_vote_repo(session: Session = Depends(get_db_session)) -> MapVoteRepo:
     """Dependency that provides a MapVoteRepo instance."""
     return MapVoteRepo(session)
+
+
+async def get_push_subscription_repo(
+    session: Session = Depends(get_db_session),
+) -> PushSubscriptionRepo:
+    return PushSubscriptionRepo(session)
 
 
 async def get_bracket_repo(session: Session = Depends(get_db_session)) -> BracketRepo:

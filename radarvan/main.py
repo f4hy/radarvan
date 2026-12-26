@@ -39,6 +39,7 @@ from .routes import (
     players,
     predict,
     profile,
+    push,
     scenario,
     seo as seo_routes,
     superlatives,
@@ -160,6 +161,7 @@ app.include_router(predict.router, dependencies=PROTECTED)
 app.include_router(scenario.router, dependencies=PROTECTED)
 app.include_router(commentary.router, dependencies=PROTECTED)
 app.include_router(game_night.router, dependencies=PROTECTED)
+app.include_router(push.router, dependencies=PROTECTED)
 
 # Public asset routes - reachable without an API key (browser <img> loads).
 app.include_router(maps.public_router)
