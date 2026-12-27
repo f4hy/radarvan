@@ -183,12 +183,12 @@ function MatchDateSummary(props: {
       {(wlChips.length > 0 || ratingItems.length > 0) && (
         <Stack
           direction="row"
-          spacing={1}
           sx={{
             flexWrap: "wrap",
             alignItems: "center",
+            columnGap: 1,
+            rowGap: 0.5,
             mt: 0.5,
-            display: { xs: "none", sm: "flex" },
           }}
         >
           {wlChips}
