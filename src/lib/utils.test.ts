@@ -7,6 +7,7 @@ import {
   getColorHex,
   playerColor,
   buildPlayerColorMap,
+  fillMissingColors,
   isObserver,
   isCompetitor,
   PLAYER_ROLE,
@@ -148,6 +149,34 @@ describe("playerColor", () => {
 
   it("handles the empty string without throwing", () => {
     expect(typeof playerColor("")).toBe("string")
+  })
+})
+
+describe("fillMissingColors", () => {
+  const colors = (players: { Name: string; Color: string }[]) =>
+    fillMissingColors(players, { Neo: "orange", TacticalAI: "maroon" }).map(
+      (p) => p.Color,
+    )
+
+  it("uses a player's usual colour and leaves recorded ones alone", () => {
+    expect(
+      colors([
+        { Name: "Neo", Color: "-1" },
+        { Name: "Tactical AI", Color: "-1" },
+        { Name: "Skip", Color: "gold" },
+      ]),
+    ).toEqual(["orange", "maroon", "gold"])
+  })
+
+  it("never gives two players the same colour", () => {
+    const filled = colors([
+      { Name: "Neo", Color: "-1" },
+      { Name: "Skip", Color: "orange" },
+      { Name: "Stranger", Color: "-1" },
+      { Name: "Another", Color: "-1" },
+    ])
+    expect(new Set(filled).size).toBe(4)
+    expect(filled).not.toContain("-1")
   })
 })
 

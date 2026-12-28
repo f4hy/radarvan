@@ -1,10 +1,10 @@
 import Box from "@mui/material/Box"
+import ButtonBase from "@mui/material/ButtonBase"
 import Chip from "@mui/material/Chip"
 import Paper from "@mui/material/Paper"
 import Skeleton from "@mui/material/Skeleton"
 import Stack from "@mui/material/Stack"
 import Typography from "@mui/material/Typography"
-import { useTheme } from "@mui/material/styles"
 import { useQuery } from "@tanstack/react-query"
 import type {
   MatchNarrative as MatchNarrativeData,
@@ -13,6 +13,7 @@ import type {
 import { getMatchNarrativeApiNarrativeMatchIdGetOptions } from "../api/@tanstack/react-query.gen"
 import { AiBlurb } from "./aiText"
 import { usePlayerAccentColor } from "../lib/PlayerColorsContext"
+import { formatClock } from "../lib/utils"
 
 /**
  * The match retold as a timeline of sentences.
@@ -26,7 +27,7 @@ import { usePlayerAccentColor } from "../lib/PlayerColorsContext"
 // `kind` is a stable backend slug. An unknown one falls back to a plain bullet
 // rather than breaking the row, so a new beat type server-side is safe to ship
 // before the frontend knows about it.
-const BEAT_ICONS: { [key: string]: string } = {
+export const BEAT_ICONS: { [key: string]: string } = {
   setup: "🎬",
   first_blood: "🩸",
   milestone: "🎖️",
@@ -53,19 +54,17 @@ function startedLabel(started: Date | null | undefined): string | null {
   })
 }
 
-function minuteLabel(minute: number | null | undefined): string {
-  if (minute === null || minute === undefined) return ""
-  const total = Math.round(minute * 60)
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`
-}
-
-function Beat(props: { beat: NarrativeBeat }) {
-  const theme = useTheme()
-  const { beat } = props
+/** One line of the story; clickable when given somewhere to go. */
+export function BeatRow(props: {
+  beat: NarrativeBeat
+  current?: boolean
+  onSelect?: () => void
+}) {
+  const { beat, onSelect } = props
   // usePlayerAccentColor is a hook, so it can't be called conditionally — pass
   // the empty string for a beat about nobody and ignore the result.
   const accent = usePlayerAccentColor(beat.playerName ?? "")
-  return (
+  const row = (
     <Stack direction="row" spacing={1} sx={{ alignItems: "baseline" }}>
       <Typography
         variant="caption"
@@ -73,11 +72,11 @@ function Beat(props: { beat: NarrativeBeat }) {
           minWidth: 42,
           textAlign: "right",
           fontVariantNumeric: "tabular-nums",
-          color: theme.palette.text.secondary,
+          color: "text.secondary",
           flexShrink: 0,
         }}
       >
-        {minuteLabel(beat.atMinute)}
+        {beat.atMinute != null && formatClock(beat.atMinute)}
       </Typography>
       <Typography sx={{ fontSize: 14, flexShrink: 0 }}>
         {BEAT_ICONS[beat.kind] ?? "•"}
@@ -93,9 +92,26 @@ function Beat(props: { beat: NarrativeBeat }) {
       </Typography>
     </Stack>
   )
+  if (!onSelect) return row
+  return (
+    <ButtonBase
+      onClick={onSelect}
+      aria-current={props.current ? "step" : undefined}
+      sx={{
+        display: "block",
+        width: "100%",
+        textAlign: "left",
+        borderRadius: 1,
+        bgcolor: props.current ? "action.selected" : undefined,
+        "&:hover, &:focus-visible": { bgcolor: "action.hover" },
+      }}
+    >
+      {row}
+    </ButtonBase>
+  )
 }
 
-export function NarrativeBody(props: { narrative: MatchNarrativeData }) {
+function NarrativeBody(props: { narrative: MatchNarrativeData }) {
   const beats = props.narrative.beats ?? []
   if (beats.length === 0) {
     return (
@@ -108,17 +124,14 @@ export function NarrativeBody(props: { narrative: MatchNarrativeData }) {
     <Stack spacing={0.75}>
       {beats.map((beat, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: beats are an ordered retelling — two of the same kind differ only by where they fall, and the list is rebuilt whole per match.
-        <Beat key={`${beat.kind}-${index}`} beat={beat} />
+        <BeatRow key={`${beat.kind}-${index}`} beat={beat} />
       ))}
     </Stack>
   )
 }
 
 /** Fetches and renders one match's narrative, headline included. */
-export default function MatchNarrative(props: {
-  matchId: number
-  showHeadline?: boolean
-}) {
+export default function MatchNarrative(props: { matchId: number }) {
   // Best-effort colour on a match view: if the narrative can't be built there
   // is nothing to say, so it renders nothing rather than an error panel over
   // the match details it sits above.
@@ -140,28 +153,26 @@ export default function MatchNarrative(props: {
 
   return (
     <Paper variant="outlined" sx={{ p: 1.5 }}>
-      {props.showHeadline !== false && (
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ alignItems: "baseline", flexWrap: "wrap", mb: 1 }}
-        >
-          {startedLabel(narrative.startedAt) && (
-            <Typography variant="caption" color="text.secondary">
-              {startedLabel(narrative.startedAt)}
-            </Typography>
-          )}
-          <Typography variant="subtitle2">{narrative.headline}</Typography>
-          {narrative.tournament && (
-            <Chip
-              label={narrative.tournament}
-              size="small"
-              color="primary"
-              variant="outlined"
-            />
-          )}
-        </Stack>
-      )}
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "baseline", flexWrap: "wrap", mb: 1 }}
+      >
+        {startedLabel(narrative.startedAt) && (
+          <Typography variant="caption" color="text.secondary">
+            {startedLabel(narrative.startedAt)}
+          </Typography>
+        )}
+        <Typography variant="subtitle2">{narrative.headline}</Typography>
+        {narrative.tournament && (
+          <Chip
+            label={narrative.tournament}
+            size="small"
+            color="primary"
+            variant="outlined"
+          />
+        )}
+      </Stack>
       {narrative.blurb && <AiBlurb text={narrative.blurb} mb={1.5} />}
       <NarrativeBody narrative={narrative} />
     </Paper>

@@ -1,25 +1,12 @@
 import { useQuery } from "@tanstack/react-query"
-import * as React from "react"
 import Box from "@mui/material/Box"
 import Stack from "@mui/material/Stack"
 import Typography from "@mui/material/Typography"
 import Paper from "@mui/material/Paper"
-import Divider from "@mui/material/Divider"
 import Alert from "@mui/material/Alert"
-import Chip from "@mui/material/Chip"
 import { useTheme } from "@mui/material/styles"
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
 import { predictMatchApiPredictMatchMatchIdGet } from "../../api/sdk.gen"
-import type { MatchPrediction, WinProbOverTime } from "../../api/types.gen"
+import type { MatchPrediction } from "../../api/types.gen"
 import { ApiError } from "../../lib/apiError"
 import { formatPercent } from "../../lib/utils"
 import WinShareBar from "../../components/WinShareBar"
@@ -109,149 +96,9 @@ function PregamePrediction(props: { pred: MatchPrediction }) {
   )
 }
 
-function OverTimePrediction(props: { data: WinProbOverTime }) {
-  const theme = useTheme()
-  const teamA = theme.palette.primary.main
-  const teamB = theme.palette.error.main
-  const { data } = props
-  const chart = React.useMemo(
-    () =>
-      data.points.map((p) => ({
-        minute: Number(p.at_minute.toFixed(2)),
-        probA: p.prob_team_a * 100,
-        probB: (1 - p.prob_team_a) * 100,
-      })),
-    [data.points],
-  )
-  const labelA = `Team A: ${data.team_a_players.join(", ")}`
-  const labelB = `Team B: ${data.team_b_players.join(", ")}`
-  const winner =
-    data.actual_winner === "team_a"
-      ? `Team A (${data.team_a_players.join(", ")})`
-      : data.actual_winner === "team_b"
-        ? `Team B (${data.team_b_players.join(", ")})`
-        : null
-  return (
-    <Box>
-      <Typography variant="subtitle1" gutterBottom>
-        Win probability over time
-      </Typography>
-      <Typography
-        variant="caption"
-        sx={{
-          color: "text.secondary",
-        }}
-      >
-        From the sequence model — updates as the match unfolds (builds, kills,
-        captures, economy). Shows P(Team A wins) at each point in the game.
-      </Typography>
-      {/* Name both sides here: without rosters "Team A" is unreadable, and the
-          reader can't tell a correct curve from an inverted one. */}
-      <Stack
-        direction="row"
-        spacing={2}
-        sx={{ mt: 1, flexWrap: "wrap", rowGap: 0.5 }}
-      >
-        <Typography variant="body2" sx={{ color: teamA, fontWeight: "bold" }}>
-          {labelA}
-        </Typography>
-        <Typography variant="body2" sx={{ color: teamB, fontWeight: "bold" }}>
-          {labelB}
-        </Typography>
-      </Stack>
-      <Box sx={{ width: "100%", height: 300, mt: 1.5 }}>
-        <ResponsiveContainer>
-          <AreaChart
-            data={chart}
-            margin={{ top: 8, right: 16, bottom: 8, left: 0 }}
-          >
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis
-              dataKey="minute"
-              type="number"
-              domain={[0, "dataMax"]}
-              tickFormatter={(m: number) => `${m.toFixed(0)}m`}
-            />
-            <YAxis domain={[0, 100]} tickFormatter={(v: number) => `${v}%`} />
-            <Tooltip
-              formatter={(v, name) => [
-                `${Number(v).toFixed(0)}%`,
-                name === "probA" ? labelA : labelB,
-              ]}
-              labelFormatter={(label) => `${Number(label).toFixed(1)} min`}
-            />
-            <ReferenceLine
-              y={50}
-              stroke="#fff"
-              strokeWidth={1.5}
-              strokeDasharray="4 4"
-            />
-            {/* Stacked + expanded: blue fills up to P(Team A), red fills the
-                rest, so the boundary between them is the win probability. */}
-            <Area
-              type="monotone"
-              dataKey="probA"
-              stackId="prob"
-              stroke={teamA}
-              fill={teamA}
-              fillOpacity={0.75}
-              strokeWidth={2}
-              isAnimationActive={false}
-            />
-            <Area
-              type="monotone"
-              dataKey="probB"
-              stackId="prob"
-              stroke={teamB}
-              fill={teamB}
-              fillOpacity={0.75}
-              strokeWidth={0}
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </Box>
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{
-          alignItems: "center",
-          mt: 1,
-        }}
-      >
-        <Typography
-          variant="caption"
-          sx={{
-            color: "text.secondary",
-          }}
-        >
-          Line above 50% favors <span style={{ color: teamA }}>Team A</span>
-          {"; "}
-          below favors <span style={{ color: teamB }}>Team B</span>.
-        </Typography>
-        {winner && (
-          <Chip
-            size="small"
-            label={`Actual winner: ${winner}`}
-            color={data.actual_winner === "team_a" ? "primary" : "error"}
-            variant="outlined"
-          />
-        )}
-      </Stack>
-    </Box>
-  )
-}
-
-export default function AIPredictions(props: {
-  matchId: number
-  // Already computed and cached server-side with the match details; null for a
-  // match the sequence model can't score.
-  winProbOverTime: WinProbOverTime | null | undefined
-}) {
-  // The pregame panel carries its own error rather than throwing: the model can
-  // be unavailable (503) while the over-time curve is fine, and the panel says
-  // which. That's why the failure is folded into the value here instead of
-  // reaching QueryState — and why it doesn't retry.
+export default function AIPredictions(props: { matchId: number }) {
+  // Folded into the value rather than thrown to QueryState, because the panel
+  // says which failure it was (503 not deployed, 422 not a two-team game).
   const pregameQuery = useQuery<Panel<MatchPrediction>>({
     queryKey: ["predictMatch", props.matchId],
     queryFn: () =>
@@ -271,25 +118,12 @@ export default function AIPredictions(props: {
   const pregame = pregameQuery.data as Panel<MatchPrediction>
 
   return (
-    <Stack spacing={2} sx={{ maxWidth: 760 }}>
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        {"error" in pregame ? (
-          <Alert severity="info">{pregame.error}</Alert>
-        ) : (
-          <PregamePrediction pred={pregame} />
-        )}
-      </Paper>
-      <Divider />
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        {props.winProbOverTime ? (
-          <OverTimePrediction data={props.winProbOverTime} />
-        ) : (
-          <Alert severity="info">
-            No win-probability curve for this match: it isn't a game of two even
-            teams, or the model wasn't available when it was processed.
-          </Alert>
-        )}
-      </Paper>
-    </Stack>
+    <Paper variant="outlined" sx={{ p: 2, maxWidth: 760 }}>
+      {"error" in pregame ? (
+        <Alert severity="info">{pregame.error}</Alert>
+      ) : (
+        <PregamePrediction pred={pregame} />
+      )}
+    </Paper>
   )
 }

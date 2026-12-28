@@ -46,6 +46,12 @@ export function formatCash(amount: number): string {
 // Sum of cash available across a map's supply piles (mapparse's `supply`
 // category, MapPoint.amount) - the total money on the map to collect, not
 // what any player actually gathered.
+/** Match minutes as a game clock, "12:05". */
+export function formatClock(minutes: number): string {
+  const seconds = Math.max(0, Math.round(minutes * 60))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+}
+
 export function totalMapSupply(supply: MapPoint[] | undefined): number {
   return (supply ?? []).reduce((sum, p) => sum + (p.amount ?? 0), 0)
 }
@@ -238,8 +244,11 @@ const COLOR_MAP: { [key: string]: string } = {
   violet: "#6D3FE0",
 }
 
+// What a replay stores when it has no colour for a player.
+const UNRECORDED_COLOR = "-1"
+
 export function getColorHex(colorName: string): string {
-  if (colorName === "-1") return "#000000"
+  if (colorName === UNRECORDED_COLOR) return "#000000"
   const mapped = COLOR_MAP[colorName.toLowerCase()]
   if (mapped) return mapped
   if (/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(colorName)) return colorName
@@ -272,6 +281,26 @@ export function playerColor(name: string): string {
   }
   const idx = Math.abs(hash) % PLAYER_HUE_PALETTE.length
   return PLAYER_HUE_PALETTE[idx]
+}
+
+/** Some replays don't record a player's colour. Give those players their usual
+ * one, or the first the match isn't using, so no two look the same. */
+export function fillMissingColors<T extends { Name: string; Color: string }>(
+  players: readonly T[],
+  usual: Record<string, string>,
+): T[] {
+  const taken = new Set(players.map((p) => p.Color.toLowerCase()))
+  return players.map((p) => {
+    if (p.Color !== UNRECORDED_COLOR) return p
+    // Replays write "Tactical AI"; the usual colours are keyed "TacticalAI".
+    const own = usual[p.Name.replaceAll(" ", "")]
+    const free = [own, ...Object.keys(COLOR_MAP)].find(
+      (color) => color && !taken.has(color.toLowerCase()),
+    )
+    if (!free) return p
+    taken.add(free.toLowerCase())
+    return { ...p, Color: free }
+  })
 }
 
 export function buildPlayerColorMap(
