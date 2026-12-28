@@ -842,7 +842,13 @@ export const MATCH_DETAILS = wire<MatchDetails>({
   costs: [],
   apms: [],
   upgradeEvents: {},
-  stats_data: {},
+  stats_data: {
+    money_earned: {
+      "0": { Skip: 0, Neo: 0 },
+      "4": { Skip: 8000, Neo: 12000 },
+      "10": { Skip: 32000, Neo: 15000 },
+    },
+  },
   mapName: "maps/tournament island",
   player_summary: [summary("Skip", 1, true), summary("Neo", 2, false)],
   killEvents: [

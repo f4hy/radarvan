@@ -20,17 +20,20 @@ import { AiBlurb } from "../../components/aiText"
 import { BEAT_ICONS, BeatRow } from "../../components/MatchNarrative"
 import {
   axisTicks,
+  type CurvePoint,
   currentBeat,
+  earnedBy,
+  earningsCurves,
   endMinute,
-  type FightingBucket,
   fightingBuckets,
-  type OddsPoint,
-  oddsAt,
+  incomeBuckets,
+  type SideBucket,
   stackLevels,
+  valueAt,
   winnerOdds,
 } from "../../lib/matchTimeline"
 import { LOSS_COLOR, WIN_COLOR } from "../../lib/theme"
-import { formatClock, formatPercent } from "../../lib/utils"
+import { formatCash, formatClock, formatPercent } from "../../lib/utils"
 import EventLanes from "./EventLanes"
 import PlaybackMap from "./PlaybackMap"
 import Track, { atPercent, TRACK_LABEL_WIDTH } from "./Track"
@@ -84,7 +87,7 @@ function TrackLabel(props: { children: React.ReactNode; color?: string }) {
 /** The story's beats, each on a stem down to the odds at that moment. */
 function BeatFlags(props: {
   beats: TimedBeat[]
-  odds: OddsPoint[] | null
+  odds: CurvePoint[] | null
   end: number
   onSeek: (minute: number) => void
 }) {
@@ -102,7 +105,7 @@ function BeatFlags(props: {
     <Track height={flagsHeight}>
       {beats.map((beat, i) => {
         const top = levels[i] * FLAG_SIZE
-        const drop = odds ? (1 - oddsAt(odds, beat.atMinute)) * ODDS_HEIGHT : 0
+        const drop = odds ? (1 - valueAt(odds, beat.atMinute)) * ODDS_HEIGHT : 0
         return (
           <Box
             // biome-ignore lint/suspicious/noArrayIndexKey: beats are an ordered retelling, rebuilt whole per match.
@@ -178,7 +181,7 @@ function BeatFlags(props: {
 }
 
 function OddsTrack(props: {
-  odds: OddsPoint[]
+  odds: CurvePoint[]
   end: number
   winners: string
   losers: string
@@ -187,9 +190,9 @@ function OddsTrack(props: {
   const clip = React.useId()
   const xy = odds.map(
     (p) =>
-      `${((p.minute / end) * 100).toFixed(2)},${((1 - p.prob) * 100).toFixed(2)}`,
+      `${((p.minute / end) * 100).toFixed(2)},${((1 - p.value) * 100).toFixed(2)}`,
   )
-  const x = (p: OddsPoint) => ((p.minute / end) * 100).toFixed(2)
+  const x = (p: CurvePoint) => ((p.minute / end) * 100).toFixed(2)
   const area = `M${x(odds[0])},50 L${xy.join(" L")} L${x(odds[odds.length - 1])},50 Z`
   return (
     <Track
@@ -252,14 +255,15 @@ function OddsTrack(props: {
   )
 }
 
-/** Value destroyed through the match: the winners' upward, everyone else's down. */
-function FightingTrack(props: {
-  buckets: FightingBucket[]
+/** An amount through the match: the winners' upward, everyone else's down. */
+function SidesTrack(props: {
+  title: string
+  buckets: SideBucket[]
   tall: boolean
   split: boolean
 }) {
   const { buckets, split } = props
-  const peak = Math.max(...buckets.flatMap((b) => [b.byWinners, b.byOthers]))
+  const peak = Math.max(...buckets.flatMap((b) => [b.winners, b.others]))
   const middle = split ? 50 : 100
   const width = 100 / buckets.length
   const bar = (value: number) => (value / peak) * (split ? 48 : 96)
@@ -268,7 +272,7 @@ function FightingTrack(props: {
       height={props.tall ? 110 : 64}
       label={
         <>
-          <TrackLabel>Value destroyed</TrackLabel>
+          <TrackLabel>{props.title}</TrackLabel>
           {split && (
             <TrackLabel>
               <Box component="span" sx={{ color: "success.main" }}>
@@ -289,7 +293,7 @@ function FightingTrack(props: {
         height="100%"
         style={{ display: "block" }}
         role="img"
-        aria-label="Value destroyed over the match"
+        aria-label={`${props.title} over the match`}
       >
         {buckets.map((b, i) => (
           <React.Fragment key={b.start}>
@@ -297,16 +301,16 @@ function FightingTrack(props: {
               <rect
                 x={i * width}
                 width={width * 0.8}
-                y={middle - bar(b.byWinners)}
-                height={bar(b.byWinners)}
+                y={middle - bar(b.winners)}
+                height={bar(b.winners)}
                 fill={WIN_COLOR}
               />
             )}
             <rect
               x={i * width}
               width={width * 0.8}
-              y={split ? middle : middle - bar(b.byOthers)}
-              height={bar(b.byOthers)}
+              y={split ? middle : middle - bar(b.others)}
+              height={bar(b.others)}
               fill={split ? LOSS_COLOR : "currentColor"}
               fillOpacity={split ? 1 : 0.5}
             />
@@ -338,7 +342,7 @@ function Axis(props: { end: number }) {
   )
 }
 
-/** Win odds, fighting, the story and the map of one match, on a single clock. */
+/** Win odds, fighting, income, the story and the map of one match, on a single clock. */
 export default function MatchTimeline(props: { details: MatchDetails }) {
   const { details } = props
   const end = endMinute(details)
@@ -389,7 +393,12 @@ export default function MatchTimeline(props: { details: MatchDetails }) {
   const losers = aWon ? teamB : teamA
   const kills = details.killEvents ?? []
   const buckets = fightingBuckets(kills, details.player_summary, end)
-  const hasFighting = buckets.some((b) => b.byWinners + b.byOthers > 0)
+  const hasFighting = buckets.some((b) => b.winners + b.others > 0)
+  const split = details.player_summary.some((p) => p.Win)
+  const earnings = earningsCurves(details)
+  const income = incomeBuckets(earnings, end)
+  const hasIncome = income.some((b) => b.winners + b.others > 0)
+  const earned = earnedBy(earnings, minute)
 
   const seekTo = (clientX: number) => {
     const plot = plotRef.current?.getBoundingClientRect()
@@ -438,13 +447,35 @@ export default function MatchTimeline(props: { details: MatchDetails }) {
             variant="body2"
             sx={{ fontVariantNumeric: "tabular-nums" }}
           >
-            {winners}: <strong>{formatPercent(oddsAt(odds, minute))}</strong> to
-            win
+            {winners}: <strong>{formatPercent(valueAt(odds, minute))}</strong>{" "}
+            to win
           </Typography>
         ) : (
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
             No win odds: the model only scores some games between two even
             teams.
+          </Typography>
+        )}
+        {hasIncome && (
+          <Typography
+            variant="body2"
+            sx={{ fontVariantNumeric: "tabular-nums" }}
+          >
+            Earned:{" "}
+            {split && (
+              <>
+                <Box component="strong" sx={{ color: "success.main" }}>
+                  {formatCash(earned.winners)}
+                </Box>
+                {" vs "}
+              </>
+            )}
+            <Box
+              component="strong"
+              sx={{ color: split ? "error.main" : undefined }}
+            >
+              {formatCash(earned.others)}
+            </Box>
           </Typography>
         )}
         <Button
@@ -478,10 +509,21 @@ export default function MatchTimeline(props: { details: MatchDetails }) {
         )}
         {hasFighting && (
           <Box sx={{ mt: 0.5 }}>
-            <FightingTrack
+            <SidesTrack
+              title="Value destroyed"
               buckets={buckets}
               tall={!odds}
-              split={details.player_summary.some((p) => p.Win)}
+              split={split}
+            />
+          </Box>
+        )}
+        {hasIncome && (
+          <Box sx={{ mt: 0.5 }}>
+            <SidesTrack
+              title="Income"
+              buckets={income}
+              tall={false}
+              split={split}
             />
           </Box>
         )}

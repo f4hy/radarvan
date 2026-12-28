@@ -7,10 +7,13 @@ import type {
 import {
   axisTicks,
   currentBeat,
+  earnedBy,
+  earningsCurves,
   endMinute,
   fightingBuckets,
-  oddsAt,
+  incomeBuckets,
   stackLevels,
+  valueAt,
   winnerOdds,
 } from "./matchTimeline"
 
@@ -27,10 +30,10 @@ const curve = (actual_winner: string | null) => ({
 
 describe("the odds curve", () => {
   it("is always the winners' side", () => {
-    expect(winnerOdds(curve("team_a"), 9)?.map((p) => p.prob)).toEqual([
+    expect(winnerOdds(curve("team_a"), 9)?.map((p) => p.value)).toEqual([
       0.75, 0.25,
     ])
-    expect(winnerOdds(curve("team_b"), 9)?.map((p) => p.prob)).toEqual([
+    expect(winnerOdds(curve("team_b"), 9)?.map((p) => p.value)).toEqual([
       0.25, 0.75,
     ])
   })
@@ -52,7 +55,7 @@ describe("the odds curve", () => {
 
   it("reads between points and holds flat past the ends", () => {
     const points = winnerOdds(curve("team_a"), 9) ?? []
-    expect([0, 1, 2, 3, 9].map((m) => oddsAt(points, m))).toEqual([
+    expect([0, 1, 2, 3, 9].map((m) => valueAt(points, m))).toEqual([
       0.75, 0.75, 0.5, 0.25, 0.25,
     ])
   })
@@ -76,8 +79,43 @@ describe("fighting", () => {
       players,
       60,
     )
-    expect(buckets[0]).toEqual({ start: 0, byWinners: 100, byOthers: 40 })
-    expect(buckets.at(-1)?.byWinners).toBe(7)
+    expect(buckets[0]).toEqual({ start: 0, winners: 100, others: 40 })
+    expect(buckets.at(-1)?.winners).toBe(7)
+  })
+})
+
+describe("income", () => {
+  const details = {
+    player_summary: [
+      { Name: "Skip", Win: true },
+      { Name: "Neo", Win: false },
+    ],
+    // Out of order, with each player sampled only where their line bends.
+    stats_data: {
+      money_earned: {
+        "60": { Skip: 6000, Neo: 1000 },
+        "0": { Skip: 0, Neo: 0 },
+        "30": { Neo: 1000 },
+      },
+    },
+  } as unknown as MatchDetails
+  const curves = earningsCurves(details)
+
+  it("reads each side's total between samples", () => {
+    expect(earnedBy(curves, 15)).toEqual({ winners: 1500, others: 500 })
+    expect(earnedBy(curves, 60)).toEqual({ winners: 6000, others: 1000 })
+  })
+
+  it("adds up to everything earned, slice by slice", () => {
+    const buckets = incomeBuckets(curves, 60)
+    expect(buckets[0].winners).toBeCloseTo(100)
+    expect(buckets.at(-1)?.others).toBeCloseTo(0)
+    expect(buckets.reduce((sum, b) => sum + b.winners, 0)).toBeCloseTo(6000)
+  })
+
+  it("is empty for a replay without money data", () => {
+    const bare = { ...details, stats_data: {} } as MatchDetails
+    expect(earningsCurves(bare)).toEqual([])
   })
 })
 
