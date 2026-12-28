@@ -39,14 +39,18 @@ import PlaybackMap from "./PlaybackMap"
 import Track, { atPercent, TRACK_LABEL_WIDTH } from "./Track"
 
 // Multiples of real game time.
-const SPEEDS = [1, 4, 16, 32]
-const DEFAULT_SPEED = 16
+const SPEEDS = [1, 8, 32, 64]
+const DEFAULT_SPEED = 32
 const TICK_MS = 100
 
 const FLAG_SIZE = 22
 const ODDS_HEIGHT = 130
 // Room on the right so a marker at the final second isn't cut off.
 const PLOT_INSET = 1.5
+// Beside the story, the map shrinks to fit on screen with everything above it:
+// about 500px of app bar, controls and tracks. Map images are square, so
+// limiting the column's width limits the height. The floor is GameMap's own.
+const MAP_COLUMN = "min(50%, max(300px, calc(100dvh - 500px)))"
 
 type TimedBeat = NarrativeBeat & { atMinute: number }
 
@@ -583,7 +587,7 @@ export default function MatchTimeline(props: { details: MatchDetails }) {
           alignItems: "start",
           gridTemplateColumns: {
             xs: "minmax(0, 1fr)",
-            md: "minmax(0, 1fr) minmax(0, 1fr)",
+            md: `minmax(0, ${MAP_COLUMN}) minmax(0, 1fr)`,
           },
         }}
       >
