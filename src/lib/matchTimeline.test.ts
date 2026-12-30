@@ -7,11 +7,13 @@ import type {
 import {
   axisTicks,
   currentBeat,
+  destroyedBy,
   earnedBy,
   earningsCurves,
   endMinute,
   fightingBuckets,
   incomeBuckets,
+  runningLead,
   stackLevels,
   valueAt,
   winnerOdds,
@@ -81,6 +83,20 @@ describe("fighting", () => {
     )
     expect(buckets[0]).toEqual({ start: 0, winners: 100, others: 40 })
     expect(buckets.at(-1)?.winners).toBe(7)
+  })
+
+  it("totals each side up to the playhead", () => {
+    const kills = [kill(1, "Skip", 100), kill(2, "Neo", 40), kill(3, "Neo", 9)]
+    expect(destroyedBy(kills, players, 2)).toEqual({ winners: 100, others: 40 })
+  })
+
+  it("carries the lead forward, negative when the winners trail", () => {
+    expect(
+      runningLead([
+        { start: 0, winners: 5, others: 2 },
+        { start: 1, winners: 0, others: 10 },
+      ]),
+    ).toEqual([3, -7])
   })
 })
 

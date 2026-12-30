@@ -103,6 +103,31 @@ export function fightingBuckets(
   return buckets
 }
 
+/** Value each side has destroyed by `minute`. */
+export function destroyedBy(
+  kills: KillEventOutput[],
+  players: PlayerSummary[],
+  minute: number,
+): SideTotals {
+  const winners = new Set(players.filter((p) => p.Win).map((p) => p.Name))
+  const totals = { winners: 0, others: 0 }
+  for (const kill of kills) {
+    if (kill.atMinute > minute) continue
+    const side = winners.has(kill.killerPlayer) ? "winners" : "others"
+    totals[side] += kill.value ?? 0
+  }
+  return totals
+}
+
+/** How far ahead the winners are in total after each slice; negative is behind. */
+export function runningLead(buckets: SideBucket[]): number[] {
+  let lead = 0
+  return buckets.map((b) => {
+    lead += b.winners - b.others
+    return lead
+  })
+}
+
 export interface EarningsCurve {
   won: boolean
   points: CurvePoint[]

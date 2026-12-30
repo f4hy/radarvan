@@ -22,12 +22,15 @@ import {
   axisTicks,
   type CurvePoint,
   currentBeat,
+  destroyedBy,
   earnedBy,
   earningsCurves,
   endMinute,
   fightingBuckets,
   incomeBuckets,
+  runningLead,
   type SideBucket,
+  type SideTotals,
   stackLevels,
   valueAt,
   winnerOdds,
@@ -45,12 +48,17 @@ const TICK_MS = 100
 
 const FLAG_SIZE = 22
 const ODDS_HEIGHT = 130
+const LEAD_HEIGHT = 48
 // Room on the right so a marker at the final second isn't cut off.
 const PLOT_INSET = 1.5
 // Beside the story, the map shrinks to fit on screen with everything above it:
-// about 500px of app bar, controls and tracks. Map images are square, so
+// about 600px of app bar, controls and tracks. Map images are square, so
 // limiting the column's width limits the height. The floor is GameMap's own.
-const MAP_COLUMN = "min(50%, max(300px, calc(100dvh - 500px)))"
+const MAP_COLUMN = "min(50%, max(300px, calc(100dvh - 600px)))"
+
+// A lead fills its track only from this share of the larger side's total, so a
+// near-even match looks near even.
+const FULL_LEAD_SHARE = 0.25
 
 type TimedBeat = NarrativeBeat & { atMinute: number }
 
@@ -325,6 +333,76 @@ function SidesTrack(props: {
   )
 }
 
+/** Who is ahead in total so far: the winners above the middle, the losers below. */
+function LeadTrack(props: { title: string; buckets: SideBucket[] }) {
+  const { buckets } = props
+  const clip = React.useId()
+  const lead = runningLead(buckets)
+  const total = (side: "winners" | "others") =>
+    buckets.reduce((sum, b) => sum + b[side], 0)
+  const scale = Math.max(
+    FULL_LEAD_SHARE * Math.max(total("winners"), total("others")),
+    ...lead.map(Math.abs),
+  )
+  const line = [0, ...lead]
+    .map((v, i) => `${(i / lead.length) * 100},${50 - (v / scale) * 48}`)
+    .join(" L")
+  const area = `M${line} L100,50 Z`
+  return (
+    <Track height={LEAD_HEIGHT} label={<TrackLabel>Cumulative</TrackLabel>}>
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        width="100%"
+        height="100%"
+        style={{ display: "block" }}
+        role="img"
+        aria-label={`Cumulative lead in ${props.title} over the match`}
+      >
+        <clipPath id={clip}>
+          <rect x={0} y={0} width={100} height={50} />
+        </clipPath>
+        <path d={area} fill={LOSS_COLOR} />
+        <path d={area} fill={WIN_COLOR} clipPath={`url(#${clip})`} />
+        <line
+          x1={0}
+          x2={100}
+          y1={50}
+          y2={50}
+          stroke="currentColor"
+          strokeOpacity={0.4}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    </Track>
+  )
+}
+
+/** Each side's total so far, winners first. */
+function SideTotalsText(props: {
+  title: string
+  totals: SideTotals
+  split: boolean
+}) {
+  const { totals, split } = props
+  return (
+    <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
+      {props.title}:{" "}
+      {split && (
+        <>
+          <Box component="strong" sx={{ color: "success.main" }}>
+            {formatCash(totals.winners)}
+          </Box>
+          {" vs "}
+        </>
+      )}
+      <Box component="strong" sx={{ color: split ? "error.main" : undefined }}>
+        {formatCash(totals.others)}
+      </Box>
+    </Typography>
+  )
+}
+
 function Axis(props: { end: number }) {
   return (
     <Track height={18}>
@@ -460,27 +538,15 @@ export default function MatchTimeline(props: { details: MatchDetails }) {
             teams.
           </Typography>
         )}
+        {hasFighting && (
+          <SideTotalsText
+            title="Destroyed"
+            totals={destroyedBy(kills, details.player_summary, minute)}
+            split={split}
+          />
+        )}
         {hasIncome && (
-          <Typography
-            variant="body2"
-            sx={{ fontVariantNumeric: "tabular-nums" }}
-          >
-            Earned:{" "}
-            {split && (
-              <>
-                <Box component="strong" sx={{ color: "success.main" }}>
-                  {formatCash(earned.winners)}
-                </Box>
-                {" vs "}
-              </>
-            )}
-            <Box
-              component="strong"
-              sx={{ color: split ? "error.main" : undefined }}
-            >
-              {formatCash(earned.others)}
-            </Box>
-          </Typography>
+          <SideTotalsText title="Earned" totals={earned} split={split} />
         )}
         <Button
           size="small"
@@ -519,6 +585,7 @@ export default function MatchTimeline(props: { details: MatchDetails }) {
               tall={!odds}
               split={split}
             />
+            {split && <LeadTrack title="value destroyed" buckets={buckets} />}
           </Box>
         )}
         {hasIncome && (
@@ -529,6 +596,7 @@ export default function MatchTimeline(props: { details: MatchDetails }) {
               tall={false}
               split={split}
             />
+            {split && <LeadTrack title="income" buckets={income} />}
           </Box>
         )}
         <Track>

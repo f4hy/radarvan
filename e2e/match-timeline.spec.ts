@@ -20,6 +20,11 @@ test("the story, the odds and the playhead share one clock", async ({
   // Team B won, so the odds shown are team B's.
   await expect(page.getByText("Skip: 30% to win")).toBeVisible()
   await expect(page.getByText("Earned: $8K vs $12K")).toBeVisible()
+  for (const amount of ["value destroyed", "income"]) {
+    await expect(
+      page.getByRole("img", { name: `Cumulative lead in ${amount}` }),
+    ).toBeVisible()
+  }
 
   const slider = page.getByRole("slider", { name: "Match time" })
   await slider.press("Shift+ArrowRight")
