@@ -39,9 +39,14 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d postgres \
   -c "CREATE DATABASE $DB_NAME OWNER $DB_USER;"
 
 echo "==> restoring $SNAPSHOT ($(du -h "$SNAPSHOT" | cut -f1))"
-docker compose exec -T db pg_restore \
-  --no-owner --no-privileges --dbname "$DB_NAME" --username "$DB_USER" \
-  < "$SNAPSHOT"
+# Production is Aurora, which sets a column option (pg_attver) that stock
+# Postgres rejects, failing the whole CREATE TABLE it is dumped with. Restore
+# through SQL text so those statements can be dropped.
+docker compose exec -T db pg_restore --no-owner --no-privileges --file=- \
+  < "$SNAPSHOT" \
+  | sed -E '/^ALTER TABLE ONLY .* ALTER COLUMN .* SET \(pg_attver=[0-9]+\);$/d' \
+  | docker compose exec -T db psql --quiet --no-psqlrc -v ON_ERROR_STOP=1 \
+      --dbname "$DB_NAME" --username "$DB_USER" > /dev/null
 
 echo "==> applying any migrations newer than the snapshot"
 docker compose run --rm migrate
