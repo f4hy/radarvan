@@ -113,25 +113,39 @@ it("teams are the same whichever side comes first", () => {
 })
 
 describe("which splits are shown", () => {
-  const scores = { "Skip,Neo": 0.9, "Skip,Syn": 0.55, "Skip,Gorn": 0.51 }
+  const SIX = [...FOUR, PlayerEnum.TYTAN, PlayerEnum.CORE_DAWG]
+  const oddsShown = (...odds: number[]) => {
+    const sides = SIX.slice(1).map((name) => `Skip,${name}`)
+    const scores = Object.fromEntries(odds.map((o, i) => [sides[i], o]))
+    return shownSplits(scores, SIX).map((s) => s.odds)
+  }
 
-  it("hides lopsided ones, closest first", () => {
-    const shown = shownSplits(scores, FOUR, false)
-    expect(shown.map((s) => s.odds)).toEqual([0.51, 0.55])
-    expect(shown[0].teams).toEqual([
-      [SKIP, GORN],
-      [NEO, SYN],
+  it("lists the closest first, with everyone else on the other team", () => {
+    const shown = shownSplits({ "Skip,Neo": 0.55, "Skip,Gorn": 0.51 }, FOUR)
+    expect(shown.map((s) => s.teams)).toEqual([
+      [
+        [SKIP, GORN],
+        [NEO, SYN],
+      ],
+      [
+        [SKIP, NEO],
+        [SYN, GORN],
+      ],
     ])
   })
 
-  it("always keeps the closest one", () => {
-    expect(
-      shownSplits({ "Skip,Neo": 0.8, "Skip,Syn": 0.9 }, FOUR, false),
-    ).toHaveLength(1)
+  it("stops at four", () => {
+    expect(oddsShown(0.55, 0.51, 0.54, 0.52, 0.53)).toEqual([
+      0.51, 0.52, 0.53, 0.54,
+    ])
   })
 
-  it("shows an admin everything", () => {
-    expect(shownSplits(scores, FOUR, true)).toHaveLength(3)
+  it("drops those past 60–40", () => {
+    expect(oddsShown(0.61, 0.6, 0.51, 0.55)).toEqual([0.51, 0.55, 0.6])
+  })
+
+  it("keeps the closest two however lopsided", () => {
+    expect(oddsShown(0.9, 0.7, 0.8)).toEqual([0.7, 0.8])
   })
 })
 

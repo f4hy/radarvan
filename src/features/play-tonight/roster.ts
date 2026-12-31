@@ -79,17 +79,18 @@ export interface Split {
   odds: number
 }
 
-// Visitors only see splits whose favourite wins at most this often (or the
-// closest split, if none qualifies): lopsided ones give away who is rated what.
-const MAX_SHOWN_FAVORITE = 0.56
+// Lopsided splits give away who is rated what, so beyond the first MIN_SHOWN
+// only those whose favourite wins at most this often are shown.
+const MAX_SHOWN_FAVORITE = 0.6
+const MIN_SHOWN = 2
+const MAX_SHOWN = 4
 
-/** `/api/balance_teams/`'s answer as splits, closest first. */
+/** The few closest splits from `/api/balance_teams/`'s answer, closest first. */
 export function shownSplits(
   scores: Record<string, number>,
   roster: readonly PlayerEnum[],
-  showAll: boolean,
 ): Split[] {
-  const splits = Object.entries(scores)
+  return Object.entries(scores)
     .map(([side, odds]): Split => {
       const favored = side.split(",").filter(isKnownPlayer)
       return {
@@ -98,9 +99,8 @@ export function shownSplits(
       }
     })
     .sort((a, b) => a.odds - b.odds)
-  if (showAll || splits.length === 0) return splits
-  const limit = Math.max(MAX_SHOWN_FAVORITE, splits[0].odds)
-  return splits.filter((split) => split.odds <= limit)
+    .slice(0, MAX_SHOWN)
+    .filter((split, i) => i < MIN_SHOWN || split.odds <= MAX_SHOWN_FAVORITE)
 }
 
 /** Past results of this split as [first team's wins, second team's wins]. */

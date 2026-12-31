@@ -7,7 +7,6 @@ import Paper from "@mui/material/Paper"
 import Stack from "@mui/material/Stack"
 import Typography from "@mui/material/Typography"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import * as React from "react"
 import {
   balanceTeamsApiBalanceTeamsGetOptions,
   getRosterHistoryApiRosterHistoryGetOptions,
@@ -16,7 +15,6 @@ import { announceTeamsApiBalanceTeamsAnnouncePost } from "../../api/sdk.gen"
 import type { PlayerEnum, SplitRecord } from "../../api/types.gen"
 import { PlayerChip, PlayerDot } from "../../components/PlayerChip"
 import { queryFallback } from "../../components/QueryState"
-import { useIsAdmin } from "../../lib/AuthContext"
 import { usePlayerPalette } from "../../lib/PlayerColorsContext"
 import { useErrorSnackbar } from "../../lib/useErrorSnackbar"
 import {
@@ -28,8 +26,6 @@ import {
   type Teams,
 } from "./roster"
 import Section from "./Section"
-
-const SPLITS_SHOWN = 5
 
 const percent = (p: number) => `${Math.round(p * 100)}%`
 
@@ -198,20 +194,17 @@ function TwoTeams(props: {
   records: SplitRecord[]
   onChange: (teams: Teams) => void
 }) {
-  const [showAll, setShowAll] = React.useState(false)
-  const isAdmin = useIsAdmin()
   const query = useQuery(
     // Sorted so re-picking the same people is the same question.
     balanceTeamsApiBalanceTeamsGetOptions({
       query: { players: [...props.roster].sort() },
     }),
   )
-  const splits = shownSplits(query.data ?? {}, props.roster, isAdmin)
-  const listed = showAll ? splits : splits.slice(0, SPLITS_SHOWN)
+  const splits = shownSplits(query.data ?? {}, props.roster)
   return (
     queryFallback(query, "the team splits") ?? (
       <Stack spacing={1}>
-        {listed.map((split) => (
+        {splits.map((split) => (
           <SplitRow
             key={split.teams[0].join()}
             split={split}
@@ -220,15 +213,6 @@ function TwoTeams(props: {
             onPick={() => props.onChange(split.teams)}
           />
         ))}
-        {splits.length > SPLITS_SHOWN && (
-          <Button
-            size="small"
-            sx={{ alignSelf: "flex-start" }}
-            onClick={() => setShowAll(!showAll)}
-          >
-            {showAll ? "Show fewer" : `Show all ${splits.length}`}
-          </Button>
-        )}
       </Stack>
     )
   )
