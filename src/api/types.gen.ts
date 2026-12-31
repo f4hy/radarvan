@@ -187,6 +187,28 @@ export type BackfillMapCrcsResponse = {
 };
 
 /**
+ * BackfillMapZipsResponse
+ */
+export type BackfillMapZipsResponse = {
+    /**
+     * Updated
+     */
+    updated: number;
+    /**
+     * Remaining
+     */
+    remaining: number;
+    /**
+     * With Sidecars
+     */
+    with_sidecars: number;
+    /**
+     * Errors
+     */
+    errors?: Array<string>;
+};
+
+/**
  * Body_upload_maps_api_map_upload_post
  */
 export type Body_upload_maps_api_map_upload_post = {
@@ -2210,7 +2232,7 @@ export type MapDataPayload = {
 /**
  * MapDownload
  *
- * A presigned .map URL plus the filename to save it under.
+ * A presigned URL for a map's zip or .map, plus the filename to save it under.
  */
 export type MapDownload = {
     /**
@@ -9956,6 +9978,36 @@ export type backfillMapCrcsApiBackfillMapCrcsPostResponses = {
 };
 
 export type backfillMapCrcsApiBackfillMapCrcsPostResponse = backfillMapCrcsApiBackfillMapCrcsPostResponses[keyof backfillMapCrcsApiBackfillMapCrcsPostResponses];
+
+export type backfillMapZipsApiBackfillMapZipsPostData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Max To Update
+         */
+        max_to_update?: number;
+    };
+    url: '/api/backfill_map_zips';
+};
+
+export type backfillMapZipsApiBackfillMapZipsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type backfillMapZipsApiBackfillMapZipsPostError = backfillMapZipsApiBackfillMapZipsPostErrors[keyof backfillMapZipsApiBackfillMapZipsPostErrors];
+
+export type backfillMapZipsApiBackfillMapZipsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BackfillMapZipsResponse;
+};
+
+export type backfillMapZipsApiBackfillMapZipsPostResponse = backfillMapZipsApiBackfillMapZipsPostResponses[keyof backfillMapZipsApiBackfillMapZipsPostResponses];
 
 export type reparseMapsApiReparseMapsPostData = {
     body?: never;

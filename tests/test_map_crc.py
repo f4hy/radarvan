@@ -129,6 +129,9 @@ def test_sync_pushes_when_cncstats_missing(monkeypatch: pytest.MonkeyPatch) -> N
         {
             missing_maps.s3_uri_for("X", "map"): b"\x01\x01",
             missing_maps.s3_uri_for("X", "tga"): b"tga",
+            missing_maps.s3_uri_for("X", "zip"): missing_maps.build_map_zip(
+                "X", b"tga", b"\x01\x01", {"map.str": b"credit", "map.ini": b""}
+            ),
         }
     )
     monkeypatch.setattr(missing_maps.s3_store, "get_store", lambda: fs)
@@ -136,7 +139,8 @@ def test_sync_pushes_when_cncstats_missing(monkeypatch: pytest.MonkeyPatch) -> N
     crc, pushed = asyncio.run(missing_maps.sync_stored_map_to_cncstats("X"))
     assert pushed is True
     assert crc == missing_maps.compute_map_crc_hex(b"\x01\x01")
-    assert {c[1] for c in fake.calls} == {"map", "preview"}
+    # The empty map.ini is left out: cncstats rejects an empty body.
+    assert {c[1] for c in fake.calls} == {"map", "preview", "str"}
 
 
 def test_crc_from_hosted_map_computes_from_s3_bytes(
@@ -194,4 +198,4 @@ def test_upload_pushes_to_cncstats_when_enabled(
     assert errors == []
     assert items[0].pushed_to_cncstats is True
     assert pushed[0][0] == b"\x01\x01"
-    assert pushed[0][1] == {"tga": b"t", "map_name": "Brand New"}
+    assert pushed[0][1] == {"tga": b"t", "map_name": "Brand New", "sidecars": {}}

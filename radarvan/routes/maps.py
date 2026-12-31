@@ -11,6 +11,7 @@ from .. import map_stats as map_stats_module
 from .. import ml_inference
 from .. import missing_maps as missing_maps_module
 from .. import replay_files
+from .. import s3_store
 from ..api_types import (
     FetchMissingMapResult,
     MapDataPayload,
@@ -23,6 +24,7 @@ from ..api_types import (
     MatchInfo,
     MissingMapInfo,
     BackfillMapCrcsResponse,
+    BackfillMapZipsResponse,
     PushMapResult,
     Team,
     PushMapsResponse,
@@ -231,6 +233,12 @@ def backfill_map_crcs(
     )
 
 
+@session_router.post("/api/backfill_map_zips", dependencies=OPS_ADMIN)
+def backfill_map_zips(max_to_update: int = 20) -> BackfillMapZipsResponse:
+    """Build download zips for hosted maps without one; rerun until `remaining` is 0."""
+    return missing_maps_module.backfill_map_zips(max_to_update)
+
+
 @router.get("/api/map_reparse_status", include_in_schema=IS_DEV)
 def map_reparse_status(
     replay_manager: ReplayManager = Depends(get_replay_manager),
@@ -385,12 +393,17 @@ async def push_maps_to_cncstats(
 def get_map_download(
     map_name: str, replay_manager: ReplayManager = Depends(get_replay_manager)
 ) -> MapDownload:
-    """A presigned URL for a map's `.map` file, and its save name."""
+    """A presigned URL for a map's zip, or its bare `.map` if it has no zip."""
     canonical = resolve_map_name_cached(replay_manager, map_name) or map_name
     s3_uri = missing_maps_module.find_s3_asset(canonical, "map")
     if s3_uri is None:
         raise HTTPException(status_code=404, detail=f"No .map file for '{map_name}'")
-    filename = f"{canonical}.map"
+    # The zip is written beside the `.map`, under the same stem.
+    zip_uri = f"{s3_uri.removesuffix('.map')}.zip"
+    ext = "map"
+    if s3_store.get_store().exists(zip_uri):
+        s3_uri, ext = zip_uri, "zip"
+    filename = f"{canonical}.{ext}"
     return MapDownload(
         url=replay_files.presigned_url(s3_uri, save_as=filename), filename=filename
     )

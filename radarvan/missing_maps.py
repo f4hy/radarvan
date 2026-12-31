@@ -10,15 +10,17 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
+from types import MappingProxyType
 
 from PIL import Image
 from sqlalchemy import func, select
 
 from . import cncstats_client
-from .api_types import MapDataPayload
+from .api_types import BackfillMapZipsResponse, MapDataPayload
 from .derived import CORPUS, derived
 from .cncstats_model.zhreplay import EnhancedReplayV2
 from .db import MapData, Match, ParsedReplayJson
@@ -217,48 +219,79 @@ def cncstats_push_enabled() -> bool:
     return cncstats_client.cncstats_client().map_push_enabled
 
 
+def sidecar_name(path: str) -> str | None:
+    """The canonical sidecar filename for a zip entry, or None if it isn't one."""
+    name = path.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    return name if name in cncstats_client.ADD_MAP_FILE_SIDECARS else None
+
+
+class _MapAsset(NamedTuple):
+    """One /add_map POST: the X-Map-File kind and its bytes."""
+
+    kind: str
+    data: bytes
+
+
+def _map_assets(
+    map_bytes: bytes, tga: bytes | None, sidecars: Mapping[str, bytes]
+) -> list[_MapAsset]:
+    """Every file to register with cncstats for one map, the .map first."""
+    assets = [_MapAsset(cncstats_client.ADD_MAP_FILE_MAP, map_bytes)]
+    if tga is not None:
+        assets.append(_MapAsset(cncstats_client.ADD_MAP_FILE_PREVIEW, tga))
+    assets.extend(
+        _MapAsset(cncstats_client.ADD_MAP_FILE_SIDECARS[name], data)
+        for name, data in sidecars.items()
+        if data  # cncstats rejects an empty body
+    )
+    return assets
+
+
 def push_map_to_cncstats(
-    map_bytes: bytes, *, tga: bytes | None = None, map_name: str | None = None
+    map_bytes: bytes,
+    *,
+    tga: bytes | None = None,
+    map_name: str | None = None,
+    sidecars: Mapping[str, bytes] = MappingProxyType({}),
 ) -> str:
-    """Register a .map (and optional .tga) with cncstats. Returns the hex CRC."""
+    """Register a map's files with cncstats. Returns the hex CRC."""
     crc_hex = compute_map_crc_hex(map_bytes)
     crc_dec = hex_crc_to_decimal(crc_hex)
     client = cncstats_client.cncstats_client()
-    client.add_map(
-        crc_dec, cncstats_client.ADD_MAP_FILE_MAP, map_bytes, map_name=map_name
-    )
-    if tga is not None:
-        client.add_map(
-            crc_dec, cncstats_client.ADD_MAP_FILE_PREVIEW, tga, map_name=map_name
-        )
+    for asset in _map_assets(map_bytes, tga, sidecars):
+        client.add_map(crc_dec, asset.kind, asset.data, map_name=map_name)
     return crc_hex
 
 
 async def _post_map_assets_async(
-    crc_dec: int, map_bytes: bytes, tga: bytes | None, map_name: str | None
+    crc_dec: int,
+    map_bytes: bytes,
+    tga: bytes | None,
+    map_name: str | None,
+    sidecars: Mapping[str, bytes],
 ) -> None:
-    """POST the .map (and optional .tga preview) to cncstats concurrently."""
+    """POST a map's files to cncstats concurrently."""
     client = cncstats_client.cncstats_client()
-    pushes = [
-        client.add_map_async(
-            crc_dec, cncstats_client.ADD_MAP_FILE_MAP, map_bytes, map_name=map_name
+    await asyncio.gather(
+        *(
+            client.add_map_async(crc_dec, asset.kind, asset.data, map_name=map_name)
+            for asset in _map_assets(map_bytes, tga, sidecars)
         )
-    ]
-    if tga is not None:
-        pushes.append(
-            client.add_map_async(
-                crc_dec, cncstats_client.ADD_MAP_FILE_PREVIEW, tga, map_name=map_name
-            )
-        )
-    await asyncio.gather(*pushes)
+    )
 
 
 async def push_map_to_cncstats_async(
-    map_bytes: bytes, *, tga: bytes | None = None, map_name: str | None = None
+    map_bytes: bytes,
+    *,
+    tga: bytes | None = None,
+    map_name: str | None = None,
+    sidecars: Mapping[str, bytes] = MappingProxyType({}),
 ) -> str:
-    """Async `push_map_to_cncstats`; posts the .map and .tga concurrently."""
+    """Async `push_map_to_cncstats`; posts the files concurrently."""
     crc_hex = compute_map_crc_hex(map_bytes)
-    await _post_map_assets_async(hex_crc_to_decimal(crc_hex), map_bytes, tga, map_name)
+    await _post_map_assets_async(
+        hex_crc_to_decimal(crc_hex), map_bytes, tga, map_name, sidecars
+    )
     return crc_hex
 
 
@@ -290,7 +323,14 @@ async def sync_stored_map_to_cncstats(
     tga_uri = s3_uri_for(base_name, "tga")
     if await asyncio.to_thread(store.exists, tga_uri):
         tga = await asyncio.to_thread(store.read_bytes, tga_uri)
-    await _post_map_assets_async(hex_crc_to_decimal(crc_hex), map_bytes, tga, base_name)
+    sidecars: dict[str, bytes] = {}
+    bundle_uri = s3_uri_for(base_name, "zip")
+    if await asyncio.to_thread(store.exists, bundle_uri):
+        bundle = await asyncio.to_thread(store.read_bytes, bundle_uri)
+        sidecars = read_sidecars(bundle)
+    await _post_map_assets_async(
+        hex_crc_to_decimal(crc_hex), map_bytes, tga, base_name, sidecars
+    )
     return MapSyncResult(crc_hex=crc_hex, pushed=True)
 
 
@@ -306,10 +346,22 @@ class ExtractedMap:
     base_name: str  # filename without extension
     tga: bytes
     map_file: bytes
+    # Keyed by canonical filename, e.g. "map.str".
+    sidecars: dict[str, bytes] = field(default_factory=dict)
+
+
+def read_sidecars(zip_bytes: bytes) -> dict[str, bytes]:
+    """The sidecar files in a single-map zip, by canonical filename."""
+    with zipfile.ZipFile(BytesIO(zip_bytes)) as zf:
+        return {
+            name: zf.read(info)
+            for info in zf.infolist()
+            if (name := sidecar_name(info.filename)) is not None
+        }
 
 
 def extract_map_zip(zip_bytes: bytes) -> ExtractedMap:
-    """Pull the .tga and .map out of a cncstats zip."""
+    """Pull the .tga, .map and sidecars out of a single-map zip."""
     tga: bytes | None = None
     map_file: bytes | None = None
     base_name: str | None = None
@@ -328,7 +380,27 @@ def extract_map_zip(zip_bytes: bytes) -> ExtractedMap:
         raise ValueError(
             f"Zip missing .tga or .map files; entries={[i.filename for i in zipfile.ZipFile(BytesIO(zip_bytes)).infolist()]}"
         )
-    return ExtractedMap(base_name=base_name, tga=tga, map_file=map_file)
+    return ExtractedMap(
+        base_name=base_name,
+        tga=tga,
+        map_file=map_file,
+        sidecars=read_sidecars(zip_bytes),
+    )
+
+
+def build_map_zip(
+    base_name: str, tga: bytes | None, map_file: bytes, sidecars: Mapping[str, bytes]
+) -> bytes:
+    """A zip holding one folder that can be extracted straight into the game's Maps."""
+    # The game only finds a map whose folder and .map share a name.
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(f"{base_name}/{base_name}.map", map_file)
+        if tga is not None:
+            zf.writestr(f"{base_name}/{base_name}.tga", tga)
+        for name, data in sidecars.items():
+            zf.writestr(f"{base_name}/{name}", data)
+    return out.getvalue()
 
 
 def tga_to_webp(tga_bytes: bytes, quality: int = 80) -> bytes:
@@ -344,9 +416,14 @@ def s3_uri_for(base_name: str, ext: str) -> str:
 
 
 def upload_map_assets(
-    base_name: str, tga: bytes, webp: bytes, map_file: bytes
+    base_name: str,
+    tga: bytes,
+    webp: bytes,
+    map_file: bytes,
+    sidecars: Mapping[str, bytes],
 ) -> FetchedMap:
-    """Upload the three map artefacts to S3 and return their URIs."""
+    """Upload a map's files, and the zip players download, to S3."""
+    # The zip is written even without sidecars, so an overwrite never leaves a stale one.
     store = s3_store.get_store()
     tga_uri = s3_uri_for(base_name, "tga")
     webp_uri = s3_uri_for(base_name, "webp")
@@ -354,12 +431,58 @@ def upload_map_assets(
     store.write_bytes(tga_uri, tga)
     store.write_bytes(webp_uri, webp)
     store.write_bytes(map_uri, map_file)
+    store.write_bytes(
+        s3_uri_for(base_name, "zip"),
+        build_map_zip(base_name, tga, map_file, sidecars),
+    )
     logger.info("uploaded map assets", base_name=base_name, prefix=S3_MAPS_PREFIX)
     return FetchedMap(
         base_name=base_name,
         tga_s3_uri=tga_uri,
         webp_s3_uri=webp_uri,
         map_s3_uri=map_uri,
+    )
+
+
+def backfill_map_zips(limit: int) -> BackfillMapZipsResponse:
+    """Build the download zip for up to `limit` hosted maps that lack one."""
+    store = s3_store.get_store()
+    hosted = set(store.list_uris(S3_MAPS_PREFIX))
+    pending = sorted(
+        stem
+        for uri in hosted
+        if uri.endswith(".map")
+        and f"{(stem := uri.removesuffix('.map'))}.zip" not in hosted
+    )
+    updated = 0
+    with_sidecars = 0
+    errors: list[str] = []
+    for stem in pending[:limit]:
+        base_name = stem.removeprefix(S3_MAPS_PREFIX)
+        try:
+            map_bytes = store.read_bytes(f"{stem}.map")
+            tga = store.read_bytes(f"{stem}.tga") if f"{stem}.tga" in hosted else None
+            # An error here must fail the map: a zip saved without its sidecars
+            # would never be revisited.
+            cncstats_zip = cncstats_client.cncstats_client().find_map_zip(
+                compute_map_crc(map_bytes)
+            )
+            sidecars = read_sidecars(cncstats_zip) if cncstats_zip else {}
+            # An upload since the listing has already written a more complete zip.
+            if not store.exists(f"{stem}.zip"):
+                store.write_bytes(
+                    f"{stem}.zip", build_map_zip(base_name, tga, map_bytes, sidecars)
+                )
+                with_sidecars += bool(sidecars)
+            updated += 1
+        except Exception as e:
+            logger.warning("map zip backfill failed", map_name=base_name, error=repr(e))
+            errors.append(f"{base_name}: {e}")
+    return BackfillMapZipsResponse(
+        updated=updated,
+        remaining=len(pending) - updated,
+        with_sidecars=with_sidecars,
+        errors=errors,
     )
 
 
@@ -377,7 +500,11 @@ def fetch_and_upload(
         extracted = extract_map_zip(zip_bytes)
         webp = tga_to_webp(extracted.tga)
         fetched = upload_map_assets(
-            extracted.base_name, extracted.tga, webp, extracted.map_file
+            extracted.base_name,
+            extracted.tga,
+            webp,
+            extracted.map_file,
+            extracted.sidecars,
         )
         if parse_and_save and replay_manager is not None and mapparse_available():
             payload = parse_map_file(extracted.map_file)
@@ -472,7 +599,11 @@ def fetch_and_upload_for_match(
     extracted = extract_map_zip(zip_bytes)
     webp = tga_to_webp(extracted.tga)
     fetched = upload_map_assets(
-        extracted.base_name, extracted.tga, webp, extracted.map_file
+        extracted.base_name,
+        extracted.tga,
+        webp,
+        extracted.map_file,
+        extracted.sidecars,
     )
     payload: MapDataPayload | None = None
     if parse_and_save:

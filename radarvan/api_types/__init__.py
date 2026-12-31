@@ -155,6 +155,7 @@ from .head_to_head import (
 )
 from .maps import (
     BackfillMapCrcsResponse,
+    BackfillMapZipsResponse,
     ChooseMapCandidate,
     ChooseMapRequest,
     ChooseMapResult,
@@ -324,6 +325,7 @@ __all__ = [
     "AwardKind",
     "AwardStanding",
     "BackfillMapCrcsResponse",
+    "BackfillMapZipsResponse",
     "BracketFactionGame",
     "BracketMatchGames",
     "BracketMatchOutput",

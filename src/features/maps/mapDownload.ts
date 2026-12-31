@@ -31,8 +31,8 @@ function downloadURI(uri: string, name: string) {
   document.body.removeChild(link)
 }
 
-// Fetches a presigned URL for the map's raw `.map` file and triggers the
-// browser download. The save name is signed into the URL's
+// Fetches a presigned URL for the map's zip (a bare `.map` for maps saved without
+// one) and triggers the browser download. The save name is signed into the URL's
 // Content-Disposition - `download` alone is ignored on a cross-origin (S3)
 // href, same as the replay download in MatchCard.
 export async function downloadMapFile(mapName: string): Promise<void> {

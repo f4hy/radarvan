@@ -103,7 +103,7 @@ function MapSearch() {
                 disabled={downloading}
                 onClick={handleDownload}
               >
-                Download .map
+                Download map
               </Button>
             </Stack>
             {downloadError && <Alert severity="error">{downloadError}</Alert>}
@@ -297,9 +297,10 @@ function MapUploadSection() {
       </Typography>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         Upload a <strong>.tga</strong> + <strong>.map</strong> pair, or a{" "}
-        <strong>.zip</strong> of folders that each contain a .map and a .tga
-        (other files ignored). You&apos;ll see a preview before anything is
-        saved.
+        <strong>.zip</strong> of folders that each contain a .map and a .tga.
+        Use the .zip if the map has a <strong>map.str</strong> or{" "}
+        <strong>map.ini</strong>, so they are kept. You&apos;ll see a preview
+        before anything is saved.
       </Typography>
       <ToggleButtonGroup
         exclusive
@@ -394,7 +395,7 @@ export default function ManageMaps() {
     <Page
       surface={false}
       title="Manage Maps"
-      description="Search the map pool to view and download a map's .map file, or upload a new one to add it."
+      description="Search the map pool to view and download a map, or upload a new one to add it."
     >
       <Stack spacing={3}>
         <MapSearch />

@@ -355,6 +355,16 @@ const SECTIONS: readonly TaskSection[] = [
         fields: [num("max_to_update", "Max", "50")],
       },
       {
+        id: "backfill_map_zips",
+        title: "Build map download zips",
+        description:
+          "Build the .zip players download for maps that only have a bare .map, adding any map.str or map.ini cncstats has. Rerun until remaining is 0.",
+        method: "POST",
+        path: () => "/api/backfill_map_zips",
+        query: ["max_to_update"],
+        fields: [num("max_to_update", "Max", "20")],
+      },
+      {
         id: "reparse_maps",
         title: "Reparse map geometry",
         description:

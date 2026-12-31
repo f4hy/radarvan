@@ -114,7 +114,7 @@ class MapDataPayload(BaseModel):
 
 
 class MapDownload(BaseModel):
-    """A presigned .map URL plus the filename to save it under."""
+    """A presigned URL for a map's zip or .map, plus the filename to save it under."""
 
     url: str
     filename: str
@@ -269,6 +269,15 @@ class BackfillMapCrcsResponse(BaseModel):
     resolved: int
     # (map_name, crc) per row touched; crc is None when no match could supply it.
     results: list[tuple[str, str | None]] = Field(default_factory=list)
+
+
+class BackfillMapZipsResponse(BaseModel):
+    updated: int
+    # Maps still without a zip; rerun until this is 0.
+    remaining: int
+    # Of `updated`, how many got a map.str, map.ini etc. from cncstats.
+    with_sidecars: int
+    errors: list[str] = Field(default_factory=list)
 
 
 class PushMapResult(BaseModel):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 
 import structlog
@@ -19,11 +19,13 @@ logger = structlog.get_logger(__name__)
 
 @dataclass(frozen=True)
 class MapUpload:
-    """One map to ingest: its base name plus the raw .tga and .map bytes."""
+    """One map to ingest: its base name plus the raw bytes of its files."""
 
     base_name: str
     tga: bytes
     map_file: bytes
+    # Keyed by canonical filename, e.g. "map.str".
+    sidecars: dict[str, bytes] = field(default_factory=dict)
 
 
 def _base_name(filename: str) -> str:
@@ -48,10 +50,11 @@ class _DirFiles:
     tga: bytes | None = None
     map_file: bytes | None = None
     map_name: str = ""
+    sidecars: dict[str, bytes] = field(default_factory=dict)
 
 
 def maps_from_zip(zip_bytes: bytes) -> list[MapUpload]:
-    """One map per folder that holds both a .map and a .tga; other files ignored."""
+    """One map per folder that holds both a .map and a .tga, with its sidecar files."""
     dirs: dict[str, _DirFiles] = {}
     with zipfile.ZipFile(BytesIO(zip_bytes)) as zf:
         for info in zf.infolist():
@@ -66,12 +69,21 @@ def maps_from_zip(zip_bytes: bytes) -> list[MapUpload]:
                 entry = dirs.setdefault(folder, _DirFiles())
                 entry.map_file = zf.read(info)
                 entry.map_name = raw
+            elif (sidecar := missing_maps.sidecar_name(raw)) is not None:
+                dirs.setdefault(folder, _DirFiles()).sidecars[sidecar] = zf.read(info)
     maps: list[MapUpload] = []
     for folder, files in dirs.items():
         if files.tga is None or files.map_file is None:
             continue
         base = _base_name(files.map_name) or folder.rsplit("/", 1)[-1] or "map"
-        maps.append(MapUpload(base_name=base, tga=files.tga, map_file=files.map_file))
+        maps.append(
+            MapUpload(
+                base_name=base,
+                tga=files.tga,
+                map_file=files.map_file,
+                sidecars=files.sidecars,
+            )
+        )
     maps.sort(key=lambda m: m.base_name.lower())
     return maps
 
@@ -123,14 +135,19 @@ def process(
         saved = False
         pushed = False
         if commit and not blocked:
-            missing_maps.upload_map_assets(u.base_name, u.tga, webp, u.map_file)
+            missing_maps.upload_map_assets(
+                u.base_name, u.tga, webp, u.map_file, u.sidecars
+            )
             if payload is not None:
                 replay_manager.save_map_data(u.base_name, payload, crc=crc)
             saved = True
             if push_ok:
                 try:
                     missing_maps.push_map_to_cncstats(
-                        u.map_file, tga=u.tga, map_name=u.base_name
+                        u.map_file,
+                        tga=u.tga,
+                        map_name=u.base_name,
+                        sidecars=u.sidecars,
                     )
                     pushed = True
                 except Exception as e:

@@ -279,7 +279,9 @@ def client() -> TestClient:
     # has none, so left real these pass locally and fail in CI.
     missing_maps.find_s3_asset = lambda name, ext: f"s3://stub/{name}.{ext}"
     replay_files.presigned_url = lambda uri, **kwargs: f"https://stub/{uri}"
-    s3_store.get_store = lambda: SimpleNamespace(read_bytes=lambda uri: STUB_WEBP)
+    s3_store.get_store = lambda: SimpleNamespace(
+        read_bytes=lambda uri: STUB_WEBP, exists=lambda uri: True
+    )
     deps.db_manager.get_replay_manager = _forbid_db
     deps.db_manager.SessionLocal = _forbid_db
     _clear_caches()

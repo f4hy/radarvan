@@ -61,6 +61,18 @@ class S3Store:
             raise
         return True
 
+    def list_uris(self, prefix_uri: str) -> list[str]:
+        """Every object URI under a prefix."""
+        loc = parse_uri(prefix_uri)
+        pages = self.client.get_paginator("list_objects_v2").paginate(
+            Bucket=loc.bucket, Prefix=loc.key
+        )
+        return [
+            f"s3://{loc.bucket}/{obj['Key']}"
+            for page in pages
+            for obj in page.get("Contents", [])
+        ]
+
     def presigned_get_url(
         self, uri: str, expires_in: int, save_as: str | None = None
     ) -> str:

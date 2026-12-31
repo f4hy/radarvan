@@ -21,6 +21,14 @@ MAP_API_KEY_ENV = "CNCSTATS_API_KEY"
 # X-Map-File asset types accepted by /add_map.
 ADD_MAP_FILE_MAP = "map"
 ADD_MAP_FILE_PREVIEW = "preview"
+# The optional files the game reads from a map's folder, by their fixed names.
+ADD_MAP_FILE_SIDECARS = {
+    "map.ini": "ini",
+    "map.str": "str",
+    "solo.ini": "solo",
+    "assetusage.txt": "assets",
+    "readme.txt": "readme",
+}
 
 _PARSE_TIMEOUT = 30.0
 _MAP_TIMEOUT = 60.0
@@ -89,6 +97,15 @@ class CncstatsClient:
         )
         resp.raise_for_status()
         return resp.content
+
+    def find_map_zip(self, crc_decimal: int) -> bytes | None:
+        """The cncstats map zip for a CRC (decimal); None if it has no such map."""
+        try:
+            return self.get_map_zip(crc_decimal)
+        except httpx2.HTTPStatusError as e:
+            if e.response.status_code == 404:
+                return None
+            raise
 
     def get_logs_zip(self, seed: int) -> bytes | None:
         """Download every player's logs for a match seed; None if none are stored."""
