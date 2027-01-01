@@ -237,7 +237,9 @@ def _team_synergy(synergy: np.ndarray, team: np.ndarray) -> np.ndarray:
     if n < 2:
         return np.zeros((synergy.shape[0], team.shape[0]))
     i, j = np.triu_indices(n, 1)
-    return synergy[:, team[:, i], team[:, j]].mean(-1)
+    pairs: np.ndarray = synergy[:, team[:, i], team[:, j]]
+    means: np.ndarray = pairs.mean(-1)
+    return means
 
 
 def stack(tables: Sequence[EffectTables]) -> EffectTables:
